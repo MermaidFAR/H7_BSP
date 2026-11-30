@@ -162,22 +162,18 @@ inline void Class_Queue<Type, Max_Size>::Push(const Type &data)
  *
  * @tparam Type 类型
  * @tparam Max_Size 队列长度最大值
- * @return 弹出值
+ * @return 弹出值，空队列返回 Type()
  */
 template <typename Type, uint32_t Max_Size>
 inline Type Class_Queue<Type, Max_Size>::Pop()
 {
-    Type temp = Queue[Front];
-
     if (Length == 0)
     {
+        return Type();
     }
-    else
-    {
-        Front = (Front + 1) % Max_Size;
-        Length--;
-    }
-
+    Type temp = Queue[Front];
+    Front = (Front + 1) % Max_Size;
+    Length--;
     return (temp);
 }
 

@@ -53,8 +53,8 @@ Class_Quaternion_f32 Namespace_ALG_Quaternion::Unit_Real()
 Class_Quaternion_f32 Namespace_ALG_Quaternion::Unit_Imaginary_X()
 {
     Class_Quaternion_f32 result;
-    result[0] = 1.0f;
-    result[1] = 0.0f;
+    result[0] = 0.0f;
+    result[1] = 1.0f;
     result[2] = 0.0f;
     result[3] = 0.0f;
     return (result);
@@ -101,6 +101,24 @@ Class_Quaternion_f32 Namespace_ALG_Quaternion::From_Vector(const Class_Matrix_f3
     result[2] = Vector[1][0];
     result[3] = Vector[2][0];
     return (result);
+}
+
+/**
+ * @brief 根据 Z-Y-X 欧拉角（偏航、俯仰、横滚，单位弧度）获取四元数
+ */
+Class_Quaternion_f32 Namespace_ALG_Quaternion::From_Euler_Angle(const Class_Matrix_f32<3, 1> &euler_angle)
+{
+    const float half_yaw = 0.5f * euler_angle[0][0];
+    const float half_pitch = 0.5f * euler_angle[1][0];
+    const float half_roll = 0.5f * euler_angle[2][0];
+    const float cy = cosf(half_yaw);
+    const float sy = sinf(half_yaw);
+    const float cp = cosf(half_pitch);
+    const float sp = sinf(half_pitch);
+    const float cr = cosf(half_roll);
+    const float sr = sinf(half_roll);
+    return Class_Quaternion_f32(cy * cp * cr + sy * sp * sr, cy * cp * sr - sy * sp * cr,
+                                cy * sp * cr + sy * cp * sr, sy * cp * cr - cy * sp * sr);
 }
 
 /**

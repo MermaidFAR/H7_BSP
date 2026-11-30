@@ -114,9 +114,9 @@ class Class_Quaternion_f32 : public Class_Matrix_f32<4, 1>
         Class_Quaternion_f32 result;
         Class_Quaternion_f32 divisor = Quaternion;
         float modulus_square = divisor.Data[0] * divisor.Data[0] + divisor.Data[1] * divisor.Data[1] + divisor.Data[2] * divisor.Data[2] + divisor.Data[3] * divisor.Data[3];
-        if (modulus_square <= Matrix_Compare_Epsilon)
+        if (modulus_square == 0.0f)
         {
-            return (*this);
+            return (Class_Quaternion_f32(NAN, NAN, NAN, NAN));
         }
         modulus_square = 1.0f / modulus_square;
         float q0q0 = Data[0] * divisor.Data[0];
@@ -184,8 +184,9 @@ class Class_Quaternion_f32 : public Class_Matrix_f32<4, 1>
     {
         Class_Quaternion_f32 divisor = Quaternion;
         float modulus_square = divisor.Data[0] * divisor.Data[0] + divisor.Data[1] * divisor.Data[1] + divisor.Data[2] * divisor.Data[2] + divisor.Data[3] * divisor.Data[3];
-        if (modulus_square <= Matrix_Compare_Epsilon)
+        if (modulus_square == 0.0f)
         {
+            *this = Class_Quaternion_f32(NAN, NAN, NAN, NAN);
             return (*this);
         }
         modulus_square = 1.0f / modulus_square;
@@ -321,9 +322,9 @@ inline Class_Quaternion_f32 Class_Quaternion_f32::Get_Inverse() const
 {
     Class_Quaternion_f32 result;
     float modulus_square = Data[0] * Data[0] + Data[1] * Data[1] + Data[2] * Data[2] + Data[3] * Data[3];
-    if (modulus_square <= Matrix_Compare_Epsilon)
+    if (modulus_square == 0.0f)
     {
-        return (Class_Quaternion_f32(1.0f, 0.0f, 0.0f, 0.0f));
+        return (Class_Quaternion_f32(NAN, NAN, NAN, NAN));
     }
     modulus_square = 1.0f / modulus_square;
     result.Data[0] = Data[0] * modulus_square;
@@ -352,24 +353,19 @@ inline Class_Matrix_f32<3, 1> Class_Quaternion_f32::Get_Euler_Angle() const
     float q1 = Data[1] * modulus;
     float q2 = Data[2] * modulus;
     float q3 = Data[3] * modulus;
-    result[0][0] = atan2f(2.0f * (q0 * q3 + q1 * q2), 1.0f - 2.0f * (q2 * q2 + q3 * q3));
     float sin_pitch = 2.0f * (q0 * q2 - q3 * q1);
-    if (fabsf(sin_pitch) >= 1.0f)
+    if (fabsf(sin_pitch) >= 1.0f - 1e-6f)
     {
-        if (sin_pitch > 0.0f)
-        {
-            result[1][0] = PI / 2.0f;
-        }
-        else
-        {
-            result[1][0] = -PI / 2.0f;
-        }
+        result[0][0] = atan2f(2.0f * (q0 * q3 - q1 * q2), 1.0f - 2.0f * (q1 * q1 + q3 * q3));
+        result[1][0] = (sin_pitch > 0.0f) ? PI / 2.0f : -PI / 2.0f;
+        result[2][0] = 0.0f;
     }
     else
     {
+        result[0][0] = atan2f(2.0f * (q0 * q3 + q1 * q2), 1.0f - 2.0f * (q2 * q2 + q3 * q3));
         result[1][0] = asinf(sin_pitch);
+        result[2][0] = atan2f(2.0f * (q0 * q1 + q2 * q3), 1.0f - 2.0f * (q1 * q1 + q2 * q2));
     }
-    result[2][0] = atan2f(2.0f * (q0 * q1 + q2 * q3), 1.0f - 2.0f * (q1 * q1 + q2 * q2));
     return (result);
 }
 
@@ -454,7 +450,7 @@ inline Class_Matrix_f32<4, 1> Class_Quaternion_f32::Get_Axis_Angle() const
         result[0][0] = 1.0f;
         return (result);
     }
-    float modulus = 1.0f / sqrtf(modulus_square);
+    const float modulus = ((Data[0] < 0.0f) ? -1.0f : 1.0f) / sqrtf(modulus_square);
     const float q0 = Basic_Math_Constrain(Data[0] * modulus, -1.0f, 1.0f);
     float q1 = Data[1] * modulus;
     float q2 = Data[2] * modulus;
@@ -473,6 +469,7 @@ inline Class_Matrix_f32<4, 1> Class_Quaternion_f32::Get_Axis_Angle() const
         if (q1 < 0.0f)
         {
             inv_sin_half_angle = -inv_sin_half_angle;
+            result[3][0] = -result[3][0];
         }
         result[0][0] = q1 * inv_sin_half_angle;
         result[1][0] = q2 * inv_sin_half_angle;

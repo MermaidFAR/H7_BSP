@@ -266,7 +266,7 @@ class Class_Matrix_f32
         {
             for (int i = 0; i < row * column; i++)
             {
-                if (fabsf(Data[i] - Matrix.Data[i]) > Matrix_Compare_Epsilon)
+                if (!(fabsf(Data[i] - Matrix.Data[i]) <= Matrix_Compare_Epsilon))
                 {
                     return (false);
                 }
