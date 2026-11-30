@@ -105,7 +105,6 @@ User_File/
 │   ├── Health/             20 Hz system health monitoring and safety queries in SYS_Health
 │   ├── IMU/                VQF attitude and bias estimation settings
 │   ├── Init/               Peripheral and device initialization and error flags
-│   ├── Storage/            Partition layout for external W25Q64 flash
 │   └── Timestamp/          1 MHz hardware timebase for microsecond timestamps
 ├── Task/                   CMSIS-RTOS V2 tasks for 1 kHz control, CAN TX, IMU, and health
 └── Application/            SpinMode and PowerControl

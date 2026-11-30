@@ -82,9 +82,7 @@ class Class_BMI088_Accel
 
     inline Class_Matrix_f32<3, 1> Get_Raw_Accel() const;
 
-    inline float Get_Heater_Enable() const;
-
-    inline void Set_Target_Temperature(float target_temperature);
+    inline bool Get_Heater_Enable() const;
 
     inline void Set_Heater_Enable(bool heater_enable);
 
@@ -167,12 +165,6 @@ class Class_BMI088_Accel
     bool Valid_Flag = true;
     // 当前加速度
     Class_Matrix_f32<3, 1> Vector_Raw_Accel;
-    ;
-
-    // 写变量
-
-    // 目标温度
-    float Target_Temperature = 0.0f;
 
     // 读写变量
 
@@ -186,8 +178,6 @@ class Class_BMI088_Accel
     uint8_t Read_Multi_Register(uint8_t Register_Address, uint32_t Rx_Length) const;
 
     uint8_t Write_Single_Register(uint8_t Register_Address, const uint8_t *Tx_Data_Buffer) const;
-
-    void Write_Multi_Register(uint8_t Register_Address, const uint8_t *Tx_Data_Buffer, uint32_t Tx_Length) const;
 
   private:
     bool Check_Chip_Id(uint8_t Max_Attempts) const;
@@ -239,7 +229,7 @@ inline Class_Matrix_f32<3, 1> Class_BMI088_Accel::Get_Raw_Accel() const
  *
  * @return 加热电阻使能
  */
-inline float Class_BMI088_Accel::Get_Heater_Enable() const
+inline bool Class_BMI088_Accel::Get_Heater_Enable() const
 {
     return (Heater_Enable);
 }
@@ -247,16 +237,6 @@ inline float Class_BMI088_Accel::Get_Heater_Enable() const
 inline uint32_t Class_BMI088_Accel::Get_Heater_PWM_Compare() const
 {
     return (Heater_PWM_Compare);
-}
-
-/**
- * @brief 设置目标温度
- *
- * @param target_temperature 目标温度
- */
-inline void Class_BMI088_Accel::Set_Target_Temperature(float target_temperature)
-{
-    Target_Temperature = target_temperature;
 }
 
 /**

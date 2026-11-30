@@ -141,9 +141,6 @@ bool Class_BMI088::Init()
                     VQF_Config.Gyro_D_T,
                     VQF_Config.Accel_D_T);
 
-    // 第一次姿态输出默认Yaw为0
-    Vector_Euler_Angle[0][0] = 0.0f;
-
     Init_Finished_Flag = true;
     return true;
 }

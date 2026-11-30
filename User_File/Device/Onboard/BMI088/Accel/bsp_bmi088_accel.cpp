@@ -393,25 +393,4 @@ uint8_t Class_BMI088_Accel::Write_Single_Register(uint8_t Register_Address, cons
                              Activate_Pin_State, tx_data, sizeof(tx_data), true);
 }
 
-/**
- * @brief 写入多个寄存器
- *
- * @param Register_Address 寄存器地址
- * @param Tx_Data_Buffer 发送数据缓冲区
- * @param Tx_Length 发送数据长度
- */
-void Class_BMI088_Accel::Write_Multi_Register(uint8_t Register_Address, const uint8_t *Tx_Data_Buffer, uint32_t Tx_Length) const
-{
-    if (Tx_Length > (SPI_BUFFER_SIZE - 1U))
-    {
-        return;
-    }
-    uint8_t tx_data[SPI_BUFFER_SIZE] = {};
-    tx_data[0] = Register_Address;
-    memcpy(&tx_data[1], Tx_Data_Buffer, Tx_Length);
-
-    SPI_Transmit_Data(SPI_Manage_Object->SPI_Handler, CS_GPIO_Port, CS_Pin, Activate_Pin_State,
-                      tx_data, (uint16_t) (Tx_Length + 1U));
-}
-
 /************************ COPYRIGHT(C) USTC-ROBOWALKER **************************/

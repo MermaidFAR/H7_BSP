@@ -104,7 +104,6 @@ User_File/
 │   ├── Health/             20 Hz 整车健康监控与安全判定（SYS_Health）
 │   ├── IMU/                VQF 姿态与零偏估计参数配置
 │   ├── Init/               外设与器件统一初始化及错误掩码
-│   ├── Storage/            W25Q64 外部 Flash 分区布局定义
 │   └── Timestamp/          1 MHz 硬件微秒时间戳基准
 ├── Task/                   CMSIS-RTOS V2 任务入口（1 kHz 控制、CAN 发送、IMU 解算、健康等）
 └── Application/            应用级控制策略（SpinMode、PowerControl）

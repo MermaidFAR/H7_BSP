@@ -104,8 +104,6 @@ class Class_BMI088_Gyro
 
     inline uint64_t Get_FIFO_Last_Interrupt_Timestamp_Us() const;
 
-    inline Class_Matrix_f32<3, 1> Get_Callibrated_Gyro() const;
-
     uint8_t SPI_RxCallback(uint64_t ready_timestamp_us);
 
     uint8_t SPI_Request_Gyro();
@@ -215,11 +213,7 @@ class Class_BMI088_Gyro
 
     uint8_t Read_Single_Register(uint8_t Register_Address) const;
 
-    void Read_Multi_Register(uint8_t Register_Address, uint32_t Rx_Length) const;
-
     uint8_t Write_Single_Register(uint8_t Register_Address, const uint8_t *Tx_Data_Buffer) const;
-
-    void Write_Multi_Register(uint8_t Register_Address, const uint8_t *Tx_Data_Buffer, uint32_t Tx_Length) const;
 
     Class_Matrix_f32<3, 1> Decode_Gyro_Frame(const uint8_t *frame) const;
 
