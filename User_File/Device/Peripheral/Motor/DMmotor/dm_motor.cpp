@@ -170,7 +170,8 @@ bool Class_DMMotor::Init(FDCAN_HandleTypeDef *motor_hfdcan,
                          uint32_t feedback_timeout_ms)
 {
     if (hfdcan != nullptr || motor_hfdcan == nullptr || motor_can_id > 0x0F ||
-        motor_master_id > 0x7FF || feedback_timeout_ms == 0)
+        motor_master_id > 0x7FF || feedback_timeout_ms == 0 ||
+        motor_mode < DM_MODE_MIT || motor_mode > DM_MODE_FORCE_POSITION)
     {
         return false;
     }

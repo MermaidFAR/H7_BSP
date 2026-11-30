@@ -67,6 +67,13 @@ static bool DJI_Motor_Check_PID_Config(const PID_InitTypeDef *config)
     return config->D_T > 0.0f && !Basic_Math_Is_Invalid_Float(config->D_T);
 }
 
+static bool DJI_Motor_Valid_Outer_Loop(Enum_DJIMotor_Loop loop, uint8_t enabled_loops)
+{
+    return loop == DJI_MOTOR_OPEN_LOOP ||
+           ((loop == DJI_MOTOR_CURRENT_LOOP || loop == DJI_MOTOR_SPEED_LOOP ||
+             loop == DJI_MOTOR_ANGLE_LOOP) && (enabled_loops & loop) != 0);
+}
+
 /** @brief 返回未指定减速比时采用的转子侧 / 输出侧传动比。 */
 static float DJI_Motor_Get_Default_Gear_Ratio(Enum_DJIMotor_Type type)
 {
@@ -187,7 +194,7 @@ bool Class_DJIMotor::Init(const Struct_DJIMotor_Init_Config &config)
         ((config.close_loop & DJI_MOTOR_SPEED_LOOP) != 0 && !DJI_Motor_Check_PID_Config(&config.speed_pid)) ||
         ((config.close_loop & DJI_MOTOR_ANGLE_LOOP) != 0 && !DJI_Motor_Check_PID_Config(&config.angle_pid)) ||
         (config.close_loop & ~(DJI_MOTOR_CURRENT_LOOP | DJI_MOTOR_SPEED_LOOP | DJI_MOTOR_ANGLE_LOOP)) != 0 ||
-        (config.outer_loop != DJI_MOTOR_OPEN_LOOP && (config.close_loop & config.outer_loop) == 0) ||
+        !DJI_Motor_Valid_Outer_Loop(config.outer_loop, config.close_loop) ||
         (config.angle_feedback == DJI_MOTOR_FEEDBACK_EXTERNAL && config.external_angle == nullptr) ||
         (config.speed_feedback == DJI_MOTOR_FEEDBACK_EXTERNAL && config.external_speed == nullptr))
     {
@@ -323,7 +330,7 @@ void Class_DJIMotor::Enable()
  */
 void Class_DJIMotor::Set_Outer_Loop(Enum_DJIMotor_Loop loop)
 {
-    if (loop == DJI_MOTOR_OPEN_LOOP || (close_loop & loop) != 0)
+    if (DJI_Motor_Valid_Outer_Loop(loop, close_loop))
     {
         outer_loop = loop;
     }
