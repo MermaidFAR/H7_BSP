@@ -52,6 +52,19 @@ struct Struct_BMI088_VQF_Config
     float Accel_D_T = 0.004f;
 };
 
+struct Struct_BMI088_Calibration
+{
+    ///< 加速度计 3x3 校正矩阵（行优先，无量纲）；默认单位阵。
+    float Accel_Affine[9] = {
+        1.0f, 0.0f, 0.0f,
+        0.0f, 1.0f, 0.0f,
+        0.0f, 0.0f, 1.0f};
+    ///< 加速度计零偏，单位 g，按 (Affine * a / g + Bias) * g 叠加；默认全 0。
+    float Accel_Bias_G[3] = {0.0f, 0.0f, 0.0f};
+    ///< 陀螺仪固定零偏补偿，单位 rad/s，按 gyro + offset 叠加；默认全 0。
+    float Gyro_Zero_Offset[3] = {0.0f, 0.0f, 0.0f};
+};
+
 struct Struct_BMI088_Health_Snapshot
 {
     uint64_t Published_At_Us;
@@ -85,6 +98,22 @@ class Class_BMI088
      * @note 必须在Init()之前调用；初始化完成后的设置不会生效。
      */
     void Set_VQF_Config(const Struct_BMI088_VQF_Config &config);
+    /**
+     * @brief 设置 BMI088 传感器级固定标定参数
+     * @param calibration 加速度计仿射阵、零偏及陀螺仪固定零偏
+     * @return true 参数有效并已写入；false 初始化已完成或参数无效
+     * @note 必须在 Init() 之前调用；与温控加热开关独立，默认单位阵/零偏。
+     * @author zzm
+     */
+    bool Set_Calibration(const Struct_BMI088_Calibration &calibration);
+    /**
+     * @brief 设置传感器坐标系到车体坐标系的固定安装旋转矩阵 R_mount
+     * @param rotation_matrix 3x3 右手正交旋转矩阵（R^T * R = I 且 det(R) = +1）
+     * @return true 参数有效并已写入；false 初始化已完成或不是有效右手旋转矩阵
+     * @note 必须在 Init() 之前调用，将同时作用于校准后的加速度计与陀螺仪输入。
+     * @author zzm
+     */
+    bool Set_Mount_Rotation(const Class_Matrix_f32<3, 3> &rotation_matrix);
     bool Init();
     bool Is_Initialized() const
     {
@@ -114,6 +143,8 @@ class Class_BMI088
     inline Class_Matrix_f32<3, 1> Get_Original_Gyro() const;
     inline Class_Matrix_f32<3, 1> Get_Fixed_Corrected_Gyro() const;
     inline Class_Matrix_f32<3, 1> Get_Fixed_Gyro_Offset() const;
+    inline Struct_BMI088_Calibration Get_Calibration() const;
+    inline Class_Matrix_f32<3, 3> Get_Mount_Rotation() const;
     inline Class_Matrix_f32<3, 1> Get_Euler_Angle() const;
     inline Class_Matrix_f32<3, 3> Get_Rotation_Matrix() const;
     inline Class_Matrix_f32<4, 1> Get_Axis_Angle() const;
@@ -157,15 +188,11 @@ class Class_BMI088
     static constexpr float D_T_TIMEOUT_THRESHOLD = 0.1f;
     static constexpr uint32_t PUBLICATION_INTERVAL_US = 5000;
 
-    const float ACCEL_AFFINE_DATA[9] = {
-        0.9813826498493404f, 0.17232440504057203f, 0.027984325323801115f,
-        -0.1690535919907899f, 0.9747302115792275f, -0.10336863799715153f,
-        -0.046825636945091266f, 0.09953521655990044f, 0.986897809387138f};
-    const float ACCEL_BIAS_DATA[3] = {
-        0.0038458286072392397f, 0.00647039594993548f,
-        0.014968990490337293f};
-    const float GYRO_ZERO_OFFSET[3] = {
-        -0.009049477102f, 0.000886600098f, 0.001653004116f};
+    Struct_BMI088_Calibration Calibration;
+    Class_Matrix_f32<3, 3> Matrix_Mount_Rotation = Namespace_ALG_Matrix::Identity<3, 3>();
+    Class_Matrix_f32<3, 3> Matrix_Accel_Transform = Namespace_ALG_Matrix::Identity<3, 3>();
+    Class_Matrix_f32<3, 1> Vector_Accel_Bias_Body_G;
+    Class_Matrix_f32<3, 1> Vector_Gyro_Zero_Offset;
 
     Struct_BMI088_VQF_Config VQF_Config;
     uint64_t Accel_Interval_Us = 4000U;
@@ -240,6 +267,7 @@ class Class_BMI088
     uint32_t Timestamp_Anomaly_Counter = 0U;
     uint64_t Calculating_Time = 0U;
 
+    void Update_Sensor_Transform_Cache();
     void BMI088_Recover_SPI(uint8_t reason);
     void Mark_Ready(Enum_BMI088_Sensor sensor, uint64_t timestamp, bool replace = true);
     void Set_Accel_Update_Result(bool accepted,
@@ -276,7 +304,17 @@ inline Class_Matrix_f32<3, 1> Class_BMI088::Get_Fixed_Corrected_Gyro() const
 
 inline Class_Matrix_f32<3, 1> Class_BMI088::Get_Fixed_Gyro_Offset() const
 {
-    return Class_Matrix_f32<3, 1>(GYRO_ZERO_OFFSET);
+    return Vector_Gyro_Zero_Offset;
+}
+
+inline Struct_BMI088_Calibration Class_BMI088::Get_Calibration() const
+{
+    return Calibration;
+}
+
+inline Class_Matrix_f32<3, 3> Class_BMI088::Get_Mount_Rotation() const
+{
+    return Matrix_Mount_Rotation;
 }
 
 inline Class_Matrix_f32<3, 1> Class_BMI088::Get_Euler_Angle() const

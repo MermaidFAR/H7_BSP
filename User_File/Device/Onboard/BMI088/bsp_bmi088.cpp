@@ -28,6 +28,13 @@ Class_BMI088 BSP_BMI088;
 
 /* Private function declarations ---------------------------------------------*/
 
+static float Matrix_Determinant_3x3(const Class_Matrix_f32<3, 3> &matrix)
+{
+    return matrix[0][0] * (matrix[1][1] * matrix[2][2] - matrix[1][2] * matrix[2][1]) -
+           matrix[0][1] * (matrix[1][0] * matrix[2][2] - matrix[1][2] * matrix[2][0]) +
+           matrix[0][2] * (matrix[1][0] * matrix[2][1] - matrix[1][1] * matrix[2][0]);
+}
+
 /* Function prototypes -------------------------------------------------------*/
 
 /**
@@ -46,6 +53,73 @@ void Class_BMI088::Set_VQF_Config(const Struct_BMI088_VQF_Config &config)
     }
     VQF_Config = config;
     Accel_Interval_Us = (uint64_t) accel_interval_us;
+}
+
+bool Class_BMI088::Set_Calibration(const Struct_BMI088_Calibration &calibration)
+{
+    if (Init_Finished_Flag)
+    {
+        return false;
+    }
+
+    const Class_Matrix_f32<3, 3> accel_affine(calibration.Accel_Affine);
+    const Class_Matrix_f32<3, 1> accel_bias_g(calibration.Accel_Bias_G);
+    const Class_Matrix_f32<3, 1> gyro_offset(calibration.Gyro_Zero_Offset);
+    if (!accel_affine.Is_Finite() || !accel_bias_g.Is_Finite() || !gyro_offset.Is_Finite())
+    {
+        return false;
+    }
+
+    const float det = Matrix_Determinant_3x3(accel_affine);
+    if (!isfinite(det) || det <= 1.0e-6f)
+    {
+        return false;
+    }
+
+    Calibration = calibration;
+    Update_Sensor_Transform_Cache();
+    return true;
+}
+
+bool Class_BMI088::Set_Mount_Rotation(const Class_Matrix_f32<3, 3> &rotation_matrix)
+{
+    if (Init_Finished_Flag || !rotation_matrix.Is_Finite())
+    {
+        return false;
+    }
+
+    const float det = Matrix_Determinant_3x3(rotation_matrix);
+    if (!isfinite(det) || fabsf(det - 1.0f) > 1.0e-3f)
+    {
+        return false;
+    }
+
+    const Class_Matrix_f32<3, 3> ortho =
+        rotation_matrix.Get_Transpose() * rotation_matrix;
+    for (uint32_t row = 0; row < 3; row++)
+    {
+        for (uint32_t col = 0; col < 3; col++)
+        {
+            const float expected = row == col ? 1.0f : 0.0f;
+            if (fabsf(ortho[row][col] - expected) > 1.0e-3f)
+            {
+                return false;
+            }
+        }
+    }
+
+    Matrix_Mount_Rotation = rotation_matrix;
+    Update_Sensor_Transform_Cache();
+    return true;
+}
+
+void Class_BMI088::Update_Sensor_Transform_Cache()
+{
+    const Class_Matrix_f32<3, 3> accel_affine(Calibration.Accel_Affine);
+    const Class_Matrix_f32<3, 1> accel_bias_g(Calibration.Accel_Bias_G);
+    Matrix_Accel_Transform = Matrix_Mount_Rotation * accel_affine;
+    Vector_Accel_Bias_Body_G = Matrix_Mount_Rotation * accel_bias_g;
+    Vector_Gyro_Zero_Offset = Class_Matrix_f32<3, 1>(Calibration.Gyro_Zero_Offset);
 }
 
 /**
@@ -430,28 +504,21 @@ void Class_BMI088::Calculate()
         }
     }
 
-    Vector_Original_Accel = Accel_Observation_Pending
-                                ? Vector_Pending_Accel
-                                : BMI088_Accel.Get_Raw_Accel();
+    const Class_Matrix_f32<3, 1> raw_accel =
+        Accel_Observation_Pending ? Vector_Pending_Accel
+                                  : BMI088_Accel.Get_Raw_Accel();
+    Vector_Original_Accel =
+        Matrix_Accel_Transform * raw_accel +
+        Vector_Accel_Bias_Body_G * GRAVITY_ACCELERATION;
     Vector_Original_Gyro[0][0] = gyro_sample.Gyro_Rad_S[0];
     Vector_Original_Gyro[1][0] = gyro_sample.Gyro_Rad_S[1];
     Vector_Original_Gyro[2][0] = gyro_sample.Gyro_Rad_S[2];
-    Vector_Fixed_Corrected_Gyro = Vector_Original_Gyro;
 
-    const bool gyro_valid = gyro_sample.Valid != 0U;
-    if (BMI088_Accel.Get_Heater_Enable())
-    {
-        Vector_Original_Accel =
-            (Class_Matrix_f32<3, 3>(ACCEL_AFFINE_DATA) *
-                 Vector_Original_Accel / GRAVITY_ACCELERATION +
-             Class_Matrix_f32<3, 1>(ACCEL_BIAS_DATA)) *
-            GRAVITY_ACCELERATION;
-        if (gyro_valid)
-        {
-            Vector_Fixed_Corrected_Gyro +=
-                Class_Matrix_f32<3, 1>(GYRO_ZERO_OFFSET);
-        }
-    }
+    const bool gyro_valid = gyro_sample.Valid != 0;
+    Vector_Fixed_Corrected_Gyro =
+        gyro_valid
+            ? Matrix_Mount_Rotation * (Vector_Original_Gyro + Vector_Gyro_Zero_Offset)
+            : Matrix_Mount_Rotation * Vector_Original_Gyro;
     Accel_Norm = Vector_Original_Accel.Get_Modulus();
 
     // 样本时间用于检测乱序和长间隙，VQF 按配置的名义周期积分。
