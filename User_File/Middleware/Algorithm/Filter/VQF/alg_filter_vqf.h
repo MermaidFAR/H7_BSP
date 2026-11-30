@@ -147,7 +147,7 @@ class Class_Filter_VQF
     double Motion_Bias_Low_Pass_State[4] = {};
 
     bool Rest_Detected = false;
-    float Rest_Time = 0.0f;
+    double Rest_Time = 0.0f;
     float Rest_Gyro_Squared_Deviation = 0.0f;
     float Rest_Accel_Squared_Deviation = 0.0f;
     Class_Matrix_f32<3, 1> Rest_Last_Gyro_Low_Pass;

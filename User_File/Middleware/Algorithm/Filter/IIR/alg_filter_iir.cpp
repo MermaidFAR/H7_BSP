@@ -32,7 +32,8 @@ void Class_Filter_IIR_First_Order::Init(
     float cutoff_frequency,
     float sampling_frequency)
 {
-    if (cutoff_frequency <= 0.0f || sampling_frequency <= 0.0f)
+    if (Basic_Math_Is_Invalid_Float(cutoff_frequency) || Basic_Math_Is_Invalid_Float(sampling_frequency) ||
+        cutoff_frequency <= 0.0f || sampling_frequency <= 0.0f)
     {
         // 参数无效时旁路滤波器, 避免产生NaN或冻结输出。
         Alpha = 1.0f;
@@ -179,7 +180,8 @@ void Class_Filter_IIR_Second_Order_Low_Pass::Init(
         const float alpha =
             sinf(angular_frequency) / (2.0f * quality_factor);
         const float inverse_a_0 = 1.0f / (1.0f + alpha);
-        const float numerator = 1.0f - cosine;
+        const float half_sin = sinf(0.5f * angular_frequency);
+        const float numerator = 2.0f * half_sin * half_sin;
 
         B_0 = 0.5f * numerator * inverse_a_0;
         B_1 = numerator * inverse_a_0;

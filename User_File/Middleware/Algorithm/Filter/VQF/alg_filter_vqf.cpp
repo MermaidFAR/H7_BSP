@@ -53,11 +53,11 @@ void Class_Filter_VQF::Init(const Struct_VQF_Parameter &parameter,
     {
         Parameter.Bias_Forgetting_Time = 100.0f;
     }
-    if (Gyro_D_T <= 0.0f)
+    if (Basic_Math_Is_Invalid_Float(Gyro_D_T) || Gyro_D_T <= 0.0f)
     {
         Gyro_D_T = 0.0005f;
     }
-    if (Accel_D_T <= 0.0f)
+    if (Basic_Math_Is_Invalid_Float(Accel_D_T) || Accel_D_T <= 0.0f)
     {
         Accel_D_T = Gyro_D_T;
     }
@@ -202,8 +202,8 @@ void Class_Filter_VQF::Update_Accel(const Class_Matrix_f32<3, 1> &accel)
         }
         else
         {
-            Rest_Time += Accel_D_T;
-            if (Rest_Time >= Parameter.Rest_Min_Time)
+            Rest_Time += (double) Accel_D_T;
+            if (Rest_Time >= (double) Parameter.Rest_Min_Time)
             {
                 Rest_Detected = true;
             }
@@ -232,7 +232,13 @@ void Class_Filter_VQF::Update_Accel(const Class_Matrix_f32<3, 1> &accel)
 
     Class_Matrix_f32<3, 1> accel_earth =
         Accel_Quaternion.Get_Rotation_Matrix() * Last_Accel_Low_Pass;
-    accel_earth = accel_earth.Get_Normalization();
+    const float accel_norm = accel_earth.Get_Modulus();
+    if (!isfinite(accel_norm) || accel_norm <= 1.0e-9f)
+    {
+        Last_Accel_Correction_Rate = 0.0f;
+        return;
+    }
+    accel_earth /= accel_norm;
 
     const float quaternion_real = sqrtf(Basic_Math_Constrain(
         0.5f * (accel_earth[2][0] + 1.0f), 0.0f, 1.0f));
