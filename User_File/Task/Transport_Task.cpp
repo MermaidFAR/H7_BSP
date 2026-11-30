@@ -9,6 +9,7 @@
 /* Includes ------------------------------------------------------------------*/
 
 #include "bsp_bmi088.h"
+#include "erictool.h"
 #include "usb_device.h"
 #include "user_task.h"
 

@@ -19,12 +19,13 @@
 #include "alg_basic.h"
 #include "bsp_uart.h"
 #include "bsp_usb.h"
-#include "stm32_hal_legacy.h"
 #include <stdarg.h>
 
 /* Exported macros -----------------------------------------------------------*/
 
 #define ERICTOOL_RX_VARIABLE_ASSIGNMENT_MAX_LENGTH (100)
+#define ERICTOOL_MAX_CHANNELS (24)
+#define ERICTOOL_TX_BUFFER_SIZE (ERICTOOL_MAX_CHANNELS * sizeof(float) + sizeof(uint32_t))
 
 /* Exported types ------------------------------------------------------------*/
 
@@ -66,10 +67,10 @@ class Class_EricTool_UART
     // 内部变量
 
     // 发送缓冲区
-    uint8_t Tx_Buffer[UART_BUFFER_SIZE];
+    uint8_t Tx_Buffer[ERICTOOL_TX_BUFFER_SIZE];
 
     // 需要绘图的各个变量数据地址（最多 24 个通道）
-    const volatile float *Data[24];
+    const volatile float *Data[ERICTOOL_MAX_CHANNELS];
     // 当前发送的数据数量
     uint8_t Data_Number = 0;
     // 当前接收的指令在指令字典中的编号（-1 表示未匹配）
@@ -120,10 +121,10 @@ class Class_EricTool_USB
     uint32_t Frame_Tail;
 
     // 发送缓冲区
-    uint8_t Tx_Buffer[USB_BUFFER_SIZE];
+    uint8_t Tx_Buffer[ERICTOOL_TX_BUFFER_SIZE];
 
     // 需要绘图的各个变量数据地址（最多 24 个通道）
-    const volatile float *Data[24];
+    const volatile float *Data[ERICTOOL_MAX_CHANNELS];
     // 当前发送的数据数量
     uint8_t Data_Number = 0;
     // 当前接收的指令在指令字典中的编号（-1 表示未匹配）
@@ -219,7 +220,6 @@ inline void Class_EricTool_USB::Set_Data(int Number, ...)
 
 extern Class_EricTool_USB EricTool_USB;
 extern Class_EricTool_UART EricTool_UART;
-void EricTool_Send_Telemetry(void);
 #endif // !ERICTOOL_H
 
 /************************ COPYRIGHT(C) USTC-ROBOWALKER **************************/

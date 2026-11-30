@@ -13,10 +13,13 @@
  *   - 128 ms 处理 BMI088 温度读取与加热温控。
  */
 
+#include "alg_pulse.h"
 #include "bsp_adc.h"
+#include "bsp_bmi088.h"
 #include "bsp_key.h"
 #include "bsp_uart.h"
 #include "bsp_w25q64jv.h"
+#include "bsp_ws2812.h"
 #include "user_task.h"
 
 /**

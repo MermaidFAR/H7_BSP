@@ -209,7 +209,7 @@ void Class_EricTool_UART::Output()
 {
     uint8_t *tmp_buffer = Tx_Buffer;
 
-    memset(tmp_buffer, 0, UART_BUFFER_SIZE);
+    memset(tmp_buffer, 0, sizeof(Tx_Buffer));
 
     for (int i = 0; i < Data_Number; i++)
     {
@@ -264,7 +264,7 @@ void Class_EricTool_USB::Output()
 {
     uint8_t *tmp_buffer = Tx_Buffer;
 
-    memset(tmp_buffer, 0, USB_BUFFER_SIZE);
+    memset(tmp_buffer, 0, sizeof(Tx_Buffer));
 
     for (int i = 0; i < Data_Number; i++)
     {
@@ -273,12 +273,6 @@ void Class_EricTool_USB::Output()
     }
 
     memcpy(tmp_buffer + Data_Number * sizeof(uint32_t), &Frame_Tail, sizeof(uint32_t));
-}
-
-void EricTool_Send_Telemetry(void)
-{
-    EricTool_USB.TIM_1ms_Write_PeriodElapsedCallback();  // USB 遥测
-    EricTool_UART.TIM_1ms_Write_PeriodElapsedCallback(); // UART justfloat
 }
 
 /************************ COPYRIGHT(C) USTC-ROBOWALKER **************************/

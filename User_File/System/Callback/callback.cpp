@@ -35,14 +35,6 @@ void Task3600s_Callback()
     SYS_Timestamp.TIM_3600s_PeriodElapsedCallback();
 }
 
-/**
- * @brief 每1s调用一次
- *
- */
-void Task1s_Callback()
-{
-}
-
 /** @brief 使用 TIM4 的 1 ms 节拍提供 1 kHz 控制基准。 */
 void Task1ms_Callback()
 {
@@ -79,10 +71,6 @@ extern "C" void TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
     else if (htim->Instance == TIM5)
     {
         Task3600s_Callback();
-    }
-    else if (htim->Instance == TIM6)
-    {
-        Task1s_Callback();
     }
 }
 

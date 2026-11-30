@@ -33,7 +33,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "SEGGER_SYSVIEW.h"
-#include "Init.h"
+#include "sys_init.h"
 #include "callback.h"
 
 /* Forward declaration if header is incomplete */
