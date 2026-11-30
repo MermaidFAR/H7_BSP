@@ -50,6 +50,8 @@ struct Struct_BMI088_VQF_Config
     float Gyro_D_T = 0.0005f;
     ///< 加速度计名义更新周期，单位s；当前250 Hz采样对应0.004 s。
     float Accel_D_T = 0.004f;
+    ///< 初始化或 VQF 复位后首帧有效重力对齐时，是否通过绕世界 Z 轴旋转将初始 Yaw 归 0。
+    bool Zero_Initial_Yaw_On_Reset = false;
 };
 
 struct Struct_BMI088_Calibration
@@ -197,6 +199,8 @@ class Class_BMI088
     Struct_BMI088_VQF_Config VQF_Config;
     uint64_t Accel_Interval_Us = 4000U;
     Class_Filter_VQF Filter_VQF;
+    Class_Quaternion_f32 Quaternion_Yaw_Alignment;
+    bool Yaw_Alignment_Pending = false;
     uint32_t VQF_Reset_Counter = 0U;
     uint64_t VQF_Pre_Timestamp = 0U;
     Struct_BMI088_Health_Snapshot Health_Snapshot = {};
@@ -268,6 +272,7 @@ class Class_BMI088
     uint64_t Calculating_Time = 0U;
 
     void Update_Sensor_Transform_Cache();
+    void Reset_Yaw_Alignment();
     void BMI088_Recover_SPI(uint8_t reason);
     void Mark_Ready(Enum_BMI088_Sensor sensor, uint64_t timestamp, bool replace = true);
     void Set_Accel_Update_Result(bool accepted,
