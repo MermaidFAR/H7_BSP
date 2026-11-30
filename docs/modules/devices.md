@@ -10,13 +10,13 @@
 
 | 头文件接口 | 配置内容与生效条件 |
 | --- | --- |
-| `void Set_VQF_Config(const Struct_BMI088_VQF_Config &config);` | `Struct_BMI088_VQF_Config` 指定陀螺和加速度更新周期、滤波参数以及复位后的航向约定。初始化后调用会直接返回。 |
+| `void Set_VQF_Config(const Struct_BMI088_VQF_Config &config);` | `Struct_BMI088_VQF_Config` 指定陀螺和加速度的更新周期及滤波参数。初始化后调用会直接返回。 |
 | `bool Set_Calibration(const Struct_BMI088_Calibration &calibration);` | `Accel_Affine` 是加速度计的仿射线性部分，`Accel_Bias_G` 是以 g 表示的加法偏置，`Gyro_Zero_Offset` 是叠加到有效陀螺读数的固定偏置。输入必须有限，加速度变换的行列式须大于 `1.0e-6f`。 |
 | `bool Set_Mount_Rotation(const Class_Matrix_f32<3, 3> &rotation_matrix);` | 输入把传感器坐标变换到机体坐标。应满足 RᵀR = I 且 det(R) = +1。驱动对行列式和各正交项使用 `1.0e-3f` 容差。镜像、非正交矩阵及初始化后的改动都会返回失败。 |
 
 先以传感器自己的坐标系完成标定，再单独传入安装方向。驱动缓存两者的乘积，并将加速度偏置也旋转到机体系。有效陀螺样本先加固定偏置，再按同一安装矩阵旋转。把安装角写入仅作用于加速度计的标定矩阵会让两种传感器的轴对不上。两项布尔接口返回成功后再启动器件，缺省值采用单位阵和零偏置。
 
-当前 `System_IMU_Configure` 调用 `Set_VQF_Config`，设置 `Gyro_D_T = 0.0005f`、`Accel_D_T = 0.004f` 并保留 `Zero_Initial_Yaw_On_Reset = false`。该启动函数目前没有加载个体标定或非单位安装矩阵。若在安装配置中开启复位航向归零，首个可用加速度修正后才尝试航向对齐。在俯仰角接近直角时，源码会避开不稳定的欧拉航向。该选项不能提供绝对航向。[当前整机参数](../../User_File/System/IMU/sys_imu.cpp)
+当前 `System_IMU_Configure` 调用 `Set_VQF_Config`，设置 `Gyro_D_T = 0.0005f` 和 `Accel_D_T = 0.004f`。BMI088 直接使用 `Get_Quaternion_6D()` 返回的六轴 VQF 四元数发布姿态。该启动函数使用默认标定和单位安装矩阵。[当前整机参数](../../User_File/System/IMU/sys_imu.cpp)
 
 ### SPI2 如何同时服务三个请求
 
@@ -37,7 +37,7 @@
 
 完成回调向 `BMI088Task` 发送续传或数据就绪标志。任务逐个取出陀螺样本，按设定周期积分，等陀螺样本时间追上待融合的加速度样本再修正重力方向。乱序时间戳会被计数并跳过。长间隙触发 VQF 复位。后台每 128 ms 请求温度并运行加热控制，温度失效或供电条件异常时，加热器可以将 PWM 置零。[解算任务](../../User_File/Task/BMI088_Task.cpp) · [温控实现](../../User_File/Device/Onboard/BMI088/Accel/bsp_bmi088_accel.cpp)
 
-`bool Get_Health_Snapshot(Struct_BMI088_Health_Snapshot &snapshot, uint64_t &sample_us) const;` 在短临界区内复制诊断及最近样本时间。有有效发布且样本时间非零才返回成功。`Published_At_Us` 是诊断发布时间，`sample_us` 对应样本时间，两者用于回答不同的问题。诊断中包括 `SPI_Transfer_Timeout_Counter`、`Gyro_Queue_Drop_Count`、`Timestamp_Anomaly_Counter` 与 `VQF_Reset_Counter`。任务在清完一批样本后发布，最短间隔为 5 ms。不能把遥测刷新率当作陀螺仪采样率。仓库中的主机回归覆盖了部分 FIFO 行为。当前标定、安装变换和航向配置仍需以这版固件复核板上姿态方向与时序。[快照字段与接口](../../User_File/Device/Onboard/BMI088/bsp_bmi088.h)
+`bool Get_Health_Snapshot(Struct_BMI088_Health_Snapshot &snapshot, uint64_t &sample_us) const;` 在短临界区内复制诊断及最近样本时间。有有效发布且样本时间非零才返回成功。`Published_At_Us` 是诊断发布时间，`sample_us` 对应样本时间，两者用于回答不同的问题。诊断中包括 `SPI_Transfer_Timeout_Counter`、`Gyro_Queue_Drop_Count`、`Timestamp_Anomaly_Counter` 与 `VQF_Reset_Counter`。任务在清完一批样本后发布，最短间隔为 5 ms。不能把遥测刷新率当作陀螺仪采样率。仓库中的主机回归覆盖了部分 FIFO 行为。标定和安装变换的效果、姿态方向与采样时序仍需在目标板上复核。[快照字段与接口](../../User_File/Device/Onboard/BMI088/bsp_bmi088.h)
 
 ## W25Q64JV · 在任务中等待 Flash 完成
 

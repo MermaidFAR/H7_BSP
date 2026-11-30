@@ -134,5 +134,5 @@
 <text x="1539" y="960" font-size="12" fill="#B45309" font-weight="600" text-anchor="end">应用预留</text>
 <line x1="44" y1="1009" x2="1556" y2="1009" stroke="#CBD5E1" stroke-width="1"/>
 <text x="44" y="1035" font-size="14" fill="#475569" font-weight="400" text-anchor="start">图例　NVIC 数字越小，抢占优先级越高。向右表示任务接收通知，向左表示任务发布数据或调用服务。无箭头的两行是预留入口。</text>
-<text x="1556" y="1035" font-size="14" fill="#475569" font-weight="400" text-anchor="end">CAT_BSP   ·   源码 4fcb65a56f6c   ·   60 个源码模块</text>
+<text x="1556" y="1035" font-size="14" fill="#475569" font-weight="400" text-anchor="end">CAT_BSP   ·   源码 ecd243073619   ·   60 个源码模块</text>
 </svg>
