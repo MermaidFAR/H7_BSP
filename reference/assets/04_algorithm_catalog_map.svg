@@ -1,0 +1,203 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1100" viewBox="0 0 1600 1100" role="img" aria-label="算法库的四类能力" font-family="'Noto Sans CJK SC', 'DejaVu Sans', sans-serif"><title>算法库的四类能力</title>
+<desc>27 个模块按用途分组。每张卡列出头文件、实现形态，以及直接引用的其他算法模块。</desc>
+<rect x="0" y="0" width="1600" height="1100" rx="0" fill="#F8FAFC" stroke="none"/>
+<rect x="44" y="37" width="5" height="32" rx="0" fill="#1D4ED8" stroke="none"/>
+<text x="64" y="64" font-size="31" fill="#0F172A" font-weight="700" text-anchor="start">算法库的四类能力</text>
+<text x="46" y="101" font-size="17" fill="#475569" font-weight="400" text-anchor="start">27 个模块按用途分组。每张卡列出头文件、实现形态，以及直接引用的其他算法模块。</text>
+<text x="1554" y="61" font-size="19" fill="#475569" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">CAT_BSP  /  04</text>
+<line x1="44" y1="121" x2="1556" y2="121" stroke="#CBD5E1" stroke-width="1"/>
+<rect x="44" y="143" width="746" height="429" rx="7" fill="#FFFFFF" stroke="#CBD5E1"/>
+<rect x="45" y="152" width="4" height="37" rx="2" fill="#4338CA" stroke="none"/>
+<text x="63" y="179" font-size="21" fill="#4338CA" font-weight="700" text-anchor="start">控制与安全滤波</text>
+<text x="771" y="177" font-size="15" fill="#475569" font-weight="400" text-anchor="end">9 个模块</text>
+<rect x="60" y="201" width="233" height="112" rx="5" fill="#F8FAFC" stroke="#E2E8F0"/>
+<text x="70" y="227" font-size="18" fill="#0F172A" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">ADRC</text>
+<text x="70" y="252" font-size="13" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">alg_adrc.h</text>
+<text x="70" y="278" font-size="13" fill="#4338CA" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Compiled</text>
+<rect x="70" y="286" width="54.2" height="19" rx="3" fill="#EEF2FF" stroke="none"/>
+<text x="77" y="300" font-size="12" fill="#4338CA" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Basic</text>
+<rect x="129.2" y="286" width="38.12" height="19" rx="3" fill="#EEF2FF" stroke="none"/>
+<text x="136.2" y="300" font-size="12" fill="#4338CA" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">ESO</text>
+<rect x="300" y="201" width="233" height="112" rx="5" fill="#F8FAFC" stroke="#E2E8F0"/>
+<text x="310" y="227" font-size="18" fill="#0F172A" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">CBF</text>
+<text x="310" y="252" font-size="13" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">alg_cbf.h</text>
+<text x="310" y="278" font-size="13" fill="#4338CA" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Template</text>
+<rect x="310" y="286" width="62.24" height="19" rx="3" fill="#EEF2FF" stroke="none"/>
+<text x="317" y="300" font-size="12" fill="#4338CA" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Matrix</text>
+<rect x="540" y="201" width="233" height="112" rx="5" fill="#F8FAFC" stroke="#E2E8F0"/>
+<text x="550" y="227" font-size="18" fill="#0F172A" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">DOB</text>
+<text x="550" y="252" font-size="13" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">alg_dob.h</text>
+<text x="550" y="278" font-size="13" fill="#4338CA" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Compiled</text>
+<rect x="550" y="286" width="54.2" height="19" rx="3" fill="#EEF2FF" stroke="none"/>
+<text x="557" y="300" font-size="12" fill="#4338CA" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Basic</text>
+<rect x="60" y="320" width="233" height="112" rx="5" fill="#F8FAFC" stroke="#E2E8F0"/>
+<text x="70" y="346" font-size="18" fill="#0F172A" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">ESO</text>
+<text x="70" y="371" font-size="13" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">alg_eso.h</text>
+<text x="70" y="397" font-size="13" fill="#4338CA" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Compiled</text>
+<rect x="300" y="320" width="233" height="112" rx="5" fill="#F8FAFC" stroke="#E2E8F0"/>
+<text x="310" y="346" font-size="18" fill="#0F172A" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Fuzzy</text>
+<text x="310" y="371" font-size="13" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">alg_fuzzy.h</text>
+<text x="310" y="397" font-size="13" fill="#4338CA" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Compiled</text>
+<rect x="310" y="405" width="54.2" height="19" rx="3" fill="#EEF2FF" stroke="none"/>
+<text x="317" y="419" font-size="12" fill="#4338CA" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Basic</text>
+<rect x="540" y="320" width="233" height="112" rx="5" fill="#F8FAFC" stroke="#E2E8F0"/>
+<text x="550" y="346" font-size="18" fill="#0F172A" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">LQR</text>
+<text x="550" y="371" font-size="13" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">alg_lqr.h</text>
+<text x="550" y="397" font-size="13" fill="#4338CA" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Template</text>
+<rect x="550" y="405" width="62.24" height="19" rx="3" fill="#EEF2FF" stroke="none"/>
+<text x="557" y="419" font-size="12" fill="#4338CA" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Matrix</text>
+<rect x="60" y="439" width="233" height="112" rx="5" fill="#F8FAFC" stroke="#E2E8F0"/>
+<text x="70" y="465" font-size="18" fill="#0F172A" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">MPC</text>
+<text x="70" y="490" font-size="13" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">alg_mpc.h</text>
+<text x="70" y="516" font-size="13" fill="#4338CA" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Template</text>
+<rect x="70" y="524" width="62.24" height="19" rx="3" fill="#EEF2FF" stroke="none"/>
+<text x="77" y="538" font-size="12" fill="#4338CA" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Matrix</text>
+<rect x="300" y="439" width="233" height="112" rx="5" fill="#F8FAFC" stroke="#E2E8F0"/>
+<text x="310" y="465" font-size="18" fill="#0F172A" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">PID</text>
+<text x="310" y="490" font-size="13" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">alg_pid.h</text>
+<text x="310" y="516" font-size="13" fill="#4338CA" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Compiled</text>
+<rect x="310" y="524" width="54.2" height="19" rx="3" fill="#EEF2FF" stroke="none"/>
+<text x="317" y="538" font-size="12" fill="#4338CA" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Basic</text>
+<rect x="369.2" y="524" width="38.12" height="19" rx="3" fill="#EEF2FF" stroke="none"/>
+<text x="376.2" y="538" font-size="12" fill="#4338CA" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">IIR</text>
+<rect x="540" y="439" width="233" height="112" rx="5" fill="#F8FAFC" stroke="#E2E8F0"/>
+<text x="550" y="465" font-size="18" fill="#0F172A" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">SMC</text>
+<text x="550" y="490" font-size="13" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">alg_smc.h</text>
+<text x="550" y="516" font-size="13" fill="#4338CA" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Compiled</text>
+<rect x="550" y="524" width="54.2" height="19" rx="3" fill="#EEF2FF" stroke="none"/>
+<text x="557" y="538" font-size="12" fill="#4338CA" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Basic</text>
+<rect x="810" y="143" width="746" height="429" rx="7" fill="#FFFFFF" stroke="#CBD5E1"/>
+<rect x="811" y="152" width="4" height="37" rx="2" fill="#4338CA" stroke="none"/>
+<text x="829" y="179" font-size="21" fill="#4338CA" font-weight="700" text-anchor="start">状态估计与信号滤波</text>
+<text x="1537" y="177" font-size="15" fill="#475569" font-weight="400" text-anchor="end">9 个模块</text>
+<rect x="826" y="201" width="233" height="112" rx="5" fill="#F8FAFC" stroke="#E2E8F0"/>
+<text x="836" y="227" font-size="18" fill="#0F172A" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">AlphaBeta</text>
+<text x="836" y="252" font-size="13" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">alg_filter_alpha_beta.h</text>
+<text x="836" y="278" font-size="13" fill="#4338CA" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Compiled</text>
+<rect x="836" y="286" width="54.2" height="19" rx="3" fill="#EEF2FF" stroke="none"/>
+<text x="843" y="300" font-size="12" fill="#4338CA" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Basic</text>
+<rect x="1066" y="201" width="233" height="112" rx="5" fill="#F8FAFC" stroke="#E2E8F0"/>
+<text x="1076" y="227" font-size="18" fill="#0F172A" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">EKF</text>
+<text x="1076" y="252" font-size="13" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">alg_filter_ekf.h</text>
+<text x="1076" y="278" font-size="13" fill="#4338CA" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Template</text>
+<rect x="1076" y="286" width="62.24" height="19" rx="3" fill="#EEF2FF" stroke="none"/>
+<text x="1083" y="300" font-size="12" fill="#4338CA" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Matrix</text>
+<rect x="1306" y="201" width="233" height="112" rx="5" fill="#F8FAFC" stroke="#E2E8F0"/>
+<text x="1316" y="227" font-size="18" fill="#0F172A" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Frequency</text>
+<text x="1316" y="252" font-size="13" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">alg_filter_frequency.h</text>
+<text x="1316" y="278" font-size="13" fill="#4338CA" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Compiled</text>
+<rect x="1316" y="286" width="54.2" height="19" rx="3" fill="#EEF2FF" stroke="none"/>
+<text x="1323" y="300" font-size="12" fill="#4338CA" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Basic</text>
+<rect x="826" y="320" width="233" height="112" rx="5" fill="#F8FAFC" stroke="#E2E8F0"/>
+<text x="836" y="346" font-size="18" fill="#0F172A" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">IIR</text>
+<text x="836" y="371" font-size="13" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">alg_filter_iir.h</text>
+<text x="836" y="397" font-size="13" fill="#4338CA" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Compiled</text>
+<rect x="836" y="405" width="54.2" height="19" rx="3" fill="#EEF2FF" stroke="none"/>
+<text x="843" y="419" font-size="12" fill="#4338CA" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Basic</text>
+<rect x="1066" y="320" width="233" height="112" rx="5" fill="#F8FAFC" stroke="#E2E8F0"/>
+<text x="1076" y="346" font-size="18" fill="#0F172A" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Kalman</text>
+<text x="1076" y="371" font-size="13" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">alg_filter_kalman.h</text>
+<text x="1076" y="397" font-size="13" fill="#4338CA" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Template</text>
+<rect x="1076" y="405" width="62.24" height="19" rx="3" fill="#EEF2FF" stroke="none"/>
+<text x="1083" y="419" font-size="12" fill="#4338CA" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Matrix</text>
+<rect x="1306" y="320" width="233" height="112" rx="5" fill="#F8FAFC" stroke="#E2E8F0"/>
+<text x="1316" y="346" font-size="18" fill="#0F172A" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">OneEuro</text>
+<text x="1316" y="371" font-size="13" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">alg_filter_one_euro.h</text>
+<text x="1316" y="397" font-size="13" fill="#4338CA" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Compiled</text>
+<rect x="1316" y="405" width="54.2" height="19" rx="3" fill="#EEF2FF" stroke="none"/>
+<text x="1323" y="419" font-size="12" fill="#4338CA" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Basic</text>
+<rect x="826" y="439" width="233" height="112" rx="5" fill="#F8FAFC" stroke="#E2E8F0"/>
+<text x="836" y="465" font-size="18" fill="#0F172A" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Polynomial</text>
+<text x="836" y="490" font-size="13" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">alg_filter_polynomial.h</text>
+<text x="836" y="516" font-size="13" fill="#4338CA" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Compiled</text>
+<rect x="836" y="524" width="54.2" height="19" rx="3" fill="#EEF2FF" stroke="none"/>
+<text x="843" y="538" font-size="12" fill="#4338CA" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Basic</text>
+<rect x="1066" y="439" width="233" height="112" rx="5" fill="#F8FAFC" stroke="#E2E8F0"/>
+<text x="1076" y="465" font-size="18" fill="#0F172A" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">VQF</text>
+<text x="1076" y="490" font-size="13" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">alg_filter_vqf.h</text>
+<text x="1076" y="516" font-size="13" fill="#4338CA" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Compiled</text>
+<rect x="1076" y="524" width="54.2" height="19" rx="3" fill="#EEF2FF" stroke="none"/>
+<text x="1083" y="538" font-size="12" fill="#4338CA" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Basic</text>
+<rect x="1135.2" y="524" width="94.4" height="19" rx="3" fill="#EEF2FF" stroke="none"/>
+<text x="1142.2" y="538" font-size="12" fill="#4338CA" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Quaternion</text>
+<rect x="1306" y="439" width="233" height="112" rx="5" fill="#F8FAFC" stroke="#E2E8F0"/>
+<text x="1316" y="465" font-size="18" fill="#0F172A" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">RLS</text>
+<text x="1316" y="490" font-size="13" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">alg_rls.h</text>
+<text x="1316" y="516" font-size="13" fill="#4338CA" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Compiled</text>
+<rect x="44" y="590" width="746" height="429" rx="7" fill="#FFFFFF" stroke="#CBD5E1"/>
+<rect x="45" y="599" width="4" height="37" rx="2" fill="#4338CA" stroke="none"/>
+<text x="63" y="626" font-size="21" fill="#4338CA" font-weight="700" text-anchor="start">轨迹规划与斜坡整形</text>
+<text x="771" y="624" font-size="15" fill="#475569" font-weight="400" text-anchor="end">2 个模块</text>
+<rect x="60" y="648" width="233" height="112" rx="5" fill="#F8FAFC" stroke="#E2E8F0"/>
+<text x="70" y="674" font-size="18" fill="#0F172A" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Slope</text>
+<text x="70" y="699" font-size="13" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">alg_slope.h</text>
+<text x="70" y="725" font-size="13" fill="#4338CA" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Compiled</text>
+<rect x="70" y="733" width="54.2" height="19" rx="3" fill="#EEF2FF" stroke="none"/>
+<text x="77" y="747" font-size="12" fill="#4338CA" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Basic</text>
+<rect x="300" y="648" width="233" height="112" rx="5" fill="#F8FAFC" stroke="#E2E8F0"/>
+<text x="310" y="674" font-size="18" fill="#0F172A" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Trajectory</text>
+<text x="310" y="699" font-size="13" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">alg_trajectory.h</text>
+<text x="310" y="725" font-size="13" fill="#4338CA" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Compiled</text>
+<rect x="310" y="733" width="54.2" height="19" rx="3" fill="#EEF2FF" stroke="none"/>
+<text x="317" y="747" font-size="12" fill="#4338CA" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Basic</text>
+<line x1="61" y1="782" x2="771" y2="782" stroke="#CBD5E1" stroke-width="1"/>
+<text x="64" y="820" font-size="18" fill="#0F172A" font-weight="700" text-anchor="start">被其他算法直接引用的模块</text>
+<text x="64" y="849" font-size="15" fill="#475569" font-weight="400" text-anchor="start">按引用它的算法模块数排序，显示前三项。</text>
+<text x="64" y="892" font-size="15" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Basic</text>
+<rect x="212" y="881" width="417" height="10" rx="3" fill="#EEF2FF" stroke="none"/>
+<rect x="212" y="881" width="417" height="10" rx="3" fill="#4338CA" stroke="none"/>
+<text x="750" y="892" font-size="15" fill="#475569" font-weight="400" text-anchor="end">16 个模块</text>
+<text x="64" y="928" font-size="15" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Matrix</text>
+<rect x="212" y="917" width="417" height="10" rx="3" fill="#EEF2FF" stroke="none"/>
+<rect x="212" y="917" width="182.438" height="10" rx="3" fill="#4338CA" stroke="none"/>
+<text x="750" y="928" font-size="15" fill="#475569" font-weight="400" text-anchor="end">7 个模块</text>
+<text x="64" y="964" font-size="15" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">ESO</text>
+<rect x="212" y="953" width="417" height="10" rx="3" fill="#EEF2FF" stroke="none"/>
+<rect x="212" y="953" width="26.0625" height="10" rx="3" fill="#4338CA" stroke="none"/>
+<text x="750" y="964" font-size="15" fill="#475569" font-weight="400" text-anchor="end">1 个模块</text>
+<rect x="810" y="590" width="746" height="429" rx="7" fill="#FFFFFF" stroke="#CBD5E1"/>
+<rect x="811" y="599" width="4" height="37" rx="2" fill="#4338CA" stroke="none"/>
+<text x="829" y="626" font-size="21" fill="#4338CA" font-weight="700" text-anchor="start">数学内核与通用容器</text>
+<text x="1537" y="624" font-size="15" fill="#475569" font-weight="400" text-anchor="end">7 个模块</text>
+<rect x="826" y="648" width="233" height="112" rx="5" fill="#F8FAFC" stroke="#E2E8F0"/>
+<text x="836" y="674" font-size="18" fill="#0F172A" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Basic</text>
+<text x="836" y="699" font-size="13" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">alg_basic.h</text>
+<text x="836" y="725" font-size="13" fill="#4338CA" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Compiled</text>
+<rect x="1066" y="648" width="233" height="112" rx="5" fill="#F8FAFC" stroke="#E2E8F0"/>
+<text x="1076" y="674" font-size="18" fill="#0F172A" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Complex</text>
+<text x="1076" y="699" font-size="13" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">alg_complex.h</text>
+<text x="1076" y="725" font-size="13" fill="#4338CA" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Compiled</text>
+<rect x="1076" y="733" width="62.24" height="19" rx="3" fill="#EEF2FF" stroke="none"/>
+<text x="1083" y="747" font-size="12" fill="#4338CA" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Matrix</text>
+<rect x="1306" y="648" width="233" height="112" rx="5" fill="#F8FAFC" stroke="#E2E8F0"/>
+<text x="1316" y="674" font-size="18" fill="#0F172A" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">FSM</text>
+<text x="1316" y="699" font-size="13" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">alg_fsm.h</text>
+<text x="1316" y="725" font-size="13" fill="#4338CA" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Template</text>
+<rect x="1316" y="733" width="54.2" height="19" rx="3" fill="#EEF2FF" stroke="none"/>
+<text x="1323" y="747" font-size="12" fill="#4338CA" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Basic</text>
+<rect x="826" y="767" width="233" height="112" rx="5" fill="#F8FAFC" stroke="#E2E8F0"/>
+<text x="836" y="793" font-size="18" fill="#0F172A" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Matrix</text>
+<text x="836" y="818" font-size="13" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">alg_matrix.h</text>
+<text x="836" y="844" font-size="13" fill="#4338CA" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Compiled</text>
+<rect x="836" y="852" width="54.2" height="19" rx="3" fill="#EEF2FF" stroke="none"/>
+<text x="843" y="866" font-size="12" fill="#4338CA" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Basic</text>
+<rect x="1066" y="767" width="233" height="112" rx="5" fill="#F8FAFC" stroke="#E2E8F0"/>
+<text x="1076" y="793" font-size="18" fill="#0F172A" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Pulse</text>
+<text x="1076" y="818" font-size="13" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">alg_pulse.h</text>
+<text x="1076" y="844" font-size="13" fill="#4338CA" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Compiled</text>
+<rect x="1306" y="767" width="233" height="112" rx="5" fill="#F8FAFC" stroke="#E2E8F0"/>
+<text x="1316" y="793" font-size="18" fill="#0F172A" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Quaternion</text>
+<text x="1316" y="818" font-size="13" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">alg_quaternion.h</text>
+<text x="1316" y="844" font-size="13" fill="#4338CA" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Compiled</text>
+<rect x="1316" y="852" width="62.24" height="19" rx="3" fill="#EEF2FF" stroke="none"/>
+<text x="1323" y="866" font-size="12" fill="#4338CA" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Matrix</text>
+<rect x="826" y="886" width="233" height="112" rx="5" fill="#F8FAFC" stroke="#E2E8F0"/>
+<text x="836" y="912" font-size="18" fill="#0F172A" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Queue</text>
+<text x="836" y="937" font-size="13" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">alg_queue.h</text>
+<text x="836" y="963" font-size="13" fill="#4338CA" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Template</text>
+<rect x="836" y="971" width="54.2" height="19" rx="3" fill="#EEF2FF" stroke="none"/>
+<text x="843" y="985" font-size="12" fill="#4338CA" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Basic</text>
+<line x1="44" y1="1045" x2="1556" y2="1045" stroke="#CBD5E1" stroke-width="1"/>
+<text x="44" y="1071" font-size="14" fill="#475569" font-weight="400" text-anchor="start">图例　Template 的实现位于头文件，配套 .cpp 可能仅含 include。Compiled 有独立编译的实现，也可含模板。浅紫标签表示直接依赖。</text>
+<text x="1556" y="1071" font-size="14" fill="#475569" font-weight="400" text-anchor="end">CAT_BSP   ·   6af4218 工作树   ·   60 个源码模块</text>
+</svg>

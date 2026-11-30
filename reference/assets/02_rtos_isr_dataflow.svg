@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1064" viewBox="0 0 1600 1064" role="img" aria-label="硬件中断与实时任务" font-family="'Noto Sans CJK SC', 'DejaVu Sans', sans-serif"><title>硬件中断与实时任务</title>
+<desc>外设按 NVIC 抢占优先级分组。任务侧通过线程标志、缓冲区和定时等待接收工作。</desc>
+<rect x="0" y="0" width="1600" height="1064" rx="0" fill="#F8FAFC" stroke="none"/>
+<rect x="44" y="37" width="5" height="32" rx="0" fill="#1D4ED8" stroke="none"/>
+<text x="64" y="64" font-size="31" fill="#0F172A" font-weight="700" text-anchor="start">硬件中断与实时任务</text>
+<text x="46" y="101" font-size="17" fill="#475569" font-weight="400" text-anchor="start">外设按 NVIC 抢占优先级分组。任务侧通过线程标志、缓冲区和定时等待接收工作。</text>
+<text x="1554" y="61" font-size="19" fill="#475569" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">CAT_BSP  /  02</text>
+<line x1="44" y1="121" x2="1556" y2="121" stroke="#CBD5E1" stroke-width="1"/>
+<text x="44" y="165" font-size="21" fill="#0F172A" font-weight="700" text-anchor="start">外设抢占优先级</text>
+<text x="520" y="165" font-size="21" fill="#0F172A" font-weight="700" text-anchor="start">异步通道与所有权</text>
+<text x="943" y="165" font-size="21" fill="#0F172A" font-weight="700" text-anchor="start">任务入口与调度参数</text>
+<text x="44" y="189" font-size="14" fill="#475569" font-weight="400" text-anchor="start">显示外设优先级 5 至 11，名称省略 _IRQn。</text>
+<text x="520" y="189" font-size="14" fill="#475569" font-weight="400" text-anchor="start">按右侧关联任务阅读。</text>
+<text x="943" y="189" font-size="14" fill="#475569" font-weight="400" text-anchor="start">栈大小取自创建属性，时间表示配置的触发条件。</text>
+<rect x="44" y="203" width="454" height="55" rx="6" fill="#FFFFFF" stroke="#CBD5E1"/>
+<rect x="55" y="212" width="39" height="30" rx="4" fill="#EFF6FF" stroke="none"/>
+<text x="74" y="234" font-size="17" fill="#1D4ED8" font-weight="700" text-anchor="middle" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">5</text>
+<text x="108" y="234" font-size="14" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">TIM4  TIM5</text>
+<rect x="44" y="266" width="454" height="76" rx="6" fill="#FFFFFF" stroke="#CBD5E1"/>
+<rect x="55" y="275" width="39" height="30" rx="4" fill="#EFF6FF" stroke="none"/>
+<text x="74" y="297" font-size="17" fill="#1D4ED8" font-weight="700" text-anchor="middle" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">6</text>
+<text x="108" y="297" font-size="14" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">DMA1_Stream0  DMA1_Stream1  EXTI15_10</text>
+<text x="108" y="318" font-size="14" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">SPI2</text>
+<rect x="44" y="350" width="454" height="76" rx="6" fill="#FFFFFF" stroke="#CBD5E1"/>
+<rect x="55" y="359" width="39" height="30" rx="4" fill="#EFF6FF" stroke="none"/>
+<text x="74" y="381" font-size="17" fill="#1D4ED8" font-weight="700" text-anchor="middle" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">7</text>
+<text x="108" y="381" font-size="14" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">FDCAN1_IT0  FDCAN1_IT1  FDCAN2_IT0</text>
+<text x="108" y="402" font-size="14" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">FDCAN2_IT1  FDCAN3_IT0  FDCAN3_IT1</text>
+<rect x="44" y="434" width="454" height="55" rx="6" fill="#FFFFFF" stroke="#CBD5E1"/>
+<rect x="55" y="443" width="39" height="30" rx="4" fill="#EFF6FF" stroke="none"/>
+<text x="74" y="465" font-size="17" fill="#1D4ED8" font-weight="700" text-anchor="middle" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">8</text>
+<text x="108" y="465" font-size="14" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">TIM7  TIM8_UP_TIM13</text>
+<rect x="44" y="497" width="454" height="202" rx="6" fill="#FFFFFF" stroke="#CBD5E1"/>
+<rect x="55" y="506" width="39" height="30" rx="4" fill="#EFF6FF" stroke="none"/>
+<text x="74" y="528" font-size="17" fill="#1D4ED8" font-weight="700" text-anchor="middle" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">9</text>
+<text x="108" y="528" font-size="14" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">DMA1_Stream2  DMA1_Stream3</text>
+<text x="108" y="549" font-size="14" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">DMA1_Stream4  DMA1_Stream5</text>
+<text x="108" y="570" font-size="14" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">DMA1_Stream6  DMA1_Stream7</text>
+<text x="108" y="591" font-size="14" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">DMA2_Stream0  DMA2_Stream1</text>
+<text x="108" y="612" font-size="14" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">DMA2_Stream2  DMA2_Stream3</text>
+<text x="108" y="633" font-size="14" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">DMA2_Stream4  DMA2_Stream6</text>
+<text x="108" y="654" font-size="14" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">DMA2_Stream7  UART5  UART7  USART1</text>
+<text x="108" y="675" font-size="14" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">USART10  USART2  USART3  USART6</text>
+<rect x="44" y="707" width="454" height="55" rx="6" fill="#FFFFFF" stroke="#CBD5E1"/>
+<rect x="55" y="716" width="39" height="30" rx="4" fill="#EFF6FF" stroke="none"/>
+<text x="74" y="738" font-size="17" fill="#1D4ED8" font-weight="700" text-anchor="middle" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">10</text>
+<text x="108" y="738" font-size="14" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">DMA2_Stream5  MDMA  OCTOSPI2</text>
+<rect x="44" y="770" width="454" height="55" rx="6" fill="#FFFFFF" stroke="#CBD5E1"/>
+<rect x="55" y="779" width="39" height="30" rx="4" fill="#EFF6FF" stroke="none"/>
+<text x="74" y="801" font-size="17" fill="#1D4ED8" font-weight="700" text-anchor="middle" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">11</text>
+<text x="108" y="801" font-size="14" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">OTG_HS</text>
+<rect x="44" y="837" width="454" height="115" rx="6" fill="#F0FDFA" stroke="none"/>
+<text x="63" y="866" font-size="17" fill="#0F766E" font-weight="700" text-anchor="start">UART 的 DMA 双缓冲</text>
+<text x="63" y="894" font-size="15" fill="#0F172A" font-weight="400" text-anchor="start">空闲接收回调交换工作区，先用另一块缓冲区重启接收，再</text>
+<text x="63" y="916" font-size="15" fill="#0F172A" font-weight="400" text-anchor="start">把已完成的数据交给注册回调。</text>
+<rect x="520" y="203" width="373" height="88" rx="6" fill="#F0FDFA" stroke="none"/>
+<text x="535" y="230" font-size="17" fill="#0F766E" font-weight="700" text-anchor="start">SPI2 与 EXTI</text>
+<text x="535" y="255" font-size="15" fill="#0F172A" font-weight="400" text-anchor="start">约 2 kHz 的陀螺仪样本进入环形队列。线程标</text>
+<text x="535" y="275" font-size="15" fill="#0F172A" font-weight="400" text-anchor="start">志通知任务续传或清空积压样本。</text>
+<line x1="901" y1="247" x2="930" y2="247" stroke="#0F766E" stroke-width="1.5"/>
+<path d="M927 243 L935 247 L927 251 Z" fill="#0F766E"/>
+<rect x="943" y="203" width="613" height="88" rx="6" fill="#FFFFFF" stroke="#CBD5E1"/>
+<text x="959" y="230" font-size="18" fill="#0F172A" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">BMI088Task</text>
+<text x="1539" y="230" font-size="15" fill="#1D4ED8" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">osPriorityHigh2  ·  8 KiB</text>
+<text x="959" y="259" font-size="15" fill="#475569" font-weight="400" text-anchor="start">SPI 线程标志</text>
+<rect x="520" y="300" width="373" height="88" rx="6" fill="#F0FDFA" stroke="none"/>
+<text x="535" y="327" font-size="17" fill="#0F766E" font-weight="700" text-anchor="start">TIM4 控制节拍</text>
+<text x="535" y="352" font-size="15" fill="#0F172A" font-weight="400" text-anchor="start">1 kHz 定时器回调设置线程标志。任务拿到节拍</text>
+<text x="535" y="372" font-size="15" fill="#0F172A" font-weight="400" text-anchor="start">后检查运动许可。</text>
+<line x1="901" y1="344" x2="930" y2="344" stroke="#0F766E" stroke-width="1.5"/>
+<path d="M927 340 L935 344 L927 348 Z" fill="#0F766E"/>
+<rect x="943" y="300" width="613" height="88" rx="6" fill="#FFFFFF" stroke="#CBD5E1"/>
+<text x="959" y="327" font-size="18" fill="#0F172A" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">ControlTask</text>
+<text x="1539" y="327" font-size="15" fill="#1D4ED8" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">osPriorityHigh1  ·  8 KiB</text>
+<text x="959" y="356" font-size="15" fill="#475569" font-weight="400" text-anchor="start">TIM4 标志，1000 Hz</text>
+<text x="1539" y="378" font-size="12" fill="#B45309" font-weight="600" text-anchor="end">应用预留</text>
+<rect x="520" y="397" width="373" height="88" rx="6" fill="#F0FDFA" stroke="none"/>
+<text x="535" y="424" font-size="17" fill="#0F766E" font-weight="700" text-anchor="start">发送就绪标志</text>
+<text x="535" y="449" font-size="15" fill="#0F172A" font-weight="400" text-anchor="start">提交者写入总线队列或周期槽后唤醒任务。等待</text>
+<text x="535" y="469" font-size="15" fill="#0F172A" font-weight="400" text-anchor="start">超时也会重试。</text>
+<line x1="901" y1="441" x2="930" y2="441" stroke="#0F766E" stroke-width="1.5"/>
+<path d="M927 437 L935 441 L927 445 Z" fill="#0F766E"/>
+<rect x="943" y="397" width="613" height="88" rx="6" fill="#FFFFFF" stroke="#CBD5E1"/>
+<text x="959" y="424" font-size="18" fill="#0F172A" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">CanTxTask</text>
+<text x="1539" y="424" font-size="15" fill="#1D4ED8" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">osPriorityHigh  ·  4 KiB</text>
+<text x="959" y="453" font-size="15" fill="#475569" font-weight="400" text-anchor="start">提交事件，1 ms 超时</text>
+<rect x="520" y="494" width="373" height="88" rx="6" fill="#F0FDFA" stroke="none"/>
+<text x="535" y="521" font-size="17" fill="#0F766E" font-weight="700" text-anchor="start">USB 遥测</text>
+<text x="535" y="546" font-size="15" fill="#0F172A" font-weight="400" text-anchor="start">任务读取欧拉角通道并尝试写入 USB；数据刷新</text>
+<text x="535" y="566" font-size="15" fill="#0F172A" font-weight="400" text-anchor="start">与发送尝试各自计时。</text>
+<line x1="935" y1="538" x2="906" y2="538" stroke="#0F766E" stroke-width="1.5"/>
+<path d="M909 534 L901 538 L909 542 Z" fill="#0F766E"/>
+<rect x="943" y="494" width="613" height="88" rx="6" fill="#FFFFFF" stroke="#CBD5E1"/>
+<text x="959" y="521" font-size="18" fill="#0F172A" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">TransportTask</text>
+<text x="1539" y="521" font-size="15" fill="#1D4ED8" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">osPriorityNormal  ·  8 KiB</text>
+<text x="959" y="550" font-size="15" fill="#475569" font-weight="400" text-anchor="start">每轮延时 1 ms</text>
+<rect x="520" y="591" width="373" height="88" rx="6" fill="#F0FDFA" stroke="none"/>
+<text x="535" y="618" font-size="17" fill="#0F766E" font-weight="700" text-anchor="start">后台服务</text>
+<text x="535" y="643" font-size="15" fill="#0F172A" font-weight="400" text-anchor="start">任务按内核节拍调度固定回调表，也为串口接收</text>
+<text x="535" y="663" font-size="15" fill="#0F172A" font-weight="400" text-anchor="start">错误安排恢复。</text>
+<line x1="935" y1="635" x2="906" y2="635" stroke="#0F766E" stroke-width="1.5"/>
+<path d="M909 631 L901 635 L909 639 Z" fill="#0F766E"/>
+<rect x="943" y="591" width="613" height="88" rx="6" fill="#FFFFFF" stroke="#CBD5E1"/>
+<text x="959" y="618" font-size="18" fill="#0F172A" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">TIM_1ms_Task</text>
+<text x="1539" y="618" font-size="15" fill="#1D4ED8" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">osPriorityLow  ·  4 KiB</text>
+<text x="959" y="647" font-size="15" fill="#475569" font-weight="400" text-anchor="start">1 ms 绝对周期</text>
+<rect x="520" y="688" width="373" height="88" rx="6" fill="#F0FDFA" stroke="none"/>
+<text x="535" y="715" font-size="17" fill="#0F766E" font-weight="700" text-anchor="start">Seqlock 快照</text>
+<text x="535" y="740" font-size="15" fill="#0F172A" font-weight="400" text-anchor="start">健康任务写入快照。外部读者复查首尾序号，发</text>
+<text x="535" y="760" font-size="15" fill="#0F172A" font-weight="400" text-anchor="start">现跨次更新就重读。</text>
+<line x1="935" y1="732" x2="906" y2="732" stroke="#0F766E" stroke-width="1.5"/>
+<path d="M909 728 L901 732 L909 736 Z" fill="#0F766E"/>
+<rect x="943" y="688" width="613" height="88" rx="6" fill="#FFFFFF" stroke="#CBD5E1"/>
+<text x="959" y="715" font-size="18" fill="#0F172A" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">StatusTask</text>
+<text x="1539" y="715" font-size="15" fill="#1D4ED8" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">osPriorityLow  ·  2 KiB</text>
+<text x="959" y="744" font-size="15" fill="#475569" font-weight="400" text-anchor="start">50 ms 绝对周期</text>
+<rect x="520" y="785" width="373" height="88" rx="6" fill="#F0FDFA" stroke="none"/>
+<text x="535" y="812" font-size="17" fill="#0F766E" font-weight="700" text-anchor="start">惯导扩展事件</text>
+<text x="535" y="837" font-size="15" fill="#0F172A" font-weight="400" text-anchor="start">任务等待应用设置线程标志。框架的姿态解算由</text>
+<text x="535" y="857" font-size="15" fill="#0F172A" font-weight="400" text-anchor="start">BMI088Task 完成。</text>
+<rect x="943" y="785" width="613" height="88" rx="6" fill="#FFFFFF" stroke="#CBD5E1"/>
+<text x="959" y="812" font-size="18" fill="#0F172A" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">InsTask</text>
+<text x="1539" y="812" font-size="15" fill="#1D4ED8" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">osPriorityLow  ·  1 KiB</text>
+<text x="959" y="841" font-size="15" fill="#475569" font-weight="400" text-anchor="start">无限等待应用线程标志</text>
+<text x="1539" y="863" font-size="12" fill="#B45309" font-weight="600" text-anchor="end">应用预留</text>
+<rect x="520" y="882" width="373" height="88" rx="6" fill="#F0FDFA" stroke="none"/>
+<text x="535" y="909" font-size="17" fill="#0F766E" font-weight="700" text-anchor="start">存储扩展入口</text>
+<text x="535" y="934" font-size="15" fill="#0F172A" font-weight="400" text-anchor="start">调度器创建线程后，当前入口直接结束。闪存超</text>
+<text x="535" y="954" font-size="15" fill="#0F172A" font-weight="400" text-anchor="start">时检查由后台服务承担。</text>
+<rect x="943" y="882" width="613" height="88" rx="6" fill="#FFFFFF" stroke="#CBD5E1"/>
+<text x="959" y="909" font-size="18" fill="#0F172A" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">StorageTask</text>
+<text x="1539" y="909" font-size="15" fill="#1D4ED8" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">osPriorityLow  ·  4 KiB</text>
+<text x="959" y="938" font-size="15" fill="#475569" font-weight="400" text-anchor="start">启动后立即退出</text>
+<text x="1539" y="960" font-size="12" fill="#B45309" font-weight="600" text-anchor="end">应用预留</text>
+<line x1="44" y1="1009" x2="1556" y2="1009" stroke="#CBD5E1" stroke-width="1"/>
+<text x="44" y="1035" font-size="14" fill="#475569" font-weight="400" text-anchor="start">图例　NVIC 数字越小，抢占优先级越高。向右表示任务接收通知，向左表示任务发布数据或调用服务。无箭头的两行是预留入口。</text>
+<text x="1556" y="1035" font-size="14" fill="#475569" font-weight="400" text-anchor="end">CAT_BSP   ·   6af4218 工作树   ·   60 个源码模块</text>
+</svg>

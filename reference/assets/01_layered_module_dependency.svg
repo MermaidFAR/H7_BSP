@@ -1,0 +1,186 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1120" viewBox="0 0 1600 1120" role="img" aria-label="源码分层与模块依赖" font-family="'Noto Sans CJK SC', 'DejaVu Sans', sans-serif"><title>源码分层与模块依赖</title>
+<desc>左侧按职责定位模块，右侧按包含头文件的方向汇总跨组依赖。</desc>
+<rect x="0" y="0" width="1600" height="1120" rx="0" fill="#F8FAFC" stroke="none"/>
+<rect x="44" y="37" width="5" height="32" rx="0" fill="#1D4ED8" stroke="none"/>
+<text x="64" y="64" font-size="31" fill="#0F172A" font-weight="700" text-anchor="start">源码分层与模块依赖</text>
+<text x="46" y="101" font-size="17" fill="#475569" font-weight="400" text-anchor="start">左侧按职责定位模块，右侧按包含头文件的方向汇总跨组依赖。</text>
+<text x="1554" y="61" font-size="19" fill="#475569" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">CAT_BSP  /  01</text>
+<line x1="44" y1="121" x2="1556" y2="121" stroke="#CBD5E1" stroke-width="1"/>
+<rect x="44" y="140" width="1030" height="178" rx="7" fill="#FFFFFF" stroke="#CBD5E1"/>
+<rect x="45" y="149" width="4" height="160" rx="2" fill="#1D4ED8" stroke="none"/>
+<text x="64" y="174" font-size="21" fill="#1D4ED8" font-weight="700" text-anchor="start">任务与应用</text>
+<text x="1052" y="172" font-size="15" fill="#475569" font-weight="400" text-anchor="end">11 个模块  ·  13 个文件</text>
+<text x="64" y="209" font-size="14" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">PowerControl · 2</text>
+<text x="223.08" y="209" font-size="13" fill="#475569" font-weight="400" text-anchor="start">底盘功率分配</text>
+<text x="314" y="209" font-size="14" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">SpinMode · 2</text>
+<text x="435.56" y="209" font-size="13" fill="#475569" font-weight="400" text-anchor="start">旋转坐标变换</text>
+<text x="564" y="209" font-size="14" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">BMI088_Task · 1</text>
+<text x="713.7" y="209" font-size="13" fill="#475569" font-weight="400" text-anchor="start">解算姿态</text>
+<text x="814" y="209" font-size="14" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Can_Tx_Task · 1</text>
+<text x="963.7" y="209" font-size="13" fill="#475569" font-weight="400" text-anchor="start">发送总线帧</text>
+<text x="64" y="242" font-size="14" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Control_Task · 1</text>
+<text x="223.08" y="242" font-size="13" fill="#475569" font-weight="400" text-anchor="start">控制接入口</text>
+<text x="314" y="242" font-size="14" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Ins_Task · 1</text>
+<text x="435.56" y="242" font-size="13" fill="#475569" font-weight="400" text-anchor="start">惯导预留</text>
+<text x="564" y="242" font-size="14" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Status_Task · 1</text>
+<text x="713.7" y="242" font-size="13" fill="#475569" font-weight="400" text-anchor="start">汇总健康</text>
+<text x="814" y="242" font-size="14" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Storage_Task · 1</text>
+<text x="973.08" y="242" font-size="13" fill="#475569" font-weight="400" text-anchor="start">存储预留</text>
+<text x="64" y="275" font-size="14" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">TIM_1ms_Task · 1</text>
+<text x="223.08" y="275" font-size="13" fill="#475569" font-weight="400" text-anchor="start">分发周期回调</text>
+<text x="314" y="275" font-size="14" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Transport_Task · 1</text>
+<text x="491.84" y="275" font-size="13" fill="#475569" font-weight="400" text-anchor="start">遥测输出</text>
+<text x="564" y="275" font-size="14" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">user_task · 1</text>
+<text x="694.94" y="275" font-size="13" fill="#475569" font-weight="400" text-anchor="start">任务声明</text>
+<rect x="44" y="330" width="1030" height="169" rx="7" fill="#FFFFFF" stroke="#CBD5E1"/>
+<rect x="45" y="339" width="4" height="151" rx="2" fill="#0F766E" stroke="none"/>
+<text x="64" y="364" font-size="21" fill="#0F766E" font-weight="700" text-anchor="start">板载与外接器件</text>
+<text x="1052" y="362" font-size="15" fill="#475569" font-weight="400" text-anchor="end">10 个模块  ·  30 个文件</text>
+<text x="64" y="399" font-size="14" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">BMI088 · 10</text>
+<text x="176.18" y="399" font-size="13" fill="#475569" font-weight="400" text-anchor="start">惯性测量</text>
+<text x="314" y="399" font-size="14" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Buzzer · 2</text>
+<text x="416.8" y="399" font-size="13" fill="#475569" font-weight="400" text-anchor="start">蜂鸣提示</text>
+<text x="564" y="399" font-size="14" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Key · 2</text>
+<text x="638.66" y="399" font-size="13" fill="#475569" font-weight="400" text-anchor="start">按键消抖</text>
+<text x="814" y="399" font-size="14" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Power · 2</text>
+<text x="907.42" y="399" font-size="13" fill="#475569" font-weight="400" text-anchor="start">供电与采样</text>
+<text x="64" y="432" font-size="14" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">W25Q64JV · 4</text>
+<text x="185.56" y="432" font-size="13" fill="#475569" font-weight="400" text-anchor="start">外部闪存</text>
+<text x="314" y="432" font-size="14" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">WS2812 · 2</text>
+<text x="416.8" y="432" font-size="13" fill="#475569" font-weight="400" text-anchor="start">状态灯</text>
+<text x="564" y="432" font-size="14" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">EricTool · 2</text>
+<text x="685.56" y="432" font-size="13" fill="#475569" font-weight="400" text-anchor="start">上位机链路</text>
+<text x="814" y="432" font-size="14" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">DJImotor · 2</text>
+<text x="935.56" y="432" font-size="13" fill="#475569" font-weight="400" text-anchor="start">电机驱动</text>
+<text x="64" y="465" font-size="14" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">DMmotor · 2</text>
+<text x="176.18" y="465" font-size="13" fill="#475569" font-weight="400" text-anchor="start">电机驱动</text>
+<text x="314" y="465" font-size="14" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">QDrive · 2</text>
+<text x="416.8" y="465" font-size="13" fill="#475569" font-weight="400" text-anchor="start">QD4310 驱动</text>
+<rect x="44" y="511" width="1030" height="197" rx="7" fill="#FFFFFF" stroke="#CBD5E1"/>
+<rect x="45" y="520" width="4" height="179" rx="2" fill="#4338CA" stroke="none"/>
+<text x="64" y="545" font-size="21" fill="#4338CA" font-weight="700" text-anchor="start">控制与估计算法</text>
+<text x="1052" y="543" font-size="15" fill="#475569" font-weight="400" text-anchor="end">27 个模块  ·  51 个文件</text>
+<rect x="64" y="562" width="239" height="134" rx="5" fill="#EEF2FF" stroke="none"/>
+<text x="76" y="589" font-size="16" fill="#4338CA" font-weight="700" text-anchor="start">控制与安全滤波</text>
+<text x="76" y="612" font-size="13" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">ADRC·2  CBF·1  DOB·2</text>
+<text x="76" y="629" font-size="13" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">ESO·2  Fuzzy·2  LQR·1</text>
+<text x="76" y="646" font-size="13" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">MPC·1  PID·2  SMC·2</text>
+<rect x="313" y="562" width="239" height="134" rx="5" fill="#EEF2FF" stroke="none"/>
+<text x="325" y="589" font-size="16" fill="#4338CA" font-weight="700" text-anchor="start">状态估计与信号滤波</text>
+<text x="325" y="612" font-size="13" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">AlphaBeta·2  EKF·2</text>
+<text x="325" y="629" font-size="13" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Frequency·2  IIR·2</text>
+<text x="325" y="646" font-size="13" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Kalman·2  OneEuro·2</text>
+<text x="325" y="663" font-size="13" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Polynomial·2  VQF·2</text>
+<text x="325" y="680" font-size="13" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">RLS·2</text>
+<rect x="562" y="562" width="239" height="134" rx="5" fill="#EEF2FF" stroke="none"/>
+<text x="574" y="589" font-size="16" fill="#4338CA" font-weight="700" text-anchor="start">轨迹规划与斜坡整形</text>
+<text x="574" y="612" font-size="13" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Slope·2  Trajectory·2</text>
+<rect x="811" y="562" width="239" height="134" rx="5" fill="#EEF2FF" stroke="none"/>
+<text x="823" y="589" font-size="16" fill="#4338CA" font-weight="700" text-anchor="start">数学内核与通用容器</text>
+<text x="823" y="612" font-size="13" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Basic·2  Complex·2</text>
+<text x="823" y="629" font-size="13" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">FSM·2  Matrix·2  Pulse·2</text>
+<text x="823" y="646" font-size="13" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Quaternion·2  Queue·2</text>
+<rect x="44" y="720" width="1030" height="122" rx="7" fill="#FFFFFF" stroke="#CBD5E1"/>
+<rect x="45" y="729" width="4" height="104" rx="2" fill="#B45309" stroke="none"/>
+<text x="64" y="754" font-size="21" fill="#B45309" font-weight="700" text-anchor="start">系统服务</text>
+<text x="1052" y="752" font-size="15" fill="#475569" font-weight="400" text-anchor="end">6 个模块  ·  11 个文件</text>
+<text x="64" y="789" font-size="14" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Callback · 2</text>
+<text x="185.56" y="789" font-size="13" fill="#475569" font-weight="400" text-anchor="start">回调路由</text>
+<text x="314" y="789" font-size="14" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Critical · 1</text>
+<text x="435.56" y="789" font-size="13" fill="#475569" font-weight="400" text-anchor="start">中断保护</text>
+<text x="564" y="789" font-size="14" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Health · 2</text>
+<text x="666.8" y="789" font-size="13" fill="#475569" font-weight="400" text-anchor="start">健康快照</text>
+<text x="814" y="789" font-size="14" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">IMU · 2</text>
+<text x="888.66" y="789" font-size="13" fill="#475569" font-weight="400" text-anchor="start">姿态参数</text>
+<text x="64" y="822" font-size="14" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Init · 2</text>
+<text x="148.04" y="822" font-size="13" fill="#475569" font-weight="400" text-anchor="start">上电初始化</text>
+<text x="314" y="822" font-size="14" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Timestamp · 2</text>
+<text x="444.94" y="822" font-size="13" fill="#475569" font-weight="400" text-anchor="start">微秒时基</text>
+<rect x="44" y="854" width="1030" height="122" rx="7" fill="#FFFFFF" stroke="#CBD5E1"/>
+<rect x="45" y="863" width="4" height="104" rx="2" fill="#334155" stroke="none"/>
+<text x="64" y="888" font-size="21" fill="#334155" font-weight="700" text-anchor="start">板级总线</text>
+<text x="1052" y="886" font-size="15" fill="#475569" font-weight="400" text-anchor="end">6 个模块  ·  12 个文件</text>
+<text x="64" y="923" font-size="14" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">ADC · 2</text>
+<text x="138.66" y="923" font-size="13" fill="#475569" font-weight="400" text-anchor="start">采样</text>
+<text x="314" y="923" font-size="14" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">CAN · 2</text>
+<text x="388.66" y="923" font-size="13" fill="#475569" font-weight="400" text-anchor="start">帧调度</text>
+<text x="564" y="923" font-size="14" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">OSPI · 2</text>
+<text x="648.04" y="923" font-size="13" fill="#475569" font-weight="400" text-anchor="start">闪存事务</text>
+<text x="814" y="923" font-size="14" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">SPI · 2</text>
+<text x="888.66" y="923" font-size="13" fill="#475569" font-weight="400" text-anchor="start">设备传输</text>
+<text x="64" y="956" font-size="14" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">UART · 2</text>
+<text x="148.04" y="956" font-size="13" fill="#475569" font-weight="400" text-anchor="start">串口收发</text>
+<text x="314" y="956" font-size="14" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">USB · 2</text>
+<text x="388.66" y="956" font-size="13" fill="#475569" font-weight="400" text-anchor="start">CDC 收发</text>
+<rect x="44" y="989" width="1030" height="58" rx="6" fill="#E2E8F0" stroke="none"/>
+<text x="64" y="1026" font-size="19" fill="#475569" font-weight="700" text-anchor="start">运行底座</text>
+<text x="190" y="1025" font-size="16" fill="#334155" font-weight="500" text-anchor="start">STM32H723VGT6     ·     STM32 HAL     ·     CMSIS-RTOS v2     ·     FreeRTOS</text>
+<rect x="1092" y="140" width="464" height="907" rx="7" fill="#FFFFFF" stroke="#CBD5E1"/>
+<text x="1114" y="178" font-size="22" fill="#0F172A" font-weight="700" text-anchor="start">跨组引用</text>
+<text x="1114" y="208" font-size="15" fill="#475569" font-weight="400" text-anchor="start">同一对模块出现多行 include，只计一条边。</text>
+<line x1="1114" y1="232" x2="1533" y2="232" stroke="#CBD5E1" stroke-width="1"/>
+<text x="1114" y="260" font-size="14" fill="#475569" font-weight="600" text-anchor="start">引用方</text>
+<text x="1364" y="260" font-size="14" fill="#475569" font-weight="600" text-anchor="start">所用头文件的归属</text>
+<text x="1532" y="260" font-size="14" fill="#475569" font-weight="600" text-anchor="end">边数</text>
+<text x="1114" y="294" font-size="16" fill="#0F766E" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Device</text>
+<line x1="1247" y1="289" x2="1340" y2="289" stroke="#0F766E" stroke-width="6.5"/>
+<path d="M1337 285 L1345 289 L1337 293 Z" fill="#0F766E"/>
+<text x="1364" y="294" font-size="16" fill="#B45309" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">System</text>
+<text x="1532" y="294" font-size="17" fill="#0F172A" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">14</text>
+<text x="1114" y="340" font-size="16" fill="#B45309" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">System</text>
+<line x1="1247" y1="335" x2="1340" y2="335" stroke="#B45309" stroke-width="6.14286"/>
+<path d="M1337 331 L1345 335 L1337 339 Z" fill="#B45309"/>
+<text x="1364" y="340" font-size="16" fill="#0F766E" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Device</text>
+<text x="1532" y="340" font-size="17" fill="#0F172A" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">13</text>
+<text x="1114" y="386" font-size="16" fill="#334155" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">BSP</text>
+<line x1="1247" y1="381" x2="1340" y2="381" stroke="#334155" stroke-width="5.07143"/>
+<path d="M1337 377 L1345 381 L1337 385 Z" fill="#334155"/>
+<text x="1364" y="386" font-size="16" fill="#B45309" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">System</text>
+<text x="1532" y="386" font-size="17" fill="#0F172A" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">10</text>
+<text x="1114" y="432" font-size="16" fill="#0F766E" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Device</text>
+<line x1="1247" y1="427" x2="1340" y2="427" stroke="#0F766E" stroke-width="4.71429"/>
+<path d="M1337 423 L1345 427 L1337 431 Z" fill="#0F766E"/>
+<text x="1364" y="432" font-size="16" fill="#334155" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">BSP</text>
+<text x="1532" y="432" font-size="17" fill="#0F172A" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">9</text>
+<text x="1114" y="478" font-size="16" fill="#0F766E" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Device</text>
+<line x1="1247" y1="473" x2="1340" y2="473" stroke="#0F766E" stroke-width="4.71429"/>
+<path d="M1337 469 L1345 473 L1337 477 Z" fill="#0F766E"/>
+<text x="1364" y="478" font-size="16" fill="#4338CA" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Algorithm</text>
+<text x="1532" y="478" font-size="17" fill="#0F172A" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">9</text>
+<text x="1114" y="524" font-size="16" fill="#1D4ED8" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Task</text>
+<line x1="1247" y1="519" x2="1340" y2="519" stroke="#1D4ED8" stroke-width="4.71429"/>
+<path d="M1337 515 L1345 519 L1337 523 Z" fill="#1D4ED8"/>
+<text x="1364" y="524" font-size="16" fill="#0F766E" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Device</text>
+<text x="1532" y="524" font-size="17" fill="#0F172A" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">9</text>
+<text x="1114" y="570" font-size="16" fill="#B45309" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">System</text>
+<line x1="1247" y1="565" x2="1340" y2="565" stroke="#B45309" stroke-width="3.28571"/>
+<path d="M1337 561 L1345 565 L1337 569 Z" fill="#B45309"/>
+<text x="1364" y="570" font-size="16" fill="#334155" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">BSP</text>
+<text x="1532" y="570" font-size="17" fill="#0F172A" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">5</text>
+<text x="1114" y="616" font-size="16" fill="#1D4ED8" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Application</text>
+<line x1="1247" y1="611" x2="1340" y2="611" stroke="#1D4ED8" stroke-width="2.92857"/>
+<path d="M1337 607 L1345 611 L1337 615 Z" fill="#1D4ED8"/>
+<text x="1364" y="616" font-size="16" fill="#4338CA" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Algorithm</text>
+<text x="1532" y="616" font-size="17" fill="#0F172A" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">4</text>
+<text x="1114" y="662" font-size="16" fill="#1D4ED8" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Task</text>
+<line x1="1247" y1="657" x2="1340" y2="657" stroke="#1D4ED8" stroke-width="2.92857"/>
+<path d="M1337 653 L1345 657 L1337 661 Z" fill="#1D4ED8"/>
+<text x="1364" y="662" font-size="16" fill="#334155" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">BSP</text>
+<text x="1532" y="662" font-size="17" fill="#0F172A" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">4</text>
+<text x="1114" y="708" font-size="16" fill="#1D4ED8" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Task</text>
+<line x1="1247" y1="703" x2="1340" y2="703" stroke="#1D4ED8" stroke-width="2.21429"/>
+<path d="M1337 699 L1345 703 L1337 707 Z" fill="#1D4ED8"/>
+<text x="1364" y="708" font-size="16" fill="#B45309" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">System</text>
+<text x="1532" y="708" font-size="17" fill="#0F172A" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">2</text>
+<text x="1114" y="754" font-size="16" fill="#1D4ED8" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Task</text>
+<line x1="1247" y1="749" x2="1340" y2="749" stroke="#1D4ED8" stroke-width="1.85714"/>
+<path d="M1337 745 L1345 749 L1337 753 Z" fill="#1D4ED8"/>
+<text x="1364" y="754" font-size="16" fill="#4338CA" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Algorithm</text>
+<text x="1532" y="754" font-size="17" fill="#0F172A" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">1</text>
+<line x1="1114" y1="954" x2="1533" y2="954" stroke="#CBD5E1" stroke-width="1"/>
+<text x="1114" y="987" font-size="17" fill="#0F172A" font-weight="600" text-anchor="start">共有 121 条模块边，其中 80 条跨组。</text>
+<text x="1114" y="1018" font-size="15" fill="#475569" font-weight="400" text-anchor="start">箭线越粗，表示该方向的不同模块对越多。</text>
+<line x1="44" y1="1065" x2="1556" y2="1065" stroke="#CBD5E1" stroke-width="1"/>
+<text x="44" y="1091" font-size="14" fill="#475569" font-weight="400" text-anchor="start">图例　名称旁的数字表示该模块的源文件和头文件总数。底座不参与模块边计数。</text>
+<text x="1556" y="1091" font-size="14" fill="#475569" font-weight="400" text-anchor="end">CAT_BSP   ·   6af4218 工作树   ·   60 个源码模块</text>
+</svg>
