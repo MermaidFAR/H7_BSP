@@ -36,8 +36,6 @@ void System_IMU_Configure()
     // VQF更新周期。陀螺仪按2 kHz逐帧积分，加速度计按250 Hz修正重力方向。
     config.Gyro_D_T = 0.0005f;
     config.Accel_D_T = 0.004f;
-    // 默认保留原始 VQF 航向；若需倒放/任意姿态复位后首帧自动将 Yaw 归 0，可改为 true。
-    config.Zero_Initial_Yaw_On_Reset = false;
 
     // 加速度修正时间常数越大，Pitch/Roll越平滑，但收敛到重力方向越慢。
     config.Parameter.Tau_Accel = 3.0f;

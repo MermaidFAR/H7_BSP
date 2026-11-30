@@ -122,12 +122,6 @@ void Class_BMI088::Update_Sensor_Transform_Cache()
     Vector_Gyro_Zero_Offset = Class_Matrix_f32<3, 1>(Calibration.Gyro_Zero_Offset);
 }
 
-void Class_BMI088::Reset_Yaw_Alignment()
-{
-    Quaternion_Yaw_Alignment = Class_Quaternion_f32(1.0f, 0.0f, 0.0f, 0.0f);
-    Yaw_Alignment_Pending = VQF_Config.Zero_Initial_Yaw_On_Reset;
-}
-
 /**
  * @brief 初始化BMI088
  *
@@ -146,7 +140,6 @@ bool Class_BMI088::Init()
     Filter_VQF.Init(VQF_Config.Parameter,
                     VQF_Config.Gyro_D_T,
                     VQF_Config.Accel_D_T);
-    Reset_Yaw_Alignment();
 
     Init_Finished_Flag = true;
     return true;
@@ -545,7 +538,6 @@ void Class_BMI088::Calculate()
         {
             Sensor_Ready_Gap_Counter++;
             Filter_VQF.Reset();
-            Reset_Yaw_Alignment();
             VQF_Reset_Counter++;
             D_T = VQF_Config.Gyro_D_T;
         }
@@ -565,24 +557,6 @@ void Class_BMI088::Calculate()
             Accel_Norm > 1.0e-6f)
         {
             Filter_VQF.Update_Accel(Vector_Original_Accel);
-            if (Yaw_Alignment_Pending)
-            {
-                const Class_Quaternion_f32 q_raw = Filter_VQF.Get_Quaternion_6D();
-                const float q0 = q_raw.Data[0];
-                const float q1 = q_raw.Data[1];
-                const float q2 = q_raw.Data[2];
-                const float q3 = q_raw.Data[3];
-                const float yaw_sin = 2.0f * (q0 * q3 + q1 * q2);
-                const float yaw_cos = 1.0f - 2.0f * (q2 * q2 + q3 * q3);
-                // 避开 |Pitch| 接近 ±90° 的欧拉角万向节死锁区。
-                if (yaw_sin * yaw_sin + yaw_cos * yaw_cos > 1.0e-4f)
-                {
-                    const float half_angle = -0.5f * atan2f(yaw_sin, yaw_cos);
-                    Quaternion_Yaw_Alignment =
-                        Class_Quaternion_f32(cosf(half_angle), 0.0f, 0.0f, sinf(half_angle));
-                }
-                Yaw_Alignment_Pending = false;
-            }
             Set_Accel_Update_Result(true, BMI088_ACCEL_REJECT_NONE);
         }
         else
@@ -592,10 +566,7 @@ void Class_BMI088::Calculate()
         Accel_Observation_Pending = false;
     }
 
-    const Class_Quaternion_f32 q_vqf = Filter_VQF.Get_Quaternion_6D();
-    Quarternion = VQF_Config.Zero_Initial_Yaw_On_Reset
-                      ? Quaternion_Yaw_Alignment * q_vqf
-                      : q_vqf;
+    Quarternion = Filter_VQF.Get_Quaternion_6D();
     Vector_Euler_Angle = Quarternion.Get_Euler_Angle();
     Matrix_Rotation = Quarternion.Get_Rotation_Matrix();
     Vector_Axis_Angle = Quarternion.Get_Axis_Angle();
