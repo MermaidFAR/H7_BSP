@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1020" viewBox="0 0 1600 1020" role="img" aria-label="片内存储布局与 DMA 边界" font-family="'Noto Sans CJK SC', 'DejaVu Sans', sans-serif"><title>片内存储布局与 DMA 边界</title>
+<desc>地址按升序排列。左表的色条共用容量标尺，右表区分硬件可达性与本工程的缓冲区约定。</desc>
+<rect x="0" y="0" width="1600" height="1020" rx="0" fill="#F8FAFC" stroke="none"/>
+<rect x="44" y="37" width="5" height="32" rx="0" fill="#1D4ED8" stroke="none"/>
+<text x="64" y="64" font-size="31" fill="#0F172A" font-weight="700" text-anchor="start">片内存储布局与 DMA 边界</text>
+<text x="46" y="101" font-size="17" fill="#475569" font-weight="400" text-anchor="start">地址按升序排列。左表的色条共用容量标尺，右表区分硬件可达性与本工程的缓冲区约定。</text>
+<text x="1554" y="61" font-size="19" fill="#475569" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">CAT_BSP  /  03</text>
+<line x1="44" y1="121" x2="1556" y2="121" stroke="#CBD5E1" stroke-width="1"/>
+<rect x="44" y="143" width="785" height="569" rx="7" fill="#FFFFFF" stroke="#CBD5E1"/>
+<text x="64" y="178" font-size="21" fill="#0F172A" font-weight="700" text-anchor="start">链接器地址空间</text>
+<text x="64" y="207" font-size="14" fill="#475569" font-weight="400" text-anchor="start">内存区域与基址</text>
+<text x="252" y="207" font-size="14" fill="#475569" font-weight="400" text-anchor="start">属性</text>
+<text x="340" y="207" font-size="14" fill="#475569" font-weight="400" text-anchor="start">容量</text>
+<text x="478" y="207" font-size="14" fill="#475569" font-weight="400" text-anchor="start">链接脚本显式指定的输出段</text>
+<line x1="64" y1="223" x2="809" y2="223" stroke="#CBD5E1" stroke-width="1"/>
+<text x="64" y="247" font-size="17" fill="#4338CA" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">ITCMRAM</text>
+<text x="64" y="270" font-size="14" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">0x00000000</text>
+<text x="252" y="248" font-size="14" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">xrw</text>
+<text x="340" y="248" font-size="15" fill="#0F172A" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">64 KiB</text>
+<rect x="341" y="261" width="110" height="6" rx="2" fill="#E2E8F0" stroke="none"/>
+<rect x="341" y="261" width="6.875" height="6" rx="2" fill="#4338CA" stroke="none"/>
+<text x="478" y="248" font-size="12" fill="#0F172A" font-weight="400" text-anchor="start">未显式分配输出段</text>
+<line x1="64" y1="286" x2="809" y2="286" stroke="#CBD5E1" stroke-width="1"/>
+<text x="64" y="310" font-size="17" fill="#4338CA" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">FLASH</text>
+<text x="64" y="333" font-size="14" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">0x08000000</text>
+<text x="252" y="311" font-size="14" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">rx</text>
+<text x="340" y="311" font-size="15" fill="#0F172A" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">1024 KiB</text>
+<rect x="341" y="324" width="110" height="6" rx="2" fill="#E2E8F0" stroke="none"/>
+<rect x="341" y="324" width="110" height="6" rx="2" fill="#4338CA" stroke="none"/>
+<text x="478" y="311" font-size="12" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">.isr_vector  .text  .rodata  .ARM.extab</text>
+<text x="478" y="328" font-size="12" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">.ARM  .preinit_array  .init_array</text>
+<text x="478" y="345" font-size="12" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">.fini_array</text>
+<line x1="64" y1="359" x2="809" y2="359" stroke="#CBD5E1" stroke-width="1"/>
+<text x="64" y="383" font-size="17" fill="#B91C1C" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">DTCMRAM</text>
+<text x="64" y="406" font-size="14" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">0x20000000</text>
+<text x="252" y="384" font-size="14" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">xrw</text>
+<text x="340" y="384" font-size="15" fill="#0F172A" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">128 KiB</text>
+<rect x="341" y="397" width="110" height="6" rx="2" fill="#E2E8F0" stroke="none"/>
+<rect x="341" y="397" width="13.75" height="6" rx="2" fill="#B91C1C" stroke="none"/>
+<text x="478" y="384" font-size="12" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">.data  .tdata  .tbss  .bss</text>
+<text x="478" y="401" font-size="12" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">._user_heap_stack</text>
+<line x1="64" y1="422" x2="809" y2="422" stroke="#CBD5E1" stroke-width="1"/>
+<text x="64" y="446" font-size="17" fill="#0F766E" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">RAM_DMA</text>
+<text x="64" y="469" font-size="14" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">0x24000000</text>
+<text x="252" y="447" font-size="14" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">rw</text>
+<text x="340" y="447" font-size="15" fill="#0F172A" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">64 KiB</text>
+<rect x="341" y="460" width="110" height="6" rx="2" fill="#E2E8F0" stroke="none"/>
+<rect x="341" y="460" width="6.875" height="6" rx="2" fill="#0F766E" stroke="none"/>
+<text x="478" y="447" font-size="12" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">.dma_buffer</text>
+<line x1="64" y1="485" x2="809" y2="485" stroke="#CBD5E1" stroke-width="1"/>
+<text x="64" y="509" font-size="17" fill="#4338CA" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">RAM_D1</text>
+<text x="64" y="532" font-size="14" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">0x24010000</text>
+<text x="252" y="510" font-size="14" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">xrw</text>
+<text x="340" y="510" font-size="15" fill="#0F172A" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">256 KiB</text>
+<rect x="341" y="523" width="110" height="6" rx="2" fill="#E2E8F0" stroke="none"/>
+<rect x="341" y="523" width="27.5" height="6" rx="2" fill="#4338CA" stroke="none"/>
+<text x="478" y="510" font-size="12" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">.ram_d1_data</text>
+<line x1="64" y1="548" x2="809" y2="548" stroke="#CBD5E1" stroke-width="1"/>
+<text x="64" y="572" font-size="17" fill="#4338CA" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">RAM_D2</text>
+<text x="64" y="595" font-size="14" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">0x30000000</text>
+<text x="252" y="573" font-size="14" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">xrw</text>
+<text x="340" y="573" font-size="15" fill="#0F172A" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">32 KiB</text>
+<rect x="341" y="586" width="110" height="6" rx="2" fill="#E2E8F0" stroke="none"/>
+<rect x="341" y="586" width="3.4375" height="6" rx="2" fill="#4338CA" stroke="none"/>
+<text x="478" y="573" font-size="12" fill="#0F172A" font-weight="400" text-anchor="start">未显式分配输出段</text>
+<line x1="64" y1="611" x2="809" y2="611" stroke="#CBD5E1" stroke-width="1"/>
+<text x="64" y="635" font-size="17" fill="#4338CA" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">RAM_D3</text>
+<text x="64" y="658" font-size="14" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">0x38000000</text>
+<text x="252" y="636" font-size="14" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">xrw</text>
+<text x="340" y="636" font-size="15" fill="#0F172A" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">16 KiB</text>
+<rect x="341" y="649" width="110" height="6" rx="2" fill="#E2E8F0" stroke="none"/>
+<rect x="341" y="649" width="1.71875" height="6" rx="2" fill="#4338CA" stroke="none"/>
+<text x="478" y="636" font-size="12" fill="#0F172A" font-weight="400" text-anchor="start">未显式分配输出段</text>
+<rect x="850" y="143" width="706" height="366" rx="7" fill="#FFFFFF" stroke="#CBD5E1"/>
+<text x="871" y="178" font-size="21" fill="#0F172A" font-weight="700" text-anchor="start">DMA1、DMA2 与 D-Cache</text>
+<line x1="871" y1="197" x2="1535" y2="197" stroke="#CBD5E1" stroke-width="1"/>
+<text x="871" y="221" font-size="14" fill="#B91C1C" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">ITCMRAM / DTCMRAM</text>
+<text x="1050" y="221" font-size="14" fill="#0F172A" font-weight="400" text-anchor="start">DMA1、DMA2 无法访问这些紧耦合内存。</text>
+<line x1="871" y1="241" x2="1535" y2="241" stroke="#CBD5E1" stroke-width="1"/>
+<text x="871" y="265" font-size="14" fill="#0F766E" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">RAM_DMA</text>
+<text x="1050" y="265" font-size="14" fill="#0F172A" font-weight="400" text-anchor="start">AXI SRAM 可达；本工程将这个窗口设为不可缓存。</text>
+<line x1="871" y1="285" x2="1535" y2="285" stroke="#CBD5E1" stroke-width="1"/>
+<text x="871" y="309" font-size="14" fill="#4338CA" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">RAM_D1</text>
+<text x="1050" y="309" font-size="14" fill="#0F172A" font-weight="400" text-anchor="start">其余 AXI SRAM 允许缓存，用于普通数据或堆。</text>
+<line x1="871" y1="329" x2="1535" y2="329" stroke="#CBD5E1" stroke-width="1"/>
+<text x="871" y="353" font-size="14" fill="#475569" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">RAM_D2 / RAM_D3</text>
+<text x="1050" y="353" font-size="14" fill="#0F172A" font-weight="400" text-anchor="start">工程未在此放置收发缓冲；移植时核对主控访问路径。</text>
+<line x1="871" y1="373" x2="1535" y2="373" stroke="#CBD5E1" stroke-width="1"/>
+<text x="871" y="397" font-size="14" fill="#475569" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">FLASH</text>
+<text x="1050" y="397" font-size="14" fill="#0F172A" font-weight="400" text-anchor="start">用于代码、常量及加载镜像，不作为可写的接收缓冲。</text>
+<rect x="870" y="430" width="666" height="61" rx="5" fill="#FEF2F2" stroke="none"/>
+<text x="885" y="454" font-size="16" fill="#B91C1C" font-weight="600" text-anchor="start">MPU Region 0 覆盖 RAM_DMA，段边界按 32 字节对齐。</text>
+<text x="885" y="478" font-size="14" fill="#475569" font-weight="400" text-anchor="start">DMA 访问期间，收发缓冲必须一直有效。</text>
+<rect x="850" y="526" width="706" height="186" rx="7" fill="#FFFFFF" stroke="#CBD5E1"/>
+<text x="871" y="563" font-size="21" fill="#0F172A" font-weight="700" text-anchor="start">heap_5 的两段堆</text>
+<text x="1534" y="561" font-size="17" fill="#475569" font-weight="600" text-anchor="end">共 64 KiB</text>
+<rect x="871" y="585" width="496.5" height="23" rx="0" fill="#1D4ED8" stroke="none"/>
+<rect x="1367.5" y="585" width="165.5" height="23" rx="0" fill="#0F766E" stroke="none"/>
+<text x="871" y="638" font-size="17" fill="#1D4ED8" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">DTCMRAM   48 KiB</text>
+<text x="1534" y="638" font-size="17" fill="#0F766E" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">RAM_D1   16 KiB</text>
+<text x="871" y="679" font-size="15" fill="#475569" font-weight="400" text-anchor="start">单次分配必须能装入一个连续空闲块。堆对象的地址不能保证适用 DMA。</text>
+<rect x="44" y="730" width="1512" height="216" rx="7" fill="#FFFFFF" stroke="#CBD5E1"/>
+<text x="65" y="769" font-size="21" fill="#0F172A" font-weight="700" text-anchor="start">Release 静态链接占用</text>
+<text x="1534" y="767" font-size="15" fill="#475569" font-weight="400" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">build/Release/H7_BSP.map</text>
+<text x="65" y="813" font-size="16" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">ITCMRAM</text>
+<rect x="65" y="830" width="187.857" height="9" rx="4" fill="#E2E8F0" stroke="none"/>
+<text x="65" y="870" font-size="16" fill="#0F172A" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">0 B</text>
+<text x="65" y="897" font-size="15" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">0.00%</text>
+<text x="274.857" y="813" font-size="16" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">FLASH</text>
+<rect x="274.857" y="830" width="187.857" height="9" rx="4" fill="#E2E8F0" stroke="none"/>
+<rect x="274.857" y="830" width="18.7825" height="9" rx="4" fill="#4338CA" stroke="none"/>
+<text x="274.857" y="870" font-size="16" fill="#0F172A" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">104,840 B</text>
+<text x="274.857" y="897" font-size="15" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">10.00%</text>
+<text x="484.714" y="813" font-size="16" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">DTCMRAM</text>
+<rect x="484.714" y="830" width="187.857" height="9" rx="4" fill="#E2E8F0" stroke="none"/>
+<rect x="484.714" y="830" width="160.465" height="9" rx="4" fill="#4338CA" stroke="none"/>
+<text x="484.714" y="870" font-size="16" fill="#0F172A" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">111,960 B</text>
+<text x="484.714" y="897" font-size="15" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">85.42%</text>
+<text x="694.571" y="813" font-size="16" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">RAM_DMA</text>
+<rect x="694.571" y="830" width="187.857" height="9" rx="4" fill="#E2E8F0" stroke="none"/>
+<rect x="694.571" y="830" width="64.0255" height="9" rx="4" fill="#4338CA" stroke="none"/>
+<text x="694.571" y="870" font-size="16" fill="#0F172A" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">22,336 B</text>
+<text x="694.571" y="897" font-size="15" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">34.08%</text>
+<text x="904.429" y="813" font-size="16" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">RAM_D1</text>
+<rect x="904.429" y="830" width="187.857" height="9" rx="4" fill="#E2E8F0" stroke="none"/>
+<rect x="904.429" y="830" width="11.7411" height="9" rx="4" fill="#4338CA" stroke="none"/>
+<text x="904.429" y="870" font-size="16" fill="#0F172A" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">16,384 B</text>
+<text x="904.429" y="897" font-size="15" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">6.25%</text>
+<text x="1114.29" y="813" font-size="16" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">RAM_D2</text>
+<rect x="1114.29" y="830" width="187.857" height="9" rx="4" fill="#E2E8F0" stroke="none"/>
+<text x="1114.29" y="870" font-size="16" fill="#0F172A" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">0 B</text>
+<text x="1114.29" y="897" font-size="15" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">0.00%</text>
+<text x="1324.14" y="813" font-size="16" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">RAM_D3</text>
+<rect x="1324.14" y="830" width="187.857" height="9" rx="4" fill="#E2E8F0" stroke="none"/>
+<text x="1324.14" y="870" font-size="16" fill="#0F172A" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">0 B</text>
+<text x="1324.14" y="897" font-size="15" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">0.00%</text>
+<line x1="44" y1="965" x2="1556" y2="965" stroke="#CBD5E1" stroke-width="1"/>
+<text x="44" y="991" font-size="14" fill="#475569" font-weight="400" text-anchor="start">图例　红色指出 DMA 限制，青色标记专用区域。静态链接占用不代表运行时的任务栈水位。</text>
+<text x="1556" y="991" font-size="14" fill="#475569" font-weight="400" text-anchor="end">CAT_BSP   ·   源码 4fcb65a56f6c   ·   60 个源码模块</text>
+</svg>

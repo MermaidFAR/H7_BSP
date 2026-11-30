@@ -1,0 +1,12 @@
+nav:
+  - 文档首页: index.md
+  - 系统架构:
+      - 系统分层与启动: architecture/overview.md
+      - 内存、DMA 与调度: architecture/memory_dma_rtos.md
+  - 模块参考:
+      - 板级总线: modules/bsp.md
+      - 板载与外接器件: modules/devices.md
+      - 控制与估计算法: modules/algorithms.md
+      - 系统服务与应用: modules/system_and_apps.md
+  - 开发指南:
+      - 构建、开发与移植: guides/getting_started_and_porting.md
