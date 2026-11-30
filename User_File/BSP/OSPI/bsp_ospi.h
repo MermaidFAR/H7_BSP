@@ -44,6 +44,8 @@ struct Struct_OSPI_Manage_Object
     OSPI_Rx_Callback Rx_Callback_Function;
     OSPI_Tx_Callback Tx_Callback_Function;
 
+    volatile uint32_t Fault_Sequence;
+
     // 收发缓冲区
     uint8_t Tx_Buffer[OSPI_BUFFER_SIZE];
     uint8_t Rx_Buffer[OSPI_BUFFER_SIZE];

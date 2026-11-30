@@ -87,6 +87,14 @@ class Class_W25Q64JV
 
   protected:
     bool Initialized = false;
+    osThreadId_t Sequence_Owner = nullptr;
+
+    bool Claim_Sequence();
+    void Release_Sequence();
+    bool Start_Transfer();
+    bool Read_Claimed(void *Dest, uint32_t Address, uint32_t Length);
+    bool Write_Claimed(const void *Src, uint32_t Address, uint32_t Length);
+    void Enable_Quad_Mode_Claimed();
     // 绑定的OSPI管理对象
     Struct_OSPI_Manage_Object *OSPI_Manage_Object;
     // Flash工作模式
@@ -147,37 +155,35 @@ class Class_W25Q64JV
     volatile uint64_t Current_Auto_Polling_Timeout = AUTOPOLLING_DEFAULT_TIMEOUT;
     // 传输提交失败及轮询超时错误计数
     volatile uint32_t Auto_Polling_Error_Count = 0;
-    // 抑制 Tx/Rx 回调中的自动轮询（Enable_Quad_Mode 手动轮询 WIP 时使用）
-    volatile bool Suppress_AutoPolling = false;
     volatile bool Auto_Polling_Pending = false;
 
-    bool Is_Busy()
+    enum Enum_Recovery_State
     {
-        if (Busy_Flag)
-        {
-            if (SYS_Timestamp.Get_Current_Timestamp() - Busy_Timestamp > Current_Auto_Polling_Timeout)
-            {
-                Busy_Flag = false;
-                Auto_Polling_Pending = false;
-                Auto_Polling_Error_Count++;
-                return false;
-            }
-            return true;
-        }
-        return false;
+        RECOVERY_NONE,
+        RECOVERY_DRAINING,
+        RECOVERY_WAIT_FLASH
+    };
+    volatile Enum_Recovery_State Recovery_State = RECOVERY_NONE;
+    uint32_t Last_Fault_Sequence = 0;
+
+    bool Is_Busy() const
+    {
+        return Busy_Flag;
     }
 
-    bool Check_Transfer_Status(HAL_StatusTypeDef status)
+    bool Check_Transfer_Status(HAL_StatusTypeDef status, bool command_already_issued = false)
     {
         if (status == HAL_OK)
         {
             return true;
         }
-        Busy_Flag = false;
         Auto_Polling_Pending = false;
         Write_Enable_Activated_Flag = false;
-        Suppress_AutoPolling = false;
         Auto_Polling_Error_Count++;
+        if (command_already_issued)
+            Recovery_State = RECOVERY_DRAINING;
+        else
+            Busy_Flag = false;
         return false;
     }
 
@@ -212,13 +218,11 @@ extern Class_W25Q64JV BSP_W25Q64JV;
  */
 inline bool Class_W25Q64JV::Get_Buffer(uint32_t Address, uint16_t Length)
 {
-    if (!Initialized || Is_Busy() || Length == 0U || Length > OSPI_BUFFER_SIZE ||
-        Address >= W25Q64JV_FLASH_SIZE || Length > (W25Q64JV_FLASH_SIZE - Address))
+    if (Length == 0U || Length > OSPI_BUFFER_SIZE ||
+        Address >= W25Q64JV_FLASH_SIZE || Length > (W25Q64JV_FLASH_SIZE - Address) || !Start_Transfer())
     {
         return false;
     }
-    Busy_Flag = true;
-    Busy_Timestamp = SYS_Timestamp.Get_Current_Timestamp();
 
     Command = COMMAND_DEFAULT_CONFIG;
     Command.Instruction = W25Q64JV_Command_FAST_READ_QUAD_IO;
@@ -238,12 +242,10 @@ inline bool Class_W25Q64JV::Get_Buffer(uint32_t Address, uint16_t Length)
  */
 inline bool Class_W25Q64JV::Set_Write_Enable()
 {
-    if (!Initialized || Is_Busy())
+    if (!Start_Transfer())
     {
         return false;
     }
-    Busy_Flag = true;
-    Busy_Timestamp = SYS_Timestamp.Get_Current_Timestamp();
 
     Command = COMMAND_DEFAULT_CONFIG;
     Command.Instruction = W25Q64JV_Command_WRITE_ENABLE;
@@ -262,12 +264,10 @@ inline bool Class_W25Q64JV::Set_Write_Enable()
  */
 inline bool Class_W25Q64JV::Set_Sector_Erased(uint32_t Address)
 {
-    if (!Initialized || Is_Busy())
+    if (!Start_Transfer())
     {
         return false;
     }
-    Busy_Flag = true;
-    Busy_Timestamp = SYS_Timestamp.Get_Current_Timestamp();
 
     if (!Write_Enable_Activated_Flag)
     {
@@ -300,12 +300,10 @@ inline bool Class_W25Q64JV::Set_Sector_Erased(uint32_t Address)
  */
 inline void Class_W25Q64JV::Set_Bolck_Erased_32K(uint32_t Address)
 {
-    if (!Initialized || Address >= W25Q64JV_FLASH_SIZE || (Address % 32768U) != 0U || Is_Busy())
+    if (Address >= W25Q64JV_FLASH_SIZE || (Address % 32768U) != 0U || !Start_Transfer())
     {
         return;
     }
-    Busy_Flag = true;
-    Busy_Timestamp = SYS_Timestamp.Get_Current_Timestamp();
 
     if (!Write_Enable_Activated_Flag)
     {
@@ -333,12 +331,10 @@ inline void Class_W25Q64JV::Set_Bolck_Erased_32K(uint32_t Address)
  */
 inline void Class_W25Q64JV::Set_Bolck_Erased_64K(uint32_t Address)
 {
-    if (!Initialized || Address >= W25Q64JV_FLASH_SIZE || (Address % 65536U) != 0U || Is_Busy())
+    if (Address >= W25Q64JV_FLASH_SIZE || (Address % 65536U) != 0U || !Start_Transfer())
     {
         return;
     }
-    Busy_Flag = true;
-    Busy_Timestamp = SYS_Timestamp.Get_Current_Timestamp();
 
     if (!Write_Enable_Activated_Flag)
     {
@@ -366,12 +362,10 @@ inline void Class_W25Q64JV::Set_Bolck_Erased_64K(uint32_t Address)
  */
 inline void Class_W25Q64JV::Set_Chip_Erased()
 {
-    if (!Initialized || Is_Busy())
+    if (!Start_Transfer())
     {
         return;
     }
-    Busy_Flag = true;
-    Busy_Timestamp = SYS_Timestamp.Get_Current_Timestamp();
 
     if (!Write_Enable_Activated_Flag)
     {
@@ -401,13 +395,11 @@ inline void Class_W25Q64JV::Set_Chip_Erased()
  */
 inline bool Class_W25Q64JV::Set_Buffer(const uint8_t *Buffer, uint32_t Address, uint16_t Length)
 {
-    if (!Initialized || Is_Busy() || Buffer == nullptr || Length == 0U || Length > W25Q64JV_PAGE_SIZE ||
-        Address >= W25Q64JV_FLASH_SIZE || Length > (W25Q64JV_FLASH_SIZE - Address))
+    if (Buffer == nullptr || Length == 0U || Length > W25Q64JV_PAGE_SIZE ||
+        Address >= W25Q64JV_FLASH_SIZE || Length > (W25Q64JV_FLASH_SIZE - Address) || !Start_Transfer())
     {
         return false;
     }
-    Busy_Flag = true;
-    Busy_Timestamp = SYS_Timestamp.Get_Current_Timestamp();
 
     if (!Write_Enable_Activated_Flag)
     {
@@ -445,11 +437,17 @@ inline bool Class_W25Q64JV::Read_Data(void *Dest, uint32_t Address, uint32_t Len
         return true;
     }
     if (Dest == nullptr || Address >= W25Q64JV_FLASH_SIZE ||
-        Length > (W25Q64JV_FLASH_SIZE - Address) || Is_Busy())
+        Length > (W25Q64JV_FLASH_SIZE - Address) || !Claim_Sequence())
     {
         return false;
     }
+    const bool result = Read_Claimed(Dest, Address, Length);
+    Release_Sequence();
+    return result;
+}
 
+inline bool Class_W25Q64JV::Read_Claimed(void *Dest, uint32_t Address, uint32_t Length)
+{
     uint8_t *dst = (uint8_t *) Dest;
     uint32_t addr = Address;
     uint32_t remaining = Length;
@@ -488,11 +486,17 @@ inline bool Class_W25Q64JV::Write_Data(const void *Src, uint32_t Address, uint32
         return true;
     }
     if (Src == nullptr || Address >= W25Q64JV_FLASH_SIZE ||
-        Length > (W25Q64JV_FLASH_SIZE - Address) || Is_Busy())
+        Length > (W25Q64JV_FLASH_SIZE - Address) || !Claim_Sequence())
     {
         return false;
     }
+    const bool result = Write_Claimed(Src, Address, Length);
+    Release_Sequence();
+    return result;
+}
 
+inline bool Class_W25Q64JV::Write_Claimed(const void *Src, uint32_t Address, uint32_t Length)
+{
     const uint8_t *src = (const uint8_t *) Src;
     uint32_t addr = Address;
     uint32_t remaining = Length;
