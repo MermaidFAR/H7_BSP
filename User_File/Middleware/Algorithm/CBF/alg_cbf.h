@@ -480,7 +480,7 @@ class Class_CBF_QP
     {
         for (uint32_t iteration = 0; iteration <= limit; ++iteration)
         {
-            float violation[Max_Constraints];
+            float violation[Max_Constraints] = {};
             const float merit = Merit(candidate, nominal, violation);
             if (!isfinite(merit))
             {

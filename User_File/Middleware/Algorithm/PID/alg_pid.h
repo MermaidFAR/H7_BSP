@@ -128,9 +128,9 @@ class Class_PID
     // 初始化相关常量
 
     // PID计时器周期, s
-    float D_T;
+    float D_T = 0.001f;
     // 非负死区阈值：含边界的有效误差归零，区外扣除死区宽度；不修改 Target。
-    float Dead_Zone;
+    float Dead_Zone = 0.0f;
     // 微分先行
     Enum_PID_D_First D_First = PID_D_First_DISABLE;
     // D 支路低通请求截止频率，Hz；0 关闭。滤波对象静态持有，无动态分配。

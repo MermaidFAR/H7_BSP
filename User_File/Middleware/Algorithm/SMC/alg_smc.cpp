@@ -81,7 +81,8 @@ void Class_SMC::TIM_Calculate_PeriodElapsedCallback()
     Surface = error_dot + Lambda * error;
     float switching = Basic_Math_Constrain(Surface / Boundary, -1.0f, 1.0f);
 
-    Out = (Target_DDot - Model + Lambda * error_dot + K * Surface + Eta * switching) * Gain_Inverse;
+    const float reaching = (K == 0.0f) ? 0.0f : (K * Surface);
+    Out = (Target_DDot - Model + Lambda * error_dot + reaching + Eta * switching) * Gain_Inverse;
     if (Out_Max > 0.0f)
     {
         Out = Basic_Math_Constrain(Out, -Out_Max, Out_Max);
