@@ -1,0 +1,14 @@
+#ifndef AUDIT_DEVICES_CRITICAL_H
+#define AUDIT_DEVICES_CRITICAL_H
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+uint32_t SYS_Enter_Critical(void);
+void SYS_Exit_Critical(uint32_t saved);
+#ifdef __cplusplus
+}
+#endif
+#endif

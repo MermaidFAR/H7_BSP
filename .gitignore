@@ -3,9 +3,10 @@ build/
 cmake-build-*/
 out/
 
-# 本机辅助工具与主机回归工程
+# 本机辅助工具与主机测试构建/结果产物
 /Tools/
-/Tests/
+Tests/**/build/
+Tests/*/results/
 
 # C/C++ 编译中间产物
 *.o
@@ -37,7 +38,6 @@ mx.scratch
 *.swp
 *~
 *.log
-!sysid/**/*.log
 
 # 调试器配置与日志
 *.jlink
