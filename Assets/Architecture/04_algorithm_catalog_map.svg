@@ -199,5 +199,5 @@
 <text x="843" y="985" font-size="12" fill="#4338CA" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Basic</text>
 <line x1="44" y1="1045" x2="1556" y2="1045" stroke="#CBD5E1" stroke-width="1"/>
 <text x="44" y="1071" font-size="14" fill="#475569" font-weight="400" text-anchor="start">图例　Template 的实现位于头文件，配套 .cpp 可能仅含 include。Compiled 有独立编译的实现，也可含模板。浅紫标签表示直接依赖。</text>
-<text x="1556" y="1071" font-size="14" fill="#475569" font-weight="400" text-anchor="end">CAT_BSP   ·   源码 ecd243073619   ·   60 个源码模块</text>
+<text x="1556" y="1071" font-size="14" fill="#475569" font-weight="400" text-anchor="end">CAT_BSP   ·   源码 897d2b650086   ·   60 个源码模块</text>
 </svg>

@@ -136,5 +136,5 @@
 <text x="1324.14" y="897" font-size="15" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">0.00%</text>
 <line x1="44" y1="965" x2="1556" y2="965" stroke="#CBD5E1" stroke-width="1"/>
 <text x="44" y="991" font-size="14" fill="#475569" font-weight="400" text-anchor="start">图例　红色指出 DMA 限制，青色标记专用区域。静态链接占用不代表运行时的任务栈水位。</text>
-<text x="1556" y="991" font-size="14" fill="#475569" font-weight="400" text-anchor="end">CAT_BSP   ·   源码 ecd243073619   ·   60 个源码模块</text>
+<text x="1556" y="991" font-size="14" fill="#475569" font-weight="400" text-anchor="end">CAT_BSP   ·   源码 897d2b650086   ·   60 个源码模块</text>
 </svg>

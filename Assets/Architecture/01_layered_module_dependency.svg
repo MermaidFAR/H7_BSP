@@ -182,5 +182,5 @@
 <text x="1114" y="1018" font-size="15" fill="#475569" font-weight="400" text-anchor="start">箭线越粗，表示该方向的不同模块对越多。</text>
 <line x1="44" y1="1065" x2="1556" y2="1065" stroke="#CBD5E1" stroke-width="1"/>
 <text x="44" y="1091" font-size="14" fill="#475569" font-weight="400" text-anchor="start">图例　名称旁的数字表示该模块的源文件和头文件总数。底座不参与模块边计数。</text>
-<text x="1556" y="1091" font-size="14" fill="#475569" font-weight="400" text-anchor="end">CAT_BSP   ·   源码 ecd243073619   ·   60 个源码模块</text>
+<text x="1556" y="1091" font-size="14" fill="#475569" font-weight="400" text-anchor="end">CAT_BSP   ·   源码 897d2b650086   ·   60 个源码模块</text>
 </svg>
