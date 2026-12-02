@@ -18,6 +18,7 @@ extern "C"
 struct Health_Tracking
 {
     uint64_t First_Seen_us;
+    uint64_t Last_Recovery_Timestamp_us;
     Struct_Sys_Health_Item Item;
     uint8_t Recovery_Count;
 };
@@ -71,10 +72,21 @@ static void Health_Publish()
 }
 
 static void Health_Set_State(Health_Tracking *tracking, Enum_Sys_Health_State state,
-                             uint32_t reason)
+                             uint32_t reason, uint64_t sample_timestamp_us)
 {
     if (state == HEALTH_OK && tracking->Item.State >= HEALTH_WARN)
     {
+        // 仅在相邻巡检之间收到更新鲜的有效样本时推进恢复计数，
+        // 避免单个孤立帧在较长超时窗口内连续满足多次恢复检查。
+        if (tracking->Recovery_Count > 0U &&
+            sample_timestamp_us != 0U &&
+            sample_timestamp_us <= tracking->Last_Recovery_Timestamp_us)
+        {
+            tracking->Item.Reason |= HEALTH_REASON_RECOVERING;
+            return;
+        }
+        tracking->Last_Recovery_Timestamp_us = sample_timestamp_us;
+
         // 连续通过恢复检查后才回到 HEALTH_OK，期间保留原状态和故障原因。
         if (++tracking->Recovery_Count < SYS_HEALTH_RECOVERY_CHECKS)
         {
@@ -83,6 +95,7 @@ static void Health_Set_State(Health_Tracking *tracking, Enum_Sys_Health_State st
         }
     }
     tracking->Recovery_Count = 0U;
+    tracking->Last_Recovery_Timestamp_us = 0U;
     tracking->Item.State = state;
     tracking->Item.Reason = reason;
 }
@@ -226,7 +239,7 @@ static void Health_Update_IMU(void)
         state = HEALTH_FAULT;
         reason |= HEALTH_REASON_TIMESTAMP;
     }
-    Health_Set_State(&Health_IMU, state, reason);
+    Health_Set_State(&Health_IMU, state, reason, received ? timestamp_us : 0U);
     Health_Next.IMU = Health_IMU.Item;
 }
 
@@ -264,7 +277,7 @@ static void Health_Update_Power(void)
             state = HEALTH_FAULT;
         }
     }
-    Health_Set_State(&Health_Power, state, reason);
+    Health_Set_State(&Health_Power, state, reason, valid ? sample_us : 0U);
     Health_Next.Power = Health_Power.Item;
 }
 
@@ -290,21 +303,13 @@ static void Health_Add_Motor(uint8_t slot, const Struct_Sys_Health_Motor_Sample 
     Enum_Sys_Health_State state = Health_Data_State(&tracking->Link, sample->Feedback_Received,
                                                     sample->Last_Feedback_us,
                                                     sample->Feedback_Timeout_us, now_us, &reason);
-    if (state == HEALTH_OK)
+    if (state == HEALTH_OK && sample->Drive_Fault)
     {
-        // 在线计数反映反馈链路，驱动器上报的故障单独进入整车状态。
-        Health_Next.Online_Motor_Count++;
-        if (sample->Drive_Fault)
-        {
-            reason |= HEALTH_REASON_MOTOR_FAULT;
-            state = HEALTH_FAULT;
-        }
+        reason |= HEALTH_REASON_MOTOR_FAULT;
+        state = HEALTH_FAULT;
     }
-    else if (state >= HEALTH_OFFLINE)
-    {
-        Health_Next.Offline_Motor_Count++;
-    }
-    Health_Set_State(&tracking->Link, state, reason);
+    Health_Set_State(&tracking->Link, state, reason,
+                     sample->Feedback_Received ? sample->Last_Feedback_us : 0U);
 
     Struct_Sys_Health_Motor *out = &Health_Next.Motor[Health_Next.Motor_Count++];
     out->Health = tracking->Link.Item;
@@ -312,7 +317,24 @@ static void Health_Add_Motor(uint8_t slot, const Struct_Sys_Health_Motor_Sample 
     out->Bus = sample->Bus;
     out->Feedback_Id = sample->Feedback_Id;
     out->Enabled = sample->Enabled;
-    Health_Next.Overall_State = Health_Worse_State(Health_Next.Overall_State, out->Health.State);
+
+    // 在线/离线计数与滞回后的发布状态保持一致；仅驱动器故障但链路正常时仍计入在线。
+    const Enum_Sys_Health_State published_state = out->Health.State;
+    const uint32_t link_loss_mask = HEALTH_REASON_NO_DATA | HEALTH_REASON_STALE | HEALTH_REASON_TIMESTAMP;
+    const bool drive_fault_while_online =
+        published_state == HEALTH_FAULT &&
+        (out->Health.Reason & HEALTH_REASON_MOTOR_FAULT) != 0U &&
+        (out->Health.Reason & link_loss_mask) == 0U;
+    if (published_state == HEALTH_OK || published_state == HEALTH_WARN || drive_fault_while_online)
+    {
+        Health_Next.Online_Motor_Count++;
+    }
+    else if (published_state >= HEALTH_OFFLINE)
+    {
+        Health_Next.Offline_Motor_Count++;
+    }
+
+    Health_Next.Overall_State = Health_Worse_State(Health_Next.Overall_State, published_state);
 }
 
 static void Health_Update_Motors(void)

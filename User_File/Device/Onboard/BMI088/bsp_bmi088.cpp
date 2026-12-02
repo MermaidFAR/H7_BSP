@@ -296,6 +296,7 @@ void Class_BMI088::BMI088_Recover_SPI(uint8_t reason)
     }
     const bool recovered = SPI_Recover(SPI_Manage_Object->SPI_Handler);
     const uint32_t primask = SYS_Enter_Critical();
+    BMI088_Gyro.Reset_Transfer_State();
     if (recovered)
     {
         SPI_State = BMI088_SPI_STATE_IDLE;
@@ -566,21 +567,32 @@ void Class_BMI088::Calculate()
         Accel_Observation_Pending = false;
     }
 
-    Quarternion = Filter_VQF.Get_Quaternion_6D();
-    Vector_Euler_Angle = Quarternion.Get_Euler_Angle();
-    Matrix_Rotation = Quarternion.Get_Rotation_Matrix();
-    Vector_Axis_Angle = Quarternion.Get_Axis_Angle();
+    const Class_Quaternion_f32 quaternion = Filter_VQF.Get_Quaternion_6D();
+    const Class_Matrix_f32<3, 1> euler_angle = quaternion.Get_Euler_Angle();
+    const Class_Matrix_f32<3, 3> rotation_matrix = quaternion.Get_Rotation_Matrix();
+    const Class_Matrix_f32<4, 1> axis_angle = quaternion.Get_Axis_Angle();
 
     // 先将世界系重力转回机体系，抵消加速度计的重力分量，再旋转到世界系。
     const Class_Matrix_f32<3, 1> vector_gravity_body =
-        Matrix_Rotation.Get_Transpose() *
+        rotation_matrix.Get_Transpose() *
         (-Namespace_ALG_Matrix::Axis_Z_3d() * GRAVITY_ACCELERATION);
-    Vector_Accel_Body = Vector_Original_Accel + vector_gravity_body;
-    Vector_Accel = Matrix_Rotation * Vector_Accel_Body;
-    Vector_Gyro_Body = Filter_VQF.Get_Last_Corrected_Gyro();
-    Vector_Gyro = Matrix_Rotation * Vector_Gyro_Body;
-    Calculating_Time = SYS_Timestamp.Get_Now_Microsecond() -
-                       calculate_start_timestamp;
+    const Class_Matrix_f32<3, 1> accel_body = Vector_Original_Accel + vector_gravity_body;
+    const Class_Matrix_f32<3, 1> accel_world = rotation_matrix * accel_body;
+    const Class_Matrix_f32<3, 1> gyro_body = Filter_VQF.Get_Last_Corrected_Gyro();
+    const Class_Matrix_f32<3, 1> gyro_world = rotation_matrix * gyro_body;
+    const uint64_t calc_time_us = SYS_Timestamp.Get_Now_Microsecond() - calculate_start_timestamp;
+
+    const uint32_t primask = SYS_Enter_Critical();
+    Quarternion = quaternion;
+    Vector_Euler_Angle = euler_angle;
+    Matrix_Rotation = rotation_matrix;
+    Vector_Axis_Angle = axis_angle;
+    Vector_Accel_Body = accel_body;
+    Vector_Accel = accel_world;
+    Vector_Gyro_Body = gyro_body;
+    Vector_Gyro = gyro_world;
+    Calculating_Time = calc_time_us;
+    SYS_Exit_Critical(primask);
 }
 
 // 仅在一批 FIFO 样本处理完毕后发布，USB 和健康监控共用 5 ms 刷新节拍。

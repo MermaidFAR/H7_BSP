@@ -26,11 +26,14 @@ Class_Key BSP_Key;
 /* Function prototypes -------------------------------------------------------*/
 
 /**
- * @brief 初始化按键
+ * @brief 初始化按键，同步当前硬件电平避免上电误触发边沿事件
  */
 void Class_Key::Init()
 {
-    Pre_GPIO_State = HAL_GPIO_ReadPin(KEY__INPUT_GPIO_Port, KEY__INPUT_Pin);
+    const GPIO_PinState initial_state = HAL_GPIO_ReadPin(KEY__INPUT_GPIO_Port, KEY__INPUT_Pin);
+    Pre_GPIO_State = initial_state;
+    Now_GPIO_State = initial_state;
+    Key_Status = (initial_state == KEY_FREE_STATE) ? BSP_Key_Status_FREE : BSP_Key_Status_PRESSED;
 }
 
 /**

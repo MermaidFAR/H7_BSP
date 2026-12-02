@@ -46,9 +46,9 @@ struct Struct_BMI088_VQF_Config
 {
     ///< VQF姿态修正、零偏估计和静止检测参数。
     Struct_VQF_Parameter Parameter;
-    ///< 陀螺仪名义更新周期，单位s；当前2 kHz采样对应0.0005 s。
+    ///< 陀螺仪名义更新周期，单位 s；2 kHz 采样对应 0.0005 s。
     float Gyro_D_T = 0.0005f;
-    ///< 加速度计名义更新周期，单位s；当前250 Hz采样对应0.004 s。
+    ///< 加速度计名义更新周期，单位 s；硬件 1600 Hz ODR 经任务抽取至 250 Hz，对应 0.004 s。
     float Accel_D_T = 0.004f;
 };
 

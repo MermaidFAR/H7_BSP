@@ -161,6 +161,9 @@ class Class_BMI088_Accel
     volatile bool Temperature_Valid_Flag = false;
     volatile bool Temperature_Stale_Latched = false;
     volatile uint32_t Heater_PWM_Compare = 0U;
+    uint32_t Temperature_Outlier_Counter = 0U;
+    uint32_t Temperature_Stale_Counter = 0U;
+    uint32_t Accel_Invalid_Counter = 0U;
     // 当前加速度是否有效
     bool Valid_Flag = true;
     // 当前加速度

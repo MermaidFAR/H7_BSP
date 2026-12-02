@@ -68,6 +68,8 @@ class Class_BMI088_Gyro
 
     void Start_FIFO_Acquisition();
 
+    inline void Reset_Transfer_State();
+
     inline bool Get_Valid_Flag() const;
 
     inline Class_Matrix_f32<3, 1> Get_Raw_Gyro() const;
@@ -136,11 +138,11 @@ class Class_BMI088_Gyro
         {offsetof(Struct_BMI088_Gyro_Register, INT3_INT4_IO_CONF_RW), 0x0d},
         // 数据就绪中断映射到INT3, 每帧驱动FIFO读取
         {offsetof(Struct_BMI088_Gyro_Register, INT3_INT4_IO_MAP_RW), 0x01},
-        // FIFO每积累1帧产生watermark中断
+        // FIFO watermark 阈值置 0（未启用 watermark 中断，改由数据就绪中断驱动读取）
         {offsetof(Struct_BMI088_Gyro_Register, FIFO_CONFIG_0_RW), 0x00},
         // FIFO stream模式, 满时保留最新99帧
         {offsetof(Struct_BMI088_Gyro_Register, FIFO_CONFIG_1_RW), 0x80},
-        // 不使用FIFO watermark中断
+        // 保持禁用 FIFO watermark 中断（bit3 为手册保留位，需写 1）
         {offsetof(Struct_BMI088_Gyro_Register, FIFO_WM_EN_RW), 0x08},
         // 使能数据就绪中断
         {offsetof(Struct_BMI088_Gyro_Register, GYRO_INT_CTRL_RW), 0x80},
@@ -198,6 +200,7 @@ class Class_BMI088_Gyro
     uint32_t FIFO_Interrupt_Count = 0U;
     uint32_t FIFO_Status_Read_Count = 0U;
     uint32_t FIFO_Frame_Read_Count = 0U;
+    uint32_t Outlier_Counter = 0U;
     uint32_t FIFO_Overrun_Count = 0U;
     uint32_t FIFO_Spurious_Interrupt_Count = 0U;
     uint32_t FIFO_Followup_Request_Count = 0U;
@@ -311,6 +314,15 @@ inline uint32_t Class_BMI088_Gyro::Get_Queue_Drop_Count() const
 inline float Class_BMI088_Gyro::Get_FIFO_Sample_Period_Us() const
 {
     return FIFO_Sample_Period_Us;
+}
+
+inline void Class_BMI088_Gyro::Reset_Transfer_State()
+{
+    FIFO_Request = BMI088_GYRO_FIFO_REQUEST_STATUS;
+    FIFO_Pending_Frame_Count = 0U;
+    FIFO_Requested_Frame_Count = 0U;
+    FIFO_Batch_Total_Frame_Count = 0U;
+    FIFO_Batch_Processed_Frame_Count = 0U;
 }
 
 inline uint64_t Class_BMI088_Gyro::Get_FIFO_Last_Interrupt_Timestamp_Us() const

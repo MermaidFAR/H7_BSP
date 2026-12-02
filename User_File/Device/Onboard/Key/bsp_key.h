@@ -34,7 +34,7 @@ enum Enum_BSP_Key_Status
 };
 
 /**
- * @brief Specialized, WS2812单个灯珠
+ * @brief Specialized, 板载独立按键
  *
  */
 class Class_Key
@@ -49,30 +49,16 @@ class Class_Key
     void TIM_50ms_Read_PeriodElapsedCallback();
 
   protected:
-    // 初始化相关常量
-
-    // 常量
-
-    // 按键未按下时GPIO状态
+    // 按键未按下时 GPIO 状态
     const GPIO_PinState KEY_FREE_STATE = GPIO_PIN_SET;
 
-    // 内部变量
-
-    // 上一次按键状态
-    GPIO_PinState Pre_GPIO_State;
-    // 当前按键状态
-    GPIO_PinState Now_GPIO_State;
-
-    // 读变量
+    // 上一次按键电平
+    GPIO_PinState Pre_GPIO_State = GPIO_PIN_SET;
+    // 当前按键电平
+    GPIO_PinState Now_GPIO_State = GPIO_PIN_SET;
 
     // 按键状态
     Enum_BSP_Key_Status Key_Status = BSP_Key_Status_FREE;
-
-    // 写变量
-
-    // 读写变量
-
-    // 内部函数
 };
 
 /* Exported variables --------------------------------------------------------*/
@@ -91,14 +77,18 @@ inline Enum_BSP_Key_Status Class_Key::Get_Key_Status() const
     return (Key_Status);
 }
 
-#endif
 #ifdef __cplusplus
 extern "C"
 {
 #endif
+
     void BSP_Key_TIM_1ms_Process_PeriodElapsedCallback();
     void BSP_Key_TIM_50ms_Process_PeriodElapsedCallback();
+
 #ifdef __cplusplus
 }
 #endif
+
+#endif
+
 /************************ COPYRIGHT(C) USTC-ROBOWALKER **************************/

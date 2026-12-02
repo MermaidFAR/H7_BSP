@@ -51,21 +51,29 @@ static const PulseEntry_t TIM_1ms_Callback_Table[] = {
  * @brief 1ms 定时器任务入口 (RTOS 线程)
  *
  * @note  每 1ms 执行一次, 通过固定回调表分发给各周期回调
- * @note  使用 osDelayUntil 按绝对节拍延时; 回调执行超时仍会导致任务晚点
+ * @note  使用 osDelayUntil 按绝对节拍延时; 若发生超期则重排下一次截止点，避免突发连发
  */
 extern "C" void TIM1msTask(void *argument)
 {
     (void) argument;
-    uint32_t xLastWakeTime = osKernelGetTickCount();
-    uint32_t pulse_tick_ms = 0;
-    while (1)
+
+    const uint32_t period_ticks = 1U;
+    uint32_t next_wake_tick = osKernelGetTickCount();
+    uint32_t pulse_tick_ms = 0U;
+
+    for (;;)
     {
         Pulse_Dispatch(TIM_1ms_Callback_Table,
                        sizeof(TIM_1ms_Callback_Table) / sizeof(TIM_1ms_Callback_Table[0]),
                        pulse_tick_ms);
         pulse_tick_ms++;
 
-        xLastWakeTime += 1;
-        osDelayUntil(xLastWakeTime);
+        next_wake_tick += period_ticks;
+        const uint32_t now_tick = osKernelGetTickCount();
+        if ((int32_t) (now_tick - next_wake_tick) >= 0)
+        {
+            next_wake_tick = now_tick + period_ticks;
+        }
+        osDelayUntil(next_wake_tick);
     }
 }

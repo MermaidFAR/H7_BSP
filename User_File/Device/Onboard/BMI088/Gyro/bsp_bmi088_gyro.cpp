@@ -20,7 +20,6 @@
 /* Private variables ---------------------------------------------------------*/
 
 static constexpr float BMI088_GYRO_OUTLIER_ABSOLUTE_THRESHOLD = 32.0f;
-static uint32_t BMI088_Gyro_Outlier_Counter = 0U;
 
 /* Private function declarations ---------------------------------------------*/
 
@@ -28,7 +27,7 @@ static uint32_t BMI088_Gyro_Outlier_Counter = 0U;
 
 uint32_t Class_BMI088_Gyro::Get_Outlier_Counter() const
 {
-    return (BMI088_Gyro_Outlier_Counter);
+    return (Outlier_Counter);
 }
 
 void Class_BMI088_Gyro::Notify_FIFO_Interrupt(uint64_t timestamp_us)
@@ -108,6 +107,7 @@ bool Class_BMI088_Gyro::Init()
     Sample_Queue_Enqueue_Count = 0U;
     Sample_Queue_Consume_Count = 0U;
     Sample_Queue_Drop_Count = 0U;
+    Outlier_Counter = 0U;
 
     // BMI088 手册 5.5.8 规定软复位后等待 30 ms。
     const uint8_t reset = 0xb6;
@@ -144,11 +144,6 @@ bool Class_BMI088_Gyro::Init()
         }
     }
 
-    GPIO_InitTypeDef gpio_init = {};
-    gpio_init.Pin = BMI088_GYRO__INTERRUPT_Pin;
-    gpio_init.Mode = GPIO_MODE_IT_RISING;
-    gpio_init.Pull = GPIO_NOPULL;
-    HAL_GPIO_Init(BMI088_GYRO__INTERRUPT_GPIO_Port, &gpio_init);
     return true;
 }
 
@@ -181,10 +176,18 @@ uint8_t Class_BMI088_Gyro::SPI_RxCallback(uint64_t ready_timestamp_us)
         FIFO_Status_Read_Count++;
         const bool overrun = (Register.FIFO_STATUS_RO & 0x80U) != 0U;
         const uint8_t frame_count = Register.FIFO_STATUS_RO & 0x7fU;
-        if (overrun && !FIFO_Overrun_Latched)
+        if (overrun)
         {
-            FIFO_Overrun_Latched = true;
-            FIFO_Overrun_Count++;
+            if (!FIFO_Overrun_Latched)
+            {
+                FIFO_Overrun_Latched = true;
+                FIFO_Overrun_Count++;
+            }
+        }
+        else
+        {
+            // 溢出状态消除后解除锁存，确保后续新的 FIFO 溢出可再次计数告警。
+            FIFO_Overrun_Latched = false;
         }
 
         const bool from_interrupt =
@@ -281,7 +284,7 @@ uint8_t Class_BMI088_Gyro::SPI_RxCallback(uint64_t ready_timestamp_us)
             const bool valid = !outlier;
             if (outlier)
             {
-                BMI088_Gyro_Outlier_Counter++;
+                Outlier_Counter++;
             }
 
             Vector_Raw_Gyro = gyro;
