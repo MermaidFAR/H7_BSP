@@ -449,6 +449,7 @@
             "inline uint32_t Get_Queue_Drop_Count() const;",
             "inline uint32_t Get_Queue_Enqueue_Count() const;",
             "inline uint64_t Get_FIFO_Last_Interrupt_Timestamp_Us() const;",
+            "inline void Reset_Transfer_State();",
             "uint32_t Get_Outlier_Counter() const;",
             "uint8_t SPI_Request_Gyro();",
             "uint8_t SPI_RxCallback(uint64_t ready_timestamp_us);",
@@ -610,6 +611,7 @@
         "inline uint64_t Get_FIFO_Last_Interrupt_Timestamp_Us() const;",
         "inline uint64_t Get_Last_Sample_Timestamp_Us() const;",
         "inline uint8_t Get_SPI_Recovery_Last_Reason() const;",
+        "inline void Reset_Transfer_State();",
         "inline void Set_Heater_Enable(bool heater_enable);",
         "uint32_t Get_Accel_Invalid_Counter() const;",
         "uint32_t Get_Outlier_Counter() const;",
@@ -787,12 +789,12 @@
             "bool Is_Ready()",
             "inline bool Get_Buffer(uint32_t Address, uint16_t Length);",
             "inline bool Read_Data(void *Dest, uint32_t Address, uint32_t Length);",
+            "inline bool Set_Block_Erased_32K(uint32_t Address);",
+            "inline bool Set_Block_Erased_64K(uint32_t Address);",
             "inline bool Set_Buffer(const uint8_t *Buffer, uint32_t Address, uint16_t Length);",
             "inline bool Set_Sector_Erased(uint32_t Address);",
             "inline bool Set_Write_Enable();",
             "inline bool Write_Data(const void *Src, uint32_t Address, uint32_t Length);",
-            "inline void Set_Bolck_Erased_32K(uint32_t Address);",
-            "inline void Set_Bolck_Erased_64K(uint32_t Address);",
             "inline void Set_Chip_Erased();",
             "uint32_t Get_Auto_Polling_Error_Count()",
             "void Enable_Quad_Mode();",
@@ -820,12 +822,12 @@
         "bool Is_Ready()",
         "inline bool Get_Buffer(uint32_t Address, uint16_t Length);",
         "inline bool Read_Data(void *Dest, uint32_t Address, uint32_t Length);",
+        "inline bool Set_Block_Erased_32K(uint32_t Address);",
+        "inline bool Set_Block_Erased_64K(uint32_t Address);",
         "inline bool Set_Buffer(const uint8_t *Buffer, uint32_t Address, uint16_t Length);",
         "inline bool Set_Sector_Erased(uint32_t Address);",
         "inline bool Set_Write_Enable();",
         "inline bool Write_Data(const void *Src, uint32_t Address, uint32_t Length);",
-        "inline void Set_Bolck_Erased_32K(uint32_t Address);",
-        "inline void Set_Bolck_Erased_64K(uint32_t Address);",
         "inline void Set_Chip_Erased();",
         "uint32_t Get_Auto_Polling_Error_Count()",
         "void Enable_Quad_Mode();",
@@ -907,10 +909,9 @@
             "inline int32_t Get_Variable_Index() const;",
             "inline void Set_Data(int Number, ...);",
             "uint8_t TIM_1ms_Write_PeriodElapsedCallback();",
-            "void Init(const UART_HandleTypeDef *huart, uint8_t rx_variable_assignment_num = 0, const char **rx_variable_assignment_list = nullptr, uint32_t frame_tail = 0x7f800000);",
-            "void Init(uint8_t rx_variable_assignment_num = 0, const char **rx_variable_assignment_list = nullptr, uint32_t frame_tail = 0x7f800000);",
+            "void Init(const UART_HandleTypeDef *huart, uint8_t rx_variable_assignment_num = 0, const char **rx_variable_assignment_list = nullptr, uint32_t frame_tail = ERICTOOL_DEFAULT_FRAME_TAIL);",
+            "void Init(uint8_t rx_variable_assignment_num = 0, const char **rx_variable_assignment_list = nullptr, uint32_t frame_tail = ERICTOOL_DEFAULT_FRAME_TAIL);",
             "void Set_Data(const volatile float *const *Channels, uint8_t Count);",
-            "void TIM_1ms_Write_PeriodElapsedCallback();",
             "void UART_RxCpltCallback(const uint8_t *Rx_Data, uint16_t Length);",
             "void USB_RxCallback(const uint8_t *Rx_Data, uint16_t Length);"
           ]
@@ -925,10 +926,9 @@
         "inline int32_t Get_Variable_Index() const;",
         "inline void Set_Data(int Number, ...);",
         "uint8_t TIM_1ms_Write_PeriodElapsedCallback();",
-        "void Init(const UART_HandleTypeDef *huart, uint8_t rx_variable_assignment_num = 0, const char **rx_variable_assignment_list = nullptr, uint32_t frame_tail = 0x7f800000);",
-        "void Init(uint8_t rx_variable_assignment_num = 0, const char **rx_variable_assignment_list = nullptr, uint32_t frame_tail = 0x7f800000);",
+        "void Init(const UART_HandleTypeDef *huart, uint8_t rx_variable_assignment_num = 0, const char **rx_variable_assignment_list = nullptr, uint32_t frame_tail = ERICTOOL_DEFAULT_FRAME_TAIL);",
+        "void Init(uint8_t rx_variable_assignment_num = 0, const char **rx_variable_assignment_list = nullptr, uint32_t frame_tail = ERICTOOL_DEFAULT_FRAME_TAIL);",
         "void Set_Data(const volatile float *const *Channels, uint8_t Count);",
-        "void TIM_1ms_Write_PeriodElapsedCallback();",
         "void UART_RxCpltCallback(const uint8_t *Rx_Data, uint16_t Length);",
         "void USB_RxCallback(const uint8_t *Rx_Data, uint16_t Length);"
       ]
@@ -3404,6 +3404,17 @@
       ]
     },
     {
+      "source": "Device/Peripheral/EricTool",
+      "target": "System/Critical",
+      "evidence": [
+        {
+          "file": "User_File/Device/Peripheral/EricTool/erictool.h",
+          "line": 22,
+          "include": "sys_critical.h"
+        }
+      ]
+    },
+    {
       "source": "Device/Peripheral/Motor/DJImotor",
       "target": "BSP/CAN",
       "evidence": [
@@ -3959,7 +3970,7 @@
       "evidence": [
         {
           "file": "User_File/System/Init/sys_init.cpp",
-          "line": 4,
+          "line": 12,
           "include": "bsp_adc.h"
         }
       ]
@@ -3970,7 +3981,7 @@
       "evidence": [
         {
           "file": "User_File/System/Init/sys_init.cpp",
-          "line": 7,
+          "line": 15,
           "include": "bsp_can.h"
         }
       ]
@@ -3981,7 +3992,7 @@
       "evidence": [
         {
           "file": "User_File/System/Init/sys_init.cpp",
-          "line": 9,
+          "line": 17,
           "include": "bsp_ospi.h"
         }
       ]
@@ -3992,7 +4003,7 @@
       "evidence": [
         {
           "file": "User_File/System/Init/sys_init.cpp",
-          "line": 11,
+          "line": 19,
           "include": "bsp_spi.h"
         }
       ]
@@ -4003,8 +4014,19 @@
       "evidence": [
         {
           "file": "User_File/System/Init/sys_init.cpp",
-          "line": 12,
+          "line": 20,
           "include": "bsp_uart.h"
+        }
+      ]
+    },
+    {
+      "source": "System/Init",
+      "target": "BSP/USB",
+      "evidence": [
+        {
+          "file": "User_File/System/Init/sys_init.cpp",
+          "line": 21,
+          "include": "bsp_usb.h"
         }
       ]
     },
@@ -4014,7 +4036,7 @@
       "evidence": [
         {
           "file": "User_File/System/Init/sys_init.cpp",
-          "line": 5,
+          "line": 13,
           "include": "bsp_bmi088.h"
         }
       ]
@@ -4025,7 +4047,7 @@
       "evidence": [
         {
           "file": "User_File/System/Init/sys_init.cpp",
-          "line": 6,
+          "line": 14,
           "include": "bsp_buzzer.h"
         }
       ]
@@ -4036,7 +4058,7 @@
       "evidence": [
         {
           "file": "User_File/System/Init/sys_init.cpp",
-          "line": 8,
+          "line": 16,
           "include": "bsp_key.h"
         }
       ]
@@ -4047,7 +4069,7 @@
       "evidence": [
         {
           "file": "User_File/System/Init/sys_init.cpp",
-          "line": 10,
+          "line": 18,
           "include": "bsp_power.h"
         }
       ]
@@ -4058,7 +4080,7 @@
       "evidence": [
         {
           "file": "User_File/System/Init/sys_init.cpp",
-          "line": 13,
+          "line": 22,
           "include": "bsp_w25q64jv.h"
         }
       ]
@@ -4069,7 +4091,7 @@
       "evidence": [
         {
           "file": "User_File/System/Init/sys_init.cpp",
-          "line": 14,
+          "line": 23,
           "include": "bsp_ws2812.h"
         }
       ]
@@ -4080,7 +4102,7 @@
       "evidence": [
         {
           "file": "User_File/System/Init/sys_init.cpp",
-          "line": 16,
+          "line": 25,
           "include": "erictool.h"
         }
       ]
@@ -4091,7 +4113,7 @@
       "evidence": [
         {
           "file": "User_File/System/Init/sys_init.cpp",
-          "line": 15,
+          "line": 24,
           "include": "callback.h"
         }
       ]
@@ -4102,7 +4124,7 @@
       "evidence": [
         {
           "file": "User_File/System/Init/sys_init.cpp",
-          "line": 17,
+          "line": 26,
           "include": "sys_imu.h"
         }
       ]
@@ -4113,7 +4135,7 @@
       "evidence": [
         {
           "file": "User_File/System/Init/sys_init.cpp",
-          "line": 18,
+          "line": 27,
           "include": "sys_timestamp.h"
         }
       ]
@@ -4468,7 +4490,7 @@
       "duty": "分发多速率外设回调。",
       "reserved": false,
       "wait_calls": [
-        "osDelayUntil(xLastWakeTime)"
+        "osDelayUntil(next_wake_tick)"
       ]
     },
     {
@@ -5141,22 +5163,22 @@
       "map_available": true,
       "regions": {
         "DTCMRAM": {
-          "used": 111936,
-          "percent": 85.4004,
+          "used": 112032,
+          "percent": 85.4736,
           "sections": [
             {
               "section": ".data",
               "address": "0x20000000",
-              "bytes": 1592
+              "bytes": 1816
             },
             {
               "section": ".bss",
-              "address": "0x20000638",
-              "bytes": 102152
+              "address": "0x20000718",
+              "bytes": 102024
             },
             {
               "section": "._user_heap_stack",
-              "address": "0x20019540",
+              "address": "0x200195A0",
               "bytes": 8192
             }
           ]
@@ -5199,8 +5221,8 @@
           "sections": []
         },
         "FLASH": {
-          "used": 104624,
-          "percent": 9.9777,
+          "used": 105056,
+          "percent": 10.0189,
           "sections": [
             {
               "section": ".isr_vector",
@@ -5210,32 +5232,32 @@
             {
               "section": ".text",
               "address": "0x080002D0",
-              "bytes": 100000
+              "bytes": 100216
             },
             {
               "section": ".rodata",
-              "address": "0x08018970",
+              "address": "0x08018A48",
               "bytes": 2272
             },
             {
               "section": ".ARM",
-              "address": "0x08019250",
+              "address": "0x08019328",
               "bytes": 8
             },
             {
               "section": ".init_array",
-              "address": "0x08019258",
-              "bytes": 28
+              "address": "0x08019330",
+              "bytes": 20
             },
             {
               "section": ".fini_array",
-              "address": "0x08019274",
+              "address": "0x08019344",
               "bytes": 4
             },
             {
               "section": ".data (LMA)",
-              "address": "0x08019278",
-              "bytes": 1592
+              "address": "0x08019348",
+              "bytes": 1816
             }
           ]
         }
@@ -5246,22 +5268,22 @@
       "map_available": true,
       "regions": {
         "DTCMRAM": {
-          "used": 111944,
-          "percent": 85.4065,
+          "used": 112040,
+          "percent": 85.4797,
           "sections": [
             {
               "section": ".data",
               "address": "0x20000000",
-              "bytes": 1592
+              "bytes": 1816
             },
             {
               "section": ".bss",
-              "address": "0x20000638",
-              "bytes": 102160
+              "address": "0x20000718",
+              "bytes": 102032
             },
             {
               "section": "._user_heap_stack",
-              "address": "0x20019548",
+              "address": "0x200195A8",
               "bytes": 8192
             }
           ]
@@ -5304,8 +5326,8 @@
           "sections": []
         },
         "FLASH": {
-          "used": 121360,
-          "percent": 11.5738,
+          "used": 121816,
+          "percent": 11.6173,
           "sections": [
             {
               "section": ".isr_vector",
@@ -5315,32 +5337,32 @@
             {
               "section": ".text",
               "address": "0x080002D0",
-              "bytes": 116728
+              "bytes": 116968
             },
             {
               "section": ".rodata",
-              "address": "0x0801CAC8",
+              "address": "0x0801CBB8",
               "bytes": 2280
             },
             {
               "section": ".ARM",
-              "address": "0x0801D3B0",
+              "address": "0x0801D4A0",
               "bytes": 8
             },
             {
               "section": ".init_array",
-              "address": "0x0801D3B8",
-              "bytes": 28
+              "address": "0x0801D4A8",
+              "bytes": 20
             },
             {
               "section": ".fini_array",
-              "address": "0x0801D3D4",
+              "address": "0x0801D4BC",
               "bytes": 4
             },
             {
               "section": ".data (LMA)",
-              "address": "0x0801D3D8",
-              "bytes": 1592
+              "address": "0x0801D4C0",
+              "bytes": 1816
             }
           ]
         }

@@ -235,7 +235,7 @@ def rtos_tasks() -> tuple[list[dict], dict]:
             raise ValueError(f"请核对任务 {entry} 的实际职责与触发条件")
         trigger, duty, reserved = labels[0]
         if "{ms:g}" in trigger:
-            ticks = required(r"(?:osDelay\(\s*|osFlagsWaitAny,\s*|xLastWakeTime\s*\+=\s*)(\d+)[Uu]?\s*[);]",
+            ticks = required(r"(?:osDelay\(\s*|osFlagsWaitAny,\s*|(?:xLastWakeTime\s*\+=|period_ticks\s*=)\s*)(\d+)[Uu]?\s*[);]",
                              impl, f"{entry} 的等待节拍")
             trigger = trigger.format(ms=1000 * int(ticks) / frequency)
         tasks.append({

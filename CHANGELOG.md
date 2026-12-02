@@ -4,6 +4,33 @@
 
 格式遵循“日期 + 分类”的方式维护。当前项目尚未形成正式版本号，因此先使用日期条目。旧条目保留写入当时的工程快照；判断当前行为时以较新条目和源码为准。未提交的实验性文件不计入本日志。
 
+## 2026-12-02
+
+### 架构与可靠性修复
+
+- **启动段初始化与 USB 安全路径**：在 [startup_stm32h723xx.s](startup_stm32h723xx.s) 启动流程中清零 `.dma_buffer` 与 `.ram_d1_data`（`NOLOAD` 段），并在 `System_Init()` 中显式调用 `USB_Init(nullptr)`、`USB_Init()` 内临界区清零 `USB0_Manage_Object`，消除冷上电首次 USB 下行触发野函数指针跳转的风险；`CDC_Transmit_HS` 在 `NVIC_DisableIRQ` 后补充 `__DSB(); __ISB();` 屏障。
+- **浮点有效性策略修复**：`Basic_Math_Is_Invalid_Float()` 改为仅拒收 NaN / Inf，允许合法次正规有限数通过，解决 GM6020 停转衰减至次正规不动点后速度 PID 永久锁死及 M3508/M2006 停转期间 102 ms 丢控问题；同步消除 `Basic_Math_Endian_Reverse_16/32` 的有符号移位与严格别名 UB。
+- **实时与健康状态机修复**：
+  - `Class_BMI088_Gyro` 在 FIFO 溢出消除后解除 `FIFO_Overrun_Latched` 锁存，SPI 恢复时重置陀螺仪 FIFO 请求状态，姿态解算输出改用短临界区发布，并移除冗余 GPIO 初始化与文件静态计数器。
+  - `Class_Key::Init()` 同步初始化 `Now_GPIO_State` 与初始状态，消除上电虚假按键边沿。
+  - `TIM1msTask` 增加 `osDelayUntil` 超期重排钳位，避免低优任务晚点后突发连发。
+  - `Sys_Health` 电机在线/离线计数对齐滞回发布状态，并在恢复滞回中要求观测到更新鲜的有效样本时间戳，消除单帧抖动在长超时窗口内误放行运动的问题。
+  - `bsp_uart` 重启 `ReceiveToIdle_DMA` 与禁用半满中断补齐短临界区保护；`bsp_ospi` 抽取 `OSPI_Get_Manage_Object()`；`bsp_adc` 保存每通道采样点数用于 DMA 异常恢复；`bsp_ws2812` 与 `EricTool` 补齐临界区与空指针防护；`Class_DMMotor::SetPositionSpeed` 反向安装时保持速度限幅非负；`Class_W25Q64JV` 修正 `Set_Block_Erased_32K/64K` 命名并统一返回 `bool`；补齐 `FSM`、`Queue`、`DOB`、`Quaternion`、`Slope` 边界防护并清理 `EKF` 冗余矩阵成员。
+
+### 文档与回归资产
+
+- 接入 [docs/index.md](docs/index.md) 开发者手册与新版离线架构浏览器 [Assets/Architecture/CAT_BSP_Architecture.html](Assets/Architecture/CAT_BSP_Architecture.html)，清理旧版 `H7_BSP.{html,svg}`，同步 README 示例与构建内存占用表。
+- 将 `Tests/` 主机回归测试套件纳入 Git 版本管理（忽略构建与临时结果目录），并补充冷启动 USB、DJI 次正规停转、DM 反向速度限幅及健康滞回回归用例。
+
+## 2026-10～12
+
+### 框架演进摘要
+
+- 姿态解算全面迁移至 VQF，移除硬编码标定，支持独立校准参数（`Set_Calibration`）与自定义安装旋转（`Set_Mount_Rotation`），并保留六轴原始航向输出。
+- 新增 `LQR`、`CBF`（标量解析 + QP）、稀疏 Riccati + 有界 ADMM `MPC`、一/二阶独立 `ESO`、线性 `ADRC` 与变步长 `Alpha-Beta` 滤波器；`PowerControl` 接入定向遗忘 `RLS` 在线辨识。
+- 完善 `Sys_Health` ABI v4、回调式电机健康注册、CAN 运动安全门控与过期槽清理、SPI/DMA 独立恢复封装与 OSPI 异常恢复。
+- 补充 [LICENSE](LICENSE)（MIT）、英文版 [README.en.md](README.en.md) 以及 `docs/` 八页中文开发者手册与离线架构图集生成/校验工具。
+
 ## 2026-09-27
 
 ### 修复与调整
@@ -11,7 +38,7 @@
 - Pulse 周期调度改为固定回调表；ADC 初始化现在检查参数、校准和 DMA 启动结果，并通过 `System_Get_Init_Errors()` 报告 ADC1 失败。BMI088 初始化失败后不启动 FIFO，也不进入姿态计算。
 - DJI 电机拒绝越界编码器反馈，控制输出为非有限值时清零；WS2812 首次写入后仅在颜色变化时重新发送，SPI 发送失败则保留待重试状态。
 - W25Q64JV 忙超时改为以本次传输起点计时；BMI088 陀螺仪 FIFO 批次时间戳以实际批次最后一帧为锚点，跨批次仅用 1 µs 保持顺序。
-- 三路 FDCAN 均启用硬件自动重发。自动重发不等于对端已执行；无 ACK、总线错误和接收回调形成的回显环需分别排查。总线接口见 [总线与回调](README.md#总线与回调)。
+- 三路 FDCAN 均启用硬件自动重发。自动重发不等于对端已执行；无 ACK、总线错误和接收回调形成的回显环需分别排查。总线接口见 [总线模块手册](docs/modules/bsp.md)。
 
 ### 验证边界
 

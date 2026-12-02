@@ -108,14 +108,14 @@
 <text x="65" y="897" font-size="15" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">0.00%</text>
 <text x="274.857" y="813" font-size="16" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">FLASH</text>
 <rect x="274.857" y="830" width="187.857" height="9" rx="4" fill="#E2E8F0" stroke="none"/>
-<rect x="274.857" y="830" width="18.7438" height="9" rx="4" fill="#4338CA" stroke="none"/>
-<text x="274.857" y="870" font-size="16" fill="#0F172A" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">104,624 B</text>
-<text x="274.857" y="897" font-size="15" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">9.98%</text>
+<rect x="274.857" y="830" width="18.8212" height="9" rx="4" fill="#4338CA" stroke="none"/>
+<text x="274.857" y="870" font-size="16" fill="#0F172A" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">105,056 B</text>
+<text x="274.857" y="897" font-size="15" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">10.02%</text>
 <text x="484.714" y="813" font-size="16" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">DTCMRAM</text>
 <rect x="484.714" y="830" width="187.857" height="9" rx="4" fill="#E2E8F0" stroke="none"/>
-<rect x="484.714" y="830" width="160.431" height="9" rx="4" fill="#4338CA" stroke="none"/>
-<text x="484.714" y="870" font-size="16" fill="#0F172A" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">111,936 B</text>
-<text x="484.714" y="897" font-size="15" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">85.40%</text>
+<rect x="484.714" y="830" width="160.568" height="9" rx="4" fill="#4338CA" stroke="none"/>
+<text x="484.714" y="870" font-size="16" fill="#0F172A" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">112,032 B</text>
+<text x="484.714" y="897" font-size="15" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">85.47%</text>
 <text x="694.571" y="813" font-size="16" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">RAM_DMA</text>
 <rect x="694.571" y="830" width="187.857" height="9" rx="4" fill="#E2E8F0" stroke="none"/>
 <rect x="694.571" y="830" width="64.0255" height="9" rx="4" fill="#4338CA" stroke="none"/>

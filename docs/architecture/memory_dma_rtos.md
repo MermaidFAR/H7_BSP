@@ -18,7 +18,7 @@
 | ITCMRAM | `0x00000000` | 64 KiB | `xrw` | 当前链接脚本没有在此放置代码或数据。 |
 | FLASH | `0x08000000` | 1024 KiB | `rx` | 保存中断向量、代码、只读数据、展开信息与初始化数组，也保存 `.data`、`.tdata` 的加载镜像。 |
 
-启动代码先配置 MPU，再开启指令缓存与数据缓存。Region 0 从 `0x24000000` 起覆盖 64 KiB，配置为可共享、不可缓存、不可缓冲且禁止取指。链接脚本末尾的第一条 `ASSERT` 固定此窗口的地址与长度，第二条要求 RAM_D1 的起始地址不早于窗口末端。调整 MPU 配置时仍要核对实际启动代码和 `.ioc`；链接器只检查自己的表达式。[链接脚本](../../User_Config/Linker/h7_memory.ld) · [MPU 启动配置](../../Core/Src/main.c) · [CubeMX 配置](../../H7_BSP.ioc)
+启动代码先配置 MPU，再开启指令缓存与数据缓存。Region 0 从 `0x24000000` 起覆盖 64 KiB，配置为可共享、不可缓存、不可缓冲且禁止取指。启动汇编 [startup_stm32h723xx.s](../../startup_stm32h723xx.s) 在进入 `__libc_init_array` 与 `main` 之前清零 `.bss`、`.dma_buffer` 和 `.ram_d1_data`，保证所有 `NOLOAD` 管理对象在冷上电时处于确定初态。链接脚本末尾的第一条 `ASSERT` 固定此窗口的地址与长度，第二条要求 RAM_D1 的起始地址不早于窗口末端。调整 MPU 配置时仍要核对实际启动代码和 `.ioc`；链接器只检查自己的表达式。[链接脚本](../../User_Config/Linker/h7_memory.ld) · [MPU 启动配置](../../Core/Src/main.c) · [CubeMX 配置](../../H7_BSP.ioc)
 
 ## 给外设提交缓冲前核对地址、缓存与所有权
 
@@ -43,7 +43,7 @@
 | ControlTask | `Control_Task` | `osPriorityHigh1` | 8192 | TIM4 每毫秒置位控制标志。任务检查整车健康，关闭运动时丢弃待发周期槽，安全时打开门控。具体控制计算和设备失能动作等待应用实现。 |
 | CanTxTask | `Can_Tx_Task` | `osPriorityHigh` | 4096 | 处理总线恢复、异步队列和周期槽，随后等待 `BSP_CAN_TX_READY_FLAG`。若一个内核节拍仍未收到事件，就重新检查，覆盖 FIFO 忙等情况。 |
 | TransportTask | `Transport_Task` | `osPriorityNormal` | 8192 | 初始化 USB CDC，绑定三个欧拉角通道。每次尝试发送后延时一个内核节拍，传输耗时与 USB 忙状态会影响实际吞吐量。 |
-| TIM_1ms_Task | `TIM1msTask` | `osPriorityLow` | 4096 | 用绝对节拍每毫秒分发一轮固定回调，具体外设按 1、10、50 或 128 毫秒间隔处理。执行超时会令回调晚到。 |
+| TIM_1ms_Task | `TIM1msTask` | `osPriorityLow` | 4096 | 用绝对节拍每毫秒分发一轮固定回调，具体外设按 1、10、50 或 128 毫秒间隔处理。遇到超期时从当前节拍重排下一次截止点，避免突发连发。 |
 | StatusTask | `Status_Task` | `osPriorityLow` | 2048 | 按 50 毫秒绝对周期汇总健康并更新声光反馈。遇到超期会从当前时间重新安排下一次截止点。 |
 | InsTask | `Ins_Task` | `osPriorityLow` | 1024 | 无限等待应用标志，保留惯导扩展入口。当前姿态解算由 BMI088Task 承担。 |
 | StorageTask | `Storage_Task` | `osPriorityLow` | 4096 | 入口调用 `osThreadExit()`，没有后台存储循环。W25Q64JV 的超时检查由毫秒任务维护。 |
@@ -72,8 +72,8 @@
 
 | 区域 | Release 静态占用 | Debug 静态占用 |
 | --- | ---: | ---: |
-| FLASH | 104624 B（9.98%） | 121360 B（11.57%） |
-| DTCMRAM | 111936 B（85.40%） | 111944 B（85.41%） |
+| FLASH | 105056 B（10.02%） | 121816 B（11.62%） |
+| DTCMRAM | 112032 B（85.47%） | 112040 B（85.48%） |
 | RAM_DMA | 22336 B（34.08%） | 22336 B（34.08%） |
 | RAM_D1 | 16384 B（6.25%） | 16384 B（6.25%） |
 | RAM_D2 | 0 B（0%） | 0 B（0%） |

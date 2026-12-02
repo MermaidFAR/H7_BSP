@@ -62,9 +62,12 @@ extern "C" void Control_Task(void *argument)
 
         if (!Sys_Health_Is_Safe())
         {
+            BSP_CAN_SetMotionAllowed(false);
+            BSP_CAN_DiscardPendingSlots();
             // Send application-specific disable or zero-torque commands here.
             continue;
         }
+        BSP_CAN_SetMotionAllowed(true);
 
         const Class_Matrix_f32<3, 1> euler = BSP_BMI088.Get_Euler_Angle();
         const float yaw_rad = euler[0][0];
@@ -74,9 +77,13 @@ extern "C" void Control_Task(void *argument)
 }
 ```
 
+## Developer Documentation
+
+The [CAT_BSP documentation hub](docs/index.md) includes build and porting instructions, bus and device references, and algorithm examples in Chinese. See the [architecture overview](docs/architecture/overview.md) for startup and task ownership. Download the [offline architecture browser](Assets/Architecture/CAT_BSP_Architecture.html) to search the source modules and explore their dependencies.
+
 ## System Architecture
 
-Download [Assets/Architecture/H7_BSP.html](Assets/Architecture/H7_BSP.html) and open it in a browser for an interactive dependency graph.
+Download [Assets/Architecture/CAT_BSP_Architecture.html](Assets/Architecture/CAT_BSP_Architecture.html) and open it in a browser for an offline interactive architecture and dependency viewer.
 
 ```mermaid
 graph TD
@@ -114,6 +121,8 @@ Middlewares/                FreeRTOS, USB Device, and CMSIS-DSP
 USB_DEVICE/                 USB CDC interface
 User_Config/                Project linker script, FreeRTOS heap_5 patches, and probe settings
 SystemView/                 SEGGER SystemView and RTT
+Tests/                      Host-side algorithm, driver boundary, and system HIL regression suites
+docs/                       CAT_BSP developer manual and architecture diagram generator/verifier
 cmake/                      GNU Arm and Clang toolchains and CubeMX build integration
 ```
 
@@ -121,20 +130,15 @@ cmake/                      GNU Arm and Clang toolchains and CubeMX build integr
 
 | Category | Components | Source and Documentation |
 | :--- | :--- | :--- |
-| **Board support** | Queued and periodic FDCAN transmit and receive dispatch, UART DMA with IDLE detection, double buffering, and error recovery, SPI DMA and synchronous transfers, USB CDC, OSPI, and ADC | [User_File/BSP](User_File/BSP) |
-| **Motor drivers** | DJI M2006, M3508, and GM6020. Damiao MIT, position/velocity, velocity, and force/position modes. QDrive QD4310. | [DJI guide](User_File/Device/Peripheral/Motor/DJImotor/dji_motor.md) · [Damiao guide](User_File/Device/Peripheral/Motor/DMmotor/dm_motor.md) · [QD4310](User_File/Device/Peripheral/Motor/QDrive) |
+| **Board support** | Queued and periodic FDCAN transmit and receive dispatch, UART DMA with IDLE detection, double buffering, and error recovery, SPI DMA and synchronous transfers, USB CDC, OSPI, and ADC | [User_File/BSP](User_File/BSP) · [BSP reference](docs/modules/bsp.md) |
+| **Motor drivers** | DJI M2006, M3508, and GM6020. Damiao MIT, position/velocity, velocity, and force/position modes. QDrive QD4310. | [DJI guide](User_File/Device/Peripheral/Motor/DJImotor/dji_motor.md) · [Damiao guide](User_File/Device/Peripheral/Motor/DMmotor/dm_motor.md) · [Devices reference](docs/modules/devices.md) |
 | **Inertial sensing** | BMI088 FIFO and SPI DMA capture, supply-voltage compensation for the PWM heater, VQF attitude and bias estimation | [BMI088](User_File/Device/Onboard/BMI088) · [sys_imu](User_File/System/IMU) |
 | **Onboard devices** | W25Q64JV external flash, 24 V and 5 V outputs and voltage sampling, WS2812, buzzer, and keys | [Onboard](User_File/Device/Onboard) |
-| **Control and trajectories** | PID with derivative on measurement, D-term IIR filtering, and variable-rate integral separation. Sliding-mode control, disturbance observer, third-order S-curves, and Sugeno fuzzy inference. | [Algorithm](User_File/Middleware/Algorithm) |
-| **LQR** | Fixed-size full-state feedback with runtime updates to gains computed offline, suited to balancing chassis and wheel-legged control | [LQR](User_File/Middleware/Algorithm/LQR/alg_lqr.h) |
-| **CBF** | Closed-form first- and second-order scalar filters and a soft-constrained QP supporting up to four inputs and eight barrier constraints | [CBF](User_File/Middleware/Algorithm/CBF/alg_cbf.h) |
-| **MPC** | Cached sparse Riccati recursion and bounded ADMM with input boxes, masked state boxes, and runtime bound updates. Supports up to six states, two inputs, and 25 steps | [MPC](User_File/Middleware/Algorithm/MPC/alg_mpc.h) |
-| **ESO** | Standalone first- and second-order extended state observers that estimate total disturbance and provide compensation for velocity or position loops | [ESO](User_File/Middleware/Algorithm/ESO/alg_eso.h) |
-| **ADRC** | Linear active disturbance rejection control that reuses the second-order ESO and can use a tracking differentiator for position or angle tracking under disturbances | [ADRC](User_File/Middleware/Algorithm/ADRC/alg_adrc.h) |
-| **Estimation and filtering** | Kalman, EKF, VQF, recursive least squares, FIR/IIR, One Euro, and polynomial-fit differentiation | [Filter](User_File/Middleware/Algorithm/Filter) · [RLS](User_File/Middleware/Algorithm/RLS) |
-| **Alpha-Beta** | Constant-velocity estimation of scalar position and velocity with fixed or variable sampling intervals and read-only prediction, suited to vision updates and brief frame gaps | [Alpha-Beta](User_File/Middleware/Algorithm/Filter/AlphaBeta/alg_filter_alpha_beta.h) |
+| **Classical control & trajectories** | PID with derivative on measurement, D-term IIR filtering, and variable-rate integral separation. Sliding-mode control, disturbance observer, third-order S-curves, and Sugeno fuzzy inference. | [Algorithm](User_File/Middleware/Algorithm) · [Algorithm catalog](docs/modules/algorithms.md) |
+| **Modern & safety control** | Fixed-size LQR, scalar and QP CBF safety filters, sparse Riccati + bounded ADMM MPC, 1st/2nd-order ESO, and linear ADRC with tracking differentiator | [LQR](User_File/Middleware/Algorithm/LQR/alg_lqr.h) · [CBF](User_File/Middleware/Algorithm/CBF/alg_cbf.h) · [MPC](User_File/Middleware/Algorithm/MPC/alg_mpc.h) · [ESO](User_File/Middleware/Algorithm/ESO/alg_eso.h) · [ADRC](User_File/Middleware/Algorithm/ADRC/alg_adrc.h) |
+| **Estimation and filtering** | Kalman, EKF, VQF, variable-step Alpha-Beta, recursive least squares, FIR/IIR, One Euro, and polynomial-fit differentiation | [Filter](User_File/Middleware/Algorithm/Filter) · [RLS](User_File/Middleware/Algorithm/RLS) |
 | **Math and utilities** | Basic math, complex numbers, fixed-size matrices, quaternions, slew limiting, finite-state machines, queues, and pulse frequency division | [Algorithm](User_File/Middleware/Algorithm) |
-| **Application control** | SpinMode for gimbal/chassis coordinate transforms and spin-speed feedforward. PowerControl for chassis power limiting and RLS identification. | [SpinMode](User_File/Application/SpinMode) · [PowerControl](User_File/Application/PowerControl) |
+| **Application control** | SpinMode for gimbal/chassis coordinate transforms and spin-speed feedforward. PowerControl for chassis power limiting and RLS identification. | [SpinMode](User_File/Application/SpinMode) · [PowerControl](User_File/Application/PowerControl) · [System & apps](docs/modules/system_and_apps.md) |
 | **System and debugging** | Initialization, critical sections, callback dispatch, microsecond timestamps, system health snapshots, and EricTool over USB or UART | [System](User_File/System) · [EricTool](User_File/Device/Peripheral/EricTool) |
 
 ## Hardware and Real-Time Design
@@ -204,6 +208,7 @@ FreeRTOS creates the application tasks with the priorities and stack sizes set i
 
 ## Documentation and References
 
+- Developer manual — [CAT_BSP documentation hub](docs/index.md) · [Memory, DMA & RTOS](docs/architecture/memory_dma_rtos.md) · [Getting started & porting](docs/guides/getting_started_and_porting.md)
 - Motor drivers — [DJI motor driver](User_File/Device/Peripheral/Motor/DJImotor/dji_motor.md) · [Damiao motor driver](User_File/Device/Peripheral/Motor/DMmotor/dm_motor.md)
 - Release history — [CHANGELOG.md](CHANGELOG.md)
 - ST application notes — AN4891 (STM32H7 system architecture and performance) and AN4839 (STM32F7/H7 level 1 cache)

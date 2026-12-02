@@ -35,7 +35,7 @@ uint8_t UART_Transmit_Data(UART_HandleTypeDef *huart, uint8_t *Data, uint16_t Le
 void UART_TIM_1ms_Recover_PeriodElapsedCallback(void);
 ```
 
-**缓冲区与中断**　管理对象位于 32 字节对齐的 `.dma_buffer`。有 RX DMA 时启用接收到空闲，关闭半传输中断，切换好下一块缓冲后再交给回调。每块缓冲为 512 字节，异步消费应在返回前复制实际的 `Length` 个字节。有 TX DMA 时提交前复制到专用缓冲，忙时返回 `HAL_BUSY`。无 TX DMA 时走有超时的阻塞发送。
+**缓冲区与中断**　管理对象位于 32 字节对齐的 `.dma_buffer`。有 RX DMA 时在短临界区内启用接收到空闲并关闭半传输中断（防止启动窗口被错误中断打断引发 IDLE 重入），切换好下一块缓冲后再交给回调。每块缓冲为 512 字节，异步消费应在返回前复制实际的 `Length` 个字节。有 TX DMA 时提交前复制到专用缓冲，忙时返回 `HAL_BUSY`。无 TX DMA 时走有超时的阻塞发送。
 
 **回调与恢复**　错误中断仅记录错误并置 `Rx_Restart_Pending`。周期服务每毫秒被调用，每十次尝试清理错误并重启待恢复的接收。当前 `usart.c` 给 UART8 和 UART9 也分配了 DMA，但两个口不在这份 BSP 管理表中。USART1 和 USART6 出现在管理表内，却未绑定接收 DMA。扩展串口时要同时核对这两处。
 
@@ -63,7 +63,7 @@ bool SPI_Recover(SPI_HandleTypeDef *hspi);
 
 **源码位置**　[User_File/BSP/USB/bsp_usb.h](../../User_File/BSP/USB/bsp_usb.h) · [User_File/BSP/USB/bsp_usb.cpp](../../User_File/BSP/USB/bsp_usb.cpp)
 
-**管理对象与接口**　`USB0_Manage_Object` 持有 `Struct_USB_Manage_Object` 的接收回调和双缓冲。`MX_USB_DEVICE_Init` 在传输任务内启动 USB Device。若需要处理主机下行，再用 `USB_Init` 绑定设备回调。
+**管理对象与接口**　`USB0_Manage_Object` 持有 `Struct_USB_Manage_Object` 的接收回调和双缓冲。`System_Init` 先调用 `USB_Init(nullptr)` 完成管理对象清零与指针初始化，随后 `Transport_Task` 调用 `MX_USB_DEVICE_Init` 启动 USB Device；若应用需要处理主机下行，再通过 `USB_Init(callback)` 绑定回调即可。
 
 ```cpp
 void USB_Init(USB_Callback Callback_Function);

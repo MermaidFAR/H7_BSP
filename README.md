@@ -62,9 +62,12 @@ extern "C" void Control_Task(void *argument)
 
         if (!Sys_Health_Is_Safe())
         {
+            BSP_CAN_SetMotionAllowed(false);
+            BSP_CAN_DiscardPendingSlots();
             // 在此发送应用专用的失能或零力矩指令。
             continue;
         }
+        BSP_CAN_SetMotionAllowed(true);
 
         const Class_Matrix_f32<3, 1> euler = BSP_BMI088.Get_Euler_Angle();
         const float yaw_rad = euler[0][0];
@@ -73,9 +76,13 @@ extern "C" void Control_Task(void *argument)
 }
 ```
 
+## 开发文档
+
+从 [CAT_BSP 文档中心](docs/index.md) 按任务查找构建步骤、总线与器件接口、算法示例和移植清单。[系统总览](docs/architecture/overview.md) 给出启动顺序与任务分工。下载 [离线架构浏览器](Assets/Architecture/CAT_BSP_Architecture.html) 后，可直接搜索源码模块并查看依赖关系。
+
 ## 系统架构
 
-> 可下载 [Assets/Architecture/H7\_BSP.html](Assets/Architecture/H7_BSP.html) 在本地浏览器中查看交互式依赖图。
+> 可下载 [Assets/Architecture/CAT\_BSP\_Architecture.html](Assets/Architecture/CAT_BSP_Architecture.html) 在本地浏览器中查看离线交互式架构与依赖图集。
 
 ```mermaid
 graph TD
@@ -113,6 +120,8 @@ Middlewares/                FreeRTOS、USB Device、CMSIS-DSP
 USB_DEVICE/                 USB CDC 接口实现
 User_Config/                自有链接脚本、FreeRTOS heap_5 补丁与探针烧录配置
 SystemView/                 SEGGER SystemView 与 RTT
+Tests/                      主机端算法、驱动边界与系统 HIL 回归测试套件
+docs/                       CAT_BSP 中文开发者手册与架构图生成/校验脚本
 cmake/                      GNU Arm / Clang 工具链与 CubeMX 构建接入
 ```
 
@@ -120,20 +129,15 @@ cmake/                      GNU Arm / Clang 工具链与 CubeMX 构建接入
 
 | 类别 | 已提供组件 | 源码与文档入口 |
 | :--- | :--- | :--- |
-| **外设总线 (BSP)** | FDCAN 队列发送、周期发送与接收分发、UART DMA+IDLE 双缓冲与错误恢复、SPI DMA/同步、USB CDC、OSPI、ADC | [User\_File/BSP](User_File/BSP) |
-| **电机驱动** | DJI（M2006 / M3508 / GM6020）、达妙（MIT / 位置速度 / 速度 / 力位）、QDrive QD4310 | [DJI 文档](User_File/Device/Peripheral/Motor/DJImotor/dji_motor.md) · [达妙文档](User_File/Device/Peripheral/Motor/DMmotor/dm_motor.md) · [QD4310](User_File/Device/Peripheral/Motor/QDrive) |
+| **外设总线 (BSP)** | FDCAN 队列发送、周期发送与接收分发、UART DMA+IDLE 双缓冲与错误恢复、SPI DMA/同步、USB CDC、OSPI、ADC | [User\_File/BSP](User_File/BSP) · [总线手册](docs/modules/bsp.md) |
+| **电机驱动** | DJI（M2006 / M3508 / GM6020）、达妙（MIT / 位置速度 / 速度 / 力位）、QDrive QD4310 | [DJI 文档](User_File/Device/Peripheral/Motor/DJImotor/dji_motor.md) · [达妙文档](User_File/Device/Peripheral/Motor/DMmotor/dm_motor.md) · [器件手册](docs/modules/devices.md) |
 | **惯性传感** | BMI088 FIFO / SPI DMA 采集、恒温加热 PWM 电压补偿、VQF 姿态与零偏估计 | [BMI088](User_File/Device/Onboard/BMI088) · [sys\_imu](User_File/System/IMU) |
 | **板载器件** | W25Q64JV 外部 Flash、24 V/5 V 电源输出与电压采样、WS2812、蜂鸣器、按键 | [Onboard](User_File/Device/Onboard) |
-| **控制与轨迹** | PID（微分先行 / D 支路 IIR / 变速分离积分）、SMC 滑模、DOB 扰动观测、三阶 S 曲线、Sugeno 模糊推理 | [Algorithm](User_File/Middleware/Algorithm) |
-| **LQR** | 定长全状态反馈，支持在线更新离线求得的增益，适合平衡底盘和轮腿控制 | [LQR](User_File/Middleware/Algorithm/LQR/alg_lqr.h) |
-| **CBF** | 一阶和二阶标量解析限位，以及最多 4 路输入、8 条软约束的安全滤波 QP | [CBF](User_File/Middleware/Algorithm/CBF/alg_cbf.h) |
-| **MPC** | 稀疏 Riccati 预分解与有界 ADMM，支持输入盒、按分量启用的状态盒及在线限幅更新，最大 6 状态、2 输入、25 步 | [MPC](User_File/Middleware/Algorithm/MPC/alg_mpc.h) |
-| **ESO** | 独立的一阶和二阶扩张状态观测器，可为速度环或位置环估计总扰动并提供补偿量 | [ESO](User_File/Middleware/Algorithm/ESO/alg_eso.h) |
-| **ADRC** | 复用二阶 ESO 的线性自抗扰控制，支持搭配跟踪微分器，用于受外扰的位置或角度跟踪 | [ADRC](User_File/Middleware/Algorithm/ADRC/alg_adrc.h) |
-| **估计与滤波** | Kalman、EKF、VQF、RLS 递推最小二乘、FIR / IIR、One Euro、多项式拟合微分 | [Filter](User_File/Middleware/Algorithm/Filter) · [RLS](User_File/Middleware/Algorithm/RLS) |
-| **Alpha-Beta** | 以常速度模型估计标量位置与速度，支持固定周期、变步长和只读外推，适合视觉位置更新与短时丢帧 | [Alpha-Beta](User_File/Middleware/Algorithm/Filter/AlphaBeta/alg_filter_alpha_beta.h) |
+| **经典控制与轨迹** | PID（微分先行 / D 支路 IIR / 变速分离积分）、SMC 滑模、DOB 扰动观测、三阶 S 曲线、Sugeno 模糊推理 | [Algorithm](User_File/Middleware/Algorithm) · [算法目录](docs/modules/algorithms.md) |
+| **现代与安全控制** | LQR 定长全状态反馈、CBF 标量解析与 QP 安全滤波、稀疏 Riccati + ADMM MPC、一/二阶 ESO、线性 ADRC + TD | [LQR](User_File/Middleware/Algorithm/LQR/alg_lqr.h) · [CBF](User_File/Middleware/Algorithm/CBF/alg_cbf.h) · [MPC](User_File/Middleware/Algorithm/MPC/alg_mpc.h) · [ESO](User_File/Middleware/Algorithm/ESO/alg_eso.h) · [ADRC](User_File/Middleware/Algorithm/ADRC/alg_adrc.h) |
+| **估计与滤波** | Kalman、EKF、VQF、Alpha-Beta 变步长滤波、RLS 递推最小二乘、FIR / IIR、One Euro、多项式拟合微分 | [Filter](User_File/Middleware/Algorithm/Filter) · [RLS](User_File/Middleware/Algorithm/RLS) |
 | **数学与辅助** | Basic、Complex、定长 Matrix、Quaternion、Slope、FSM、Queue、Pulse 周期分频 | [Algorithm](User_File/Middleware/Algorithm) |
-| **应用策略** | SpinMode（云台/底盘坐标变换与小陀螺速度前馈）、PowerControl（底盘功率限制与 RLS 辨识） | [SpinMode](User_File/Application/SpinMode) · [PowerControl](User_File/Application/PowerControl) |
+| **应用策略** | SpinMode（云台/底盘坐标变换与小陀螺速度前馈）、PowerControl（底盘功率限制与 RLS 辨识） | [SpinMode](User_File/Application/SpinMode) · [PowerControl](User_File/Application/PowerControl) · [系统与应用](docs/modules/system_and_apps.md) |
 | **系统与调试** | 统一初始化、临界区、回调分发、微秒时间戳、整车健康快照、EricTool（USB/UART） | [System](User_File/System) · [EricTool](User_File/Device/Peripheral/EricTool) |
 
 ## 硬件与实时性设计
@@ -203,6 +207,7 @@ cmake/                      GNU Arm / Clang 工具链与 CubeMX 构建接入
 
 ## 文档与参考
 
+- 开发者手册：[CAT_BSP 文档中心](docs/index.md) · [内存与实时调度](docs/architecture/memory_dma_rtos.md) · [上手与移植指南](docs/guides/getting_started_and_porting.md)
 - 电机驱动说明：[DJI 电机驱动](User_File/Device/Peripheral/Motor/DJImotor/dji_motor.md) · [达妙电机驱动](User_File/Device/Peripheral/Motor/DMmotor/dm_motor.md)
 - 版本变更记录：[CHANGELOG.md](CHANGELOG.md)
 - 官方硬件参考：ST AN4891（STM32H7 系统架构与性能）、ST AN4839（STM32F7/H7 一级缓存）

@@ -126,59 +126,59 @@
 <line x1="1247" y1="289" x2="1340" y2="289" stroke="#0F766E" stroke-width="6.5"/>
 <path d="M1337 285 L1345 289 L1337 293 Z" fill="#0F766E"/>
 <text x="1364" y="294" font-size="16" fill="#B45309" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">System</text>
-<text x="1532" y="294" font-size="17" fill="#0F172A" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">14</text>
+<text x="1532" y="294" font-size="17" fill="#0F172A" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">15</text>
 <text x="1114" y="340" font-size="16" fill="#B45309" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">System</text>
-<line x1="1247" y1="335" x2="1340" y2="335" stroke="#B45309" stroke-width="6.14286"/>
+<line x1="1247" y1="335" x2="1340" y2="335" stroke="#B45309" stroke-width="5.83333"/>
 <path d="M1337 331 L1345 335 L1337 339 Z" fill="#B45309"/>
 <text x="1364" y="340" font-size="16" fill="#0F766E" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Device</text>
 <text x="1532" y="340" font-size="17" fill="#0F172A" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">13</text>
 <text x="1114" y="386" font-size="16" fill="#334155" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">BSP</text>
-<line x1="1247" y1="381" x2="1340" y2="381" stroke="#334155" stroke-width="5.07143"/>
+<line x1="1247" y1="381" x2="1340" y2="381" stroke="#334155" stroke-width="4.83333"/>
 <path d="M1337 377 L1345 381 L1337 385 Z" fill="#334155"/>
 <text x="1364" y="386" font-size="16" fill="#B45309" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">System</text>
 <text x="1532" y="386" font-size="17" fill="#0F172A" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">10</text>
 <text x="1114" y="432" font-size="16" fill="#0F766E" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Device</text>
-<line x1="1247" y1="427" x2="1340" y2="427" stroke="#0F766E" stroke-width="4.71429"/>
+<line x1="1247" y1="427" x2="1340" y2="427" stroke="#0F766E" stroke-width="4.5"/>
 <path d="M1337 423 L1345 427 L1337 431 Z" fill="#0F766E"/>
 <text x="1364" y="432" font-size="16" fill="#334155" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">BSP</text>
 <text x="1532" y="432" font-size="17" fill="#0F172A" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">9</text>
 <text x="1114" y="478" font-size="16" fill="#0F766E" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Device</text>
-<line x1="1247" y1="473" x2="1340" y2="473" stroke="#0F766E" stroke-width="4.71429"/>
+<line x1="1247" y1="473" x2="1340" y2="473" stroke="#0F766E" stroke-width="4.5"/>
 <path d="M1337 469 L1345 473 L1337 477 Z" fill="#0F766E"/>
 <text x="1364" y="478" font-size="16" fill="#4338CA" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Algorithm</text>
 <text x="1532" y="478" font-size="17" fill="#0F172A" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">9</text>
 <text x="1114" y="524" font-size="16" fill="#1D4ED8" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Task</text>
-<line x1="1247" y1="519" x2="1340" y2="519" stroke="#1D4ED8" stroke-width="4.71429"/>
+<line x1="1247" y1="519" x2="1340" y2="519" stroke="#1D4ED8" stroke-width="4.5"/>
 <path d="M1337 515 L1345 519 L1337 523 Z" fill="#1D4ED8"/>
 <text x="1364" y="524" font-size="16" fill="#0F766E" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Device</text>
 <text x="1532" y="524" font-size="17" fill="#0F172A" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">9</text>
 <text x="1114" y="570" font-size="16" fill="#B45309" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">System</text>
-<line x1="1247" y1="565" x2="1340" y2="565" stroke="#B45309" stroke-width="3.28571"/>
+<line x1="1247" y1="565" x2="1340" y2="565" stroke="#B45309" stroke-width="3.5"/>
 <path d="M1337 561 L1345 565 L1337 569 Z" fill="#B45309"/>
 <text x="1364" y="570" font-size="16" fill="#334155" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">BSP</text>
-<text x="1532" y="570" font-size="17" fill="#0F172A" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">5</text>
+<text x="1532" y="570" font-size="17" fill="#0F172A" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">6</text>
 <text x="1114" y="616" font-size="16" fill="#1D4ED8" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Application</text>
-<line x1="1247" y1="611" x2="1340" y2="611" stroke="#1D4ED8" stroke-width="2.92857"/>
+<line x1="1247" y1="611" x2="1340" y2="611" stroke="#1D4ED8" stroke-width="2.83333"/>
 <path d="M1337 607 L1345 611 L1337 615 Z" fill="#1D4ED8"/>
 <text x="1364" y="616" font-size="16" fill="#4338CA" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Algorithm</text>
 <text x="1532" y="616" font-size="17" fill="#0F172A" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">4</text>
 <text x="1114" y="662" font-size="16" fill="#1D4ED8" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Task</text>
-<line x1="1247" y1="657" x2="1340" y2="657" stroke="#1D4ED8" stroke-width="2.92857"/>
+<line x1="1247" y1="657" x2="1340" y2="657" stroke="#1D4ED8" stroke-width="2.83333"/>
 <path d="M1337 653 L1345 657 L1337 661 Z" fill="#1D4ED8"/>
 <text x="1364" y="662" font-size="16" fill="#334155" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">BSP</text>
 <text x="1532" y="662" font-size="17" fill="#0F172A" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">4</text>
 <text x="1114" y="708" font-size="16" fill="#1D4ED8" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Task</text>
-<line x1="1247" y1="703" x2="1340" y2="703" stroke="#1D4ED8" stroke-width="2.21429"/>
+<line x1="1247" y1="703" x2="1340" y2="703" stroke="#1D4ED8" stroke-width="2.16667"/>
 <path d="M1337 699 L1345 703 L1337 707 Z" fill="#1D4ED8"/>
 <text x="1364" y="708" font-size="16" fill="#B45309" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">System</text>
 <text x="1532" y="708" font-size="17" fill="#0F172A" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">2</text>
 <text x="1114" y="754" font-size="16" fill="#1D4ED8" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Task</text>
-<line x1="1247" y1="749" x2="1340" y2="749" stroke="#1D4ED8" stroke-width="1.85714"/>
+<line x1="1247" y1="749" x2="1340" y2="749" stroke="#1D4ED8" stroke-width="1.83333"/>
 <path d="M1337 745 L1345 749 L1337 753 Z" fill="#1D4ED8"/>
 <text x="1364" y="754" font-size="16" fill="#4338CA" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Algorithm</text>
 <text x="1532" y="754" font-size="17" fill="#0F172A" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">1</text>
 <line x1="1114" y1="954" x2="1533" y2="954" stroke="#CBD5E1" stroke-width="1"/>
-<text x="1114" y="987" font-size="17" fill="#0F172A" font-weight="600" text-anchor="start">共有 121 条模块边，其中 80 条跨组。</text>
+<text x="1114" y="987" font-size="17" fill="#0F172A" font-weight="600" text-anchor="start">共有 123 条模块边，其中 82 条跨组。</text>
 <text x="1114" y="1018" font-size="15" fill="#475569" font-weight="400" text-anchor="start">箭线越粗，表示该方向的不同模块对越多。</text>
 <line x1="44" y1="1065" x2="1556" y2="1065" stroke="#CBD5E1" stroke-width="1"/>
 <text x="44" y="1091" font-size="14" fill="#475569" font-weight="400" text-anchor="start">图例　名称旁的数字表示该模块的源文件和头文件总数。底座不参与模块边计数。</text>
