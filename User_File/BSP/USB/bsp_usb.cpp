@@ -36,19 +36,27 @@ extern uint8_t UserRxBufferHS[APP_RX_DATA_SIZE];
  */
 void USB_Init(USB_Callback Callback_Function)
 {
-    USB0_Manage_Object.Callback_Function = Callback_Function;
-    USB0_Manage_Object.Rx_Timestamp = 0;
-    USB0_Manage_Object.Rx_Buffer_Active = USB0_Manage_Object.Rx_Buffer_0;
-    USB0_Manage_Object.Rx_Buffer_Ready = USB0_Manage_Object.Rx_Buffer_1;
+    uint8_t *arm_rx_buffer = nullptr;
 
+    const uint32_t primask = SYS_Enter_Critical();
+    memset(&USB0_Manage_Object, 0, sizeof(USB0_Manage_Object));
+    USB0_Manage_Object.Callback_Function = Callback_Function;
+    USB0_Manage_Object.Rx_Buffer_Ready = USB0_Manage_Object.Rx_Buffer_1;
     if (hUsbDeviceHS.pClassData != nullptr)
     {
-        USBD_CDC_SetRxBuffer(&hUsbDeviceHS, USB0_Manage_Object.Rx_Buffer_Active);
-        USBD_CDC_ReceivePacket(&hUsbDeviceHS);
+        USB0_Manage_Object.Rx_Buffer_Active = USB0_Manage_Object.Rx_Buffer_0;
+        arm_rx_buffer = USB0_Manage_Object.Rx_Buffer_Active;
     }
     else
     {
         USB0_Manage_Object.Rx_Buffer_Active = UserRxBufferHS;
+    }
+    SYS_Exit_Critical(primask);
+
+    if (arm_rx_buffer != nullptr)
+    {
+        USBD_CDC_SetRxBuffer(&hUsbDeviceHS, arm_rx_buffer);
+        USBD_CDC_ReceivePacket(&hUsbDeviceHS);
     }
 }
 

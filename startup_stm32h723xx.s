@@ -95,6 +95,34 @@ LoopFillZerobss:
   cmp r2, r4
   bcc FillZerobss
 
+/* Zero fill the NOLOAD non-cacheable DMA buffer segment. */
+  ldr r2, =_sdma_buffer
+  ldr r4, =_edma_buffer
+  movs r3, #0
+  b LoopFillZeroDmaBuffer
+
+FillZeroDmaBuffer:
+  str  r3, [r2]
+  adds r2, r2, #4
+
+LoopFillZeroDmaBuffer:
+  cmp r2, r4
+  bcc FillZeroDmaBuffer
+
+/* Zero fill the NOLOAD AXI SRAM data segment. */
+  ldr r2, =_sram_d1_data
+  ldr r4, =_eram_d1_data
+  movs r3, #0
+  b LoopFillZeroRamD1
+
+FillZeroRamD1:
+  str  r3, [r2]
+  adds r2, r2, #4
+
+LoopFillZeroRamD1:
+  cmp r2, r4
+  bcc FillZeroRamD1
+
 /* Call static constructors */
     bl __libc_init_array
 /* Call the application's entry point.*/

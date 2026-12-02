@@ -285,6 +285,8 @@ uint8_t CDC_Transmit_HS(uint8_t* Buf, uint16_t Len)
      rechecking the class and committing the transfer to the endpoint. */
   const uint32_t usb_irq_enabled = NVIC_GetEnableIRQ(OTG_HS_IRQn);
   NVIC_DisableIRQ(OTG_HS_IRQn);
+  __DSB();
+  __ISB();
 
   USBD_CDC_HandleTypeDef *hcdc = (USBD_CDC_HandleTypeDef *)hUsbDeviceHS.pClassData;
   if (hcdc == NULL || hUsbDeviceHS.dev_state != USBD_STATE_CONFIGURED)

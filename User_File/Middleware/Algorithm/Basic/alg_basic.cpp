@@ -58,37 +58,34 @@ void Basic_Math_Boolean_Logical_Not(bool *Value)
  */
 void Basic_Math_Endian_Reverse_16(void *Address)
 {
-    uint8_t *tmp_address_8;
-    uint16_t *tmp_address_16;
-    tmp_address_8 = (uint8_t *) Address;
-    tmp_address_16 = (uint16_t *) Address;
-    *tmp_address_16 = tmp_address_8[0] << 8 | tmp_address_8[1];
+    uint8_t *bytes = (uint8_t *) Address;
+    const uint8_t high = bytes[0];
+    bytes[0] = bytes[1];
+    bytes[1] = high;
 }
 
 /**
  * @brief 16位大小端转换
  *
  * @param Source 源数据地址
- * @param Destination 目标存储地址
+ * @param Destination 目标存储地址（可为空或与 Source 重叠）
  * @return uint16_t 结果
  */
 uint16_t Basic_Math_Endian_Reverse_16(void *Source, void *Destination)
 {
-    uint8_t *tmp_address_8;
-    uint16_t tmp_value_16;
-    tmp_address_8 = (uint8_t *) Source;
-    tmp_value_16 = tmp_address_8[0] << 8 | tmp_address_8[1];
+    const uint8_t *src = (const uint8_t *) Source;
+    const uint8_t b0 = src[0];
+    const uint8_t b1 = src[1];
+    const uint16_t result = (uint16_t) (((uint16_t) b0 << 8) | (uint16_t) b1);
 
     if (Destination != nullptr)
     {
-        uint8_t *tmp_source, *tmp_destination;
-        tmp_source = (uint8_t *) Source;
-        tmp_destination = (uint8_t *) Destination;
-        tmp_destination[0] = tmp_source[1];
-        tmp_destination[1] = tmp_source[0];
+        uint8_t *dst = (uint8_t *) Destination;
+        dst[0] = b1;
+        dst[1] = b0;
     }
 
-    return (tmp_value_16);
+    return (result);
 }
 
 /**
@@ -98,39 +95,44 @@ uint16_t Basic_Math_Endian_Reverse_16(void *Source, void *Destination)
  */
 void Basic_Math_Endian_Reverse_32(void *Address)
 {
-    uint8_t *tmp_address_8;
-    uint32_t *tmp_address_32;
-    tmp_address_8 = (uint8_t *) Address;
-    tmp_address_32 = (uint32_t *) Address;
-    *tmp_address_32 = tmp_address_8[0] << 24 | tmp_address_8[1] << 16 | tmp_address_8[2] << 8 | tmp_address_8[3];
+    uint8_t *bytes = (uint8_t *) Address;
+    const uint8_t b0 = bytes[0];
+    const uint8_t b1 = bytes[1];
+    bytes[0] = bytes[3];
+    bytes[1] = bytes[2];
+    bytes[2] = b1;
+    bytes[3] = b0;
 }
 
 /**
  * @brief 32位大小端转换
  *
  * @param Source 源数据地址
- * @param Destination 目标存储地址
+ * @param Destination 目标存储地址（可为空或与 Source 重叠）
  * @return uint32_t 结果
  */
 uint32_t Basic_Math_Endian_Reverse_32(void *Source, void *Destination)
 {
-    uint8_t *tmp_address_8;
-    uint32_t tmp_value_32;
-    tmp_address_8 = (uint8_t *) Source;
-    tmp_value_32 = tmp_address_8[0] << 24 | tmp_address_8[1] << 16 | tmp_address_8[2] << 8 | tmp_address_8[3];
+    const uint8_t *src = (const uint8_t *) Source;
+    const uint8_t b0 = src[0];
+    const uint8_t b1 = src[1];
+    const uint8_t b2 = src[2];
+    const uint8_t b3 = src[3];
+    const uint32_t result = ((uint32_t) b0 << 24) |
+                            ((uint32_t) b1 << 16) |
+                            ((uint32_t) b2 << 8) |
+                            (uint32_t) b3;
 
     if (Destination != nullptr)
     {
-        uint8_t *tmp_source, *tmp_destination;
-        tmp_source = (uint8_t *) Source;
-        tmp_destination = (uint8_t *) Destination;
-        tmp_destination[0] = tmp_source[3];
-        tmp_destination[1] = tmp_source[2];
-        tmp_destination[2] = tmp_source[1];
-        tmp_destination[3] = tmp_source[0];
+        uint8_t *dst = (uint8_t *) Destination;
+        dst[0] = b3;
+        dst[1] = b2;
+        dst[2] = b1;
+        dst[3] = b0;
     }
 
-    return (tmp_value_32);
+    return (result);
 }
 
 /**
@@ -248,35 +250,18 @@ float Basic_Math_Int_To_Float(int32_t x, int32_t Int_1, int32_t Int_2, float Flo
 }
 
 /**
- * @brief 判断浮点数是否为无效浮点数
+ * @brief 判断浮点数是否为无效浮点数（NaN 或无穷大）
  *
  * @param x 浮点数
- * @return 是否为NaN
+ * @return true 为 NaN 或 Inf；false 为有限数（含正负零与次正规数）
  */
 bool Basic_Math_Is_Invalid_Float(float x)
 {
-    uint32_t bits;
+    uint32_t bits = 0;
     memcpy(&bits, &x, sizeof(bits));
 
-    uint32_t exp = (bits >> 23) & 0xff;
-    uint32_t frac = bits & 0x7fffff;
-    if (exp == 0x00)
-    {
-        if (frac == 0x00)
-        {
-            // 正负零
-            return (false);
-        }
-        // 次正规数和非正规数
-        return (true);
-    }
-    if (exp == 0xFF)
-    {
-        // 无穷大和NaN
-        return (true);
-    }
-    // 正规数
-    return (false);
+    const uint32_t exp = (bits >> 23) & 0xFF;
+    return (exp == 0xFF);
 }
 
 /**

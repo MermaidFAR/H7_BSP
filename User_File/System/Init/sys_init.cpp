@@ -1,3 +1,11 @@
+/**
+ * @file    sys_init.cpp
+ * @author  zzm
+ * @brief   板级外设、时基与系统初始化入口
+ */
+
+/* Includes ------------------------------------------------------------------*/
+
 #include "sys_init.h"
 
 #include "SEGGER_SYSVIEW.h"
@@ -10,6 +18,7 @@
 #include "bsp_power.h"
 #include "bsp_spi.h"
 #include "bsp_uart.h"
+#include "bsp_usb.h"
 #include "bsp_w25q64jv.h"
 #include "bsp_ws2812.h"
 #include "callback.h"
@@ -18,9 +27,13 @@
 #include "sys_timestamp.h"
 #include "usart.h"
 
+/* Private variables ---------------------------------------------------------*/
+
 // 全局初始化完成标志位
 volatile bool init_finished = false;
 static unsigned int init_errors = SYSTEM_INIT_ERROR_NONE;
+
+/* Exported functions --------------------------------------------------------*/
 
 extern "C" unsigned int System_Get_Init_Errors(void)
 {
@@ -31,10 +44,12 @@ extern "C" void System_Init(void)
 {
     init_finished = false;
     init_errors = SYSTEM_INIT_ERROR_NONE;
+
     SEGGER_SYSVIEW_Conf();
     // SEGGER_SYSVIEW_Stop();
     SYS_Timestamp.Init(&htim5);
 
+    // 托管板载通信总线；按需接入的外部设备由应用层绑定对应回调。
     UART_Init(&huart1, nullptr);
     UART_Init(&huart2, nullptr);
     UART_Init(&huart3, nullptr);
@@ -42,27 +57,29 @@ extern "C" void System_Init(void)
     UART_Init(&huart6, nullptr);
     UART_Init(&huart7, nullptr);
     UART_Init(&huart10, nullptr);
+    USB_Init(nullptr);
 
-    // 陀螺仪的SPI
+    // 陀螺仪 SPI 与 WS2812 SPI
     SPI_Init(&hspi2, SPI2_Callback);
-
-    // WS2812的SPI
     SPI_Init(&hspi6, nullptr);
 
-    // Flash 的 OSPI
+    // 片外 Flash OSPI
     OSPI_Init(&hospi2, OSPI2_Polling_Callback, OSPI2_Rx_Callback, OSPI2_Tx_Callback);
 
-    // TIM5 为后续器件初始化提供微秒时间基准。TIM4 的控制唤醒由 init_finished 放行。
+    // TIM5 为后续器件初始化提供微秒时间基准，TIM4 控制唤醒由 init_finished 放行。
     HAL_TIM_Base_Start_IT(&htim4);
     HAL_TIM_Base_Start_IT(&htim5);
+
     System_IMU_Configure();
     if (!BSP_BMI088.Init())
     {
         init_errors |= SYSTEM_INIT_ERROR_BMI088;
     }
+
     BSP_WS2812.Init();
     BSP_Buzzer.Init();
     BSP_Key.Init();
+
     if (!BSP_W25Q64JV.Init())
     {
         init_errors |= SYSTEM_INIT_ERROR_FLASH;
@@ -71,8 +88,10 @@ extern "C" void System_Init(void)
     {
         init_errors |= SYSTEM_INIT_ERROR_ADC1;
     }
+
     BSP_Power.Init(true, true, true);
     EricTool_USB.Init();
+
     // 完成寄存器配置和 VQF 初始化后，再启动陀螺仪 FIFO 采集。
     if (BSP_BMI088.Is_Initialized())
     {
