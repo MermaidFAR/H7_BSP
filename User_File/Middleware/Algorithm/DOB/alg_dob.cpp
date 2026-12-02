@@ -86,8 +86,21 @@ void Class_DOB_First_Order::Reset(float now)
  */
 void Class_DOB_First_Order::TIM_Calculate_PeriodElapsedCallback()
 {
-    Filter_Out += Difference_Gain * (Now - Pre_Now) +
-                  Filter_Alpha * (Gain_Inverse * Pre_Now - Input - Filter_Out);
-    Out += Filter_Alpha * (Filter_Out - Out);
+    if (Basic_Math_Is_Invalid_Float(Now) || Basic_Math_Is_Invalid_Float(Input))
+    {
+        return;
+    }
+
+    const float next_filter_out = Filter_Out +
+                                  Difference_Gain * (Now - Pre_Now) +
+                                  Filter_Alpha * (Gain_Inverse * Pre_Now - Input - Filter_Out);
+    const float next_out = Out + Filter_Alpha * (next_filter_out - Out);
+    if (Basic_Math_Is_Invalid_Float(next_filter_out) || Basic_Math_Is_Invalid_Float(next_out))
+    {
+        return;
+    }
+
+    Filter_Out = next_filter_out;
+    Out = next_out;
     Pre_Now = Now;
 }

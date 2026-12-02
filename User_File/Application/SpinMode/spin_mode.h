@@ -30,7 +30,7 @@ typedef struct
      *       世界角速度，不应在世界速度目标中重复叠加此相对运动补偿。
      *       forward 不是电流/力矩前馈，不加到速度 PID 的控制输出端。
      */
-    float forward; // 希望底盘要做好哦,做不好就不要用这个值了
+    float forward; // 需在底盘角速度跟踪稳定时使用，否则应按实测角速度替代前馈
 } SpinOutput_t;
 
 typedef struct

@@ -33,8 +33,8 @@
  */
 void Class_Slope::Init(float increase_value, float decrease_value, Enum_Slope_First slope_first)
 {
-    Increase_Value = increase_value;
-    Decrease_Value = decrease_value;
+    Increase_Value = (Basic_Math_Is_Invalid_Float(increase_value) || increase_value < 0.0f) ? 0.0f : increase_value;
+    Decrease_Value = (Basic_Math_Is_Invalid_Float(decrease_value) || decrease_value < 0.0f) ? 0.0f : decrease_value;
     Slope_First = slope_first;
 }
 

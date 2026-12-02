@@ -105,9 +105,7 @@ extern Class_WS2812 BSP_WS2812;
  */
 inline void Class_WS2812::Set_Red(uint8_t red)
 {
-    Color.Red = red;
-    Color.Green = 0;
-    Color.Blue = 0;
+    Set_RGB(red, 0, 0);
 }
 
 /**
@@ -117,9 +115,7 @@ inline void Class_WS2812::Set_Red(uint8_t red)
  */
 inline void Class_WS2812::Set_Green(uint8_t green)
 {
-    Color.Red = 0;
-    Color.Green = green;
-    Color.Blue = 0;
+    Set_RGB(0, green, 0);
 }
 
 /**
@@ -129,9 +125,7 @@ inline void Class_WS2812::Set_Green(uint8_t green)
  */
 inline void Class_WS2812::Set_Blue(uint8_t blue)
 {
-    Color.Red = 0;
-    Color.Green = 0;
-    Color.Blue = blue;
+    Set_RGB(0, 0, blue);
 }
 
 /**
@@ -143,9 +137,10 @@ inline void Class_WS2812::Set_Blue(uint8_t blue)
  */
 inline void Class_WS2812::Set_RGB(uint8_t red, uint8_t green, uint8_t blue)
 {
-    Color.Red = red;
-    Color.Green = green;
-    Color.Blue = blue;
+    const Struct_WS2812_Color next_color = {red, green, blue};
+    const uint32_t primask = SYS_Enter_Critical();
+    Color = next_color;
+    SYS_Exit_Critical(primask);
 }
 
 /**
@@ -157,17 +152,10 @@ inline void Class_WS2812::Set_RGB(uint8_t red, uint8_t green, uint8_t blue)
 inline void Class_WS2812::Set_Color(const Struct_WS2812_Color &color, float brightness)
 {
     brightness = Basic_Math_Is_Invalid_Float(brightness) ? 0.0f : Basic_Math_Constrain(brightness, 0.0f, 1.0f);
-    const Struct_WS2812_Color scaled_color = {
-        (uint8_t) ((float) color.Red * brightness),
-        (uint8_t) ((float) color.Green * brightness),
-        (uint8_t) ((float) color.Blue * brightness),
-    };
-    const uint32_t primask = SYS_Enter_Critical();
-    Color = scaled_color;
-    SYS_Exit_Critical(primask);
+    Set_RGB((uint8_t) ((float) color.Red * brightness),
+            (uint8_t) ((float) color.Green * brightness),
+            (uint8_t) ((float) color.Blue * brightness));
 }
-
-#endif
 
 #ifdef __cplusplus
 extern "C"
@@ -178,6 +166,8 @@ extern "C"
 
 #ifdef __cplusplus
 }
+#endif
+
 #endif
 
 /************************ COPYRIGHT(C) USTC-ROBOWALKER **************************/

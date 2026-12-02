@@ -147,23 +147,16 @@ HAL_StatusTypeDef OSPI_Command_Receive_Data(OSPI_HandleTypeDef *hospi, OSPI_Regu
  */
 extern "C" void HAL_OSPI_StatusMatchCallback(OSPI_HandleTypeDef *hospi)
 {
-    if (hospi->Instance == OCTOSPI1)
+    Struct_OSPI_Manage_Object *manage = OSPI_Get_Manage_Object(hospi);
+    if (manage == nullptr)
     {
-        OSPI1_Manage_Object.Auto_Polling_Timestamp = SYS_Timestamp.Get_Current_Timestamp();
-
-        if (OSPI1_Manage_Object.Status_Match_Callback_Function != nullptr)
-        {
-            OSPI1_Manage_Object.Status_Match_Callback_Function();
-        }
+        return;
     }
-    else if (hospi->Instance == OCTOSPI2)
-    {
-        OSPI2_Manage_Object.Auto_Polling_Timestamp = SYS_Timestamp.Get_Current_Timestamp();
 
-        if (OSPI2_Manage_Object.Status_Match_Callback_Function != nullptr)
-        {
-            OSPI2_Manage_Object.Status_Match_Callback_Function();
-        }
+    manage->Auto_Polling_Timestamp = SYS_Timestamp.Get_Current_Timestamp();
+    if (manage->Status_Match_Callback_Function != nullptr)
+    {
+        manage->Status_Match_Callback_Function();
     }
 }
 
@@ -174,23 +167,16 @@ extern "C" void HAL_OSPI_StatusMatchCallback(OSPI_HandleTypeDef *hospi)
  */
 extern "C" void HAL_OSPI_RxCpltCallback(OSPI_HandleTypeDef *hospi)
 {
-    if (hospi->Instance == OCTOSPI1)
+    Struct_OSPI_Manage_Object *manage = OSPI_Get_Manage_Object(hospi);
+    if (manage == nullptr)
     {
-        OSPI1_Manage_Object.Rx_Timestamp = SYS_Timestamp.Get_Current_Timestamp();
-
-        if (OSPI1_Manage_Object.Rx_Callback_Function != nullptr)
-        {
-            OSPI1_Manage_Object.Rx_Callback_Function(OSPI1_Manage_Object.Rx_Buffer);
-        }
+        return;
     }
-    else if (hospi->Instance == OCTOSPI2)
-    {
-        OSPI2_Manage_Object.Rx_Timestamp = SYS_Timestamp.Get_Current_Timestamp();
 
-        if (OSPI2_Manage_Object.Rx_Callback_Function != nullptr)
-        {
-            OSPI2_Manage_Object.Rx_Callback_Function(OSPI2_Manage_Object.Rx_Buffer);
-        }
+    manage->Rx_Timestamp = SYS_Timestamp.Get_Current_Timestamp();
+    if (manage->Rx_Callback_Function != nullptr)
+    {
+        manage->Rx_Callback_Function(manage->Rx_Buffer);
     }
 }
 
@@ -201,19 +187,10 @@ extern "C" void HAL_OSPI_RxCpltCallback(OSPI_HandleTypeDef *hospi)
  */
 extern "C" void HAL_OSPI_TxCpltCallback(OSPI_HandleTypeDef *hospi)
 {
-    if (hospi->Instance == OCTOSPI1)
+    Struct_OSPI_Manage_Object *manage = OSPI_Get_Manage_Object(hospi);
+    if (manage != nullptr && manage->Tx_Callback_Function != nullptr)
     {
-        if (OSPI1_Manage_Object.Tx_Callback_Function != nullptr)
-        {
-            OSPI1_Manage_Object.Tx_Callback_Function(OSPI1_Manage_Object.Tx_Buffer);
-        }
-    }
-    else if (hospi->Instance == OCTOSPI2)
-    {
-        if (OSPI2_Manage_Object.Tx_Callback_Function != nullptr)
-        {
-            OSPI2_Manage_Object.Tx_Callback_Function(OSPI2_Manage_Object.Tx_Buffer);
-        }
+        manage->Tx_Callback_Function(manage->Tx_Buffer);
     }
 }
 

@@ -95,7 +95,7 @@ extern "C"
     /**
      * @brief 设置电机电流
      * @param motor 电机结构体指针
-     * @param current 设置的转速,[-10,10]
+     * @param current 设置的电流, [-10, 10] A
      */
     bool QD4310_SetCurrent(QD4310_t *motor, float current);
 

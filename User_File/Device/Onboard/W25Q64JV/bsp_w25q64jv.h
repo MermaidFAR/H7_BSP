@@ -55,9 +55,9 @@ class Class_W25Q64JV
 
     inline bool Set_Sector_Erased(uint32_t Address);
 
-    inline void Set_Bolck_Erased_32K(uint32_t Address);
+    inline bool Set_Block_Erased_32K(uint32_t Address);
 
-    inline void Set_Bolck_Erased_64K(uint32_t Address);
+    inline bool Set_Block_Erased_64K(uint32_t Address);
 
     inline void Set_Chip_Erased();
 
@@ -298,62 +298,60 @@ inline bool Class_W25Q64JV::Set_Sector_Erased(uint32_t Address)
  * @brief 擦除单个 32K Block，地址必须 32768 字节对齐
  *
  */
-inline void Class_W25Q64JV::Set_Bolck_Erased_32K(uint32_t Address)
+inline bool Class_W25Q64JV::Set_Block_Erased_32K(uint32_t Address)
 {
     if (Address >= W25Q64JV_FLASH_SIZE || (Address % 32768U) != 0U || !Start_Transfer())
     {
-        return;
+        return false;
     }
 
     if (!Write_Enable_Activated_Flag)
     {
         Busy_Flag = false;
-        return;
+        return false;
     }
 
     Command = COMMAND_DEFAULT_CONFIG;
     Command.Instruction = W25Q64JV_Command_BLOCK_ERASE_32K;
     Command.Address = Address;
     Command.AddressMode = HAL_OSPI_ADDRESS_1_LINE;
-    if (!Check_Transfer_Status(OSPI_Command(OSPI_Manage_Object->OSPI_Handler, &Command)))
-    {
-        return;
-    }
-
     Current_Instruction = W25Q64JV_Command_BLOCK_ERASE_32K;
     Current_Auto_Polling_Timeout = AUTOPOLLING_BLOCK_ERASED_32K_TIMEOUT;
-    Auto_Polling_With_Timeout();
+    if (!Check_Transfer_Status(OSPI_Command(OSPI_Manage_Object->OSPI_Handler, &Command)))
+    {
+        return false;
+    }
+    return Auto_Polling_With_Timeout();
 }
 
 /**
  * @brief 擦除单个 64K Block，地址必须 65536 字节对齐
  *
  */
-inline void Class_W25Q64JV::Set_Bolck_Erased_64K(uint32_t Address)
+inline bool Class_W25Q64JV::Set_Block_Erased_64K(uint32_t Address)
 {
     if (Address >= W25Q64JV_FLASH_SIZE || (Address % 65536U) != 0U || !Start_Transfer())
     {
-        return;
+        return false;
     }
 
     if (!Write_Enable_Activated_Flag)
     {
         Busy_Flag = false;
-        return;
+        return false;
     }
 
     Command = COMMAND_DEFAULT_CONFIG;
     Command.Instruction = W25Q64JV_Command_BLOCK_ERASE_64K;
     Command.Address = Address;
     Command.AddressMode = HAL_OSPI_ADDRESS_1_LINE;
-    if (!Check_Transfer_Status(OSPI_Command(OSPI_Manage_Object->OSPI_Handler, &Command)))
-    {
-        return;
-    }
-
     Current_Instruction = W25Q64JV_Command_BLOCK_ERASE_64K;
     Current_Auto_Polling_Timeout = AUTOPOLLING_BLOCK_ERASED_64K_TIMEOUT;
-    Auto_Polling_With_Timeout();
+    if (!Check_Transfer_Status(OSPI_Command(OSPI_Manage_Object->OSPI_Handler, &Command)))
+    {
+        return false;
+    }
+    return Auto_Polling_With_Timeout();
 }
 
 /**

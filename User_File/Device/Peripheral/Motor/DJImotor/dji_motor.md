@@ -74,7 +74,7 @@ config.feedback_timeout_ms = 20;
 
 if (motor.Init(config))
 {
-    motor.SetRef(1.5707963f); // 位置环目标 90° = pi/2 rad
+    motor.SetRef(6.2831853f); // 速度环目标 2*pi rad/s
 }
 ```
 

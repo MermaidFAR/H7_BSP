@@ -96,6 +96,10 @@ Struct_UART_Manage_Object *UART_Get_Manage_Object(const UART_HandleTypeDef *huar
  */
 static HAL_StatusTypeDef UART_Start_Receive_ToIdle(Struct_UART_Manage_Object *manage)
 {
+    // 屏蔽中断避免 HAL_UARTEx_ReceiveToIdle_DMA 在置位 IDLEIE 前被错误中断抢占：
+    // 否则 UART_EndRxTransfer 将 ReceptionType 改回 STANDARD 后 IDLEIE 仍被置 1，
+    // 后续 IDLE 标志无法被 HAL_UART_IRQHandler 清除，导致 UART 中断无限重入。
+    const uint32_t primask = SYS_Enter_Critical();
     HAL_StatusTypeDef Status = HAL_UARTEx_ReceiveToIdle_DMA(
         manage->UART_Handler,
         manage->Rx_Buffer_Active,
@@ -104,6 +108,7 @@ static HAL_StatusTypeDef UART_Start_Receive_ToIdle(Struct_UART_Manage_Object *ma
     {
         __HAL_DMA_DISABLE_IT(manage->UART_Handler->hdmarx, DMA_IT_HT);
     }
+    SYS_Exit_Critical(primask);
     return Status;
 }
 

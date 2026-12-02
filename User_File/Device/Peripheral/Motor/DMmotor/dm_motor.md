@@ -33,11 +33,11 @@ motor.SetZeroPosition();
 
 `Enable()`、`Disable()`、`ClearError()` 和 `SetZeroPosition()` 返回命令入队结果：`true` 表示已入队，`false` 表示提交失败，可由调用方重试。入队成功不代表电机已经执行。`SetZeroPosition()` 仅在入队成功后重置本地位置展开状态，失败时保持原状态。
 
-后续可选参数依次为反转、PMAX、VMAX 和 TMAX：
+后续可选参数依次为反转、PMAX、VMAX、TMAX 与反馈超时时间（`feedback_timeout_ms`，默认 `100` ms）：
 
 ```c
 motor.Init(&hfdcan1, 0x01, 0x00,
-           DM_MODE_MIT, true, 12.5f, 30.0f, 10.0f);
+           DM_MODE_MIT, true, 12.5f, 30.0f, 10.0f, 100);
 ```
 
 ## 同时使用 J4310 和 H6215
@@ -89,13 +89,11 @@ motor.SetTorque(1.0f);
 
 ### 位置-速度模式
 
-发送 ID 为 `0x100 + can_id`，数据包含 4 字节目标位置和 4 字节最大速度限幅。速度限幅应为非负值：
+发送 ID 为 `0x100 + can_id`，数据包含 4 字节目标位置和 4 字节最大速度限幅。位置随 `reverse` 翻转，速度限幅始终按非负幅值发送：
 
 ```c
 motor.SetPositionSpeed(1.0f, 2.0f); // 1 rad，2 rad/s
 ```
-
-已知限制：当前实现仍会在 `reverse=true` 时反转速度限幅的符号，该问题尚未修复，反向安装时不能直接套用这一接口。
 
 ### 速度模式
 

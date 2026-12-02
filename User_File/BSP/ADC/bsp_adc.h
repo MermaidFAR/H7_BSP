@@ -10,8 +10,8 @@
  *
  */
 
-#ifndef DRV_ADC_H
-#define DRV_ADC_H
+#ifndef BSP_ADC_H
+#define BSP_ADC_H
 
 /* Includes ------------------------------------------------------------------*/
 
@@ -34,6 +34,7 @@ struct Struct_ADC_Manage_Object
 {
     ADC_HandleTypeDef *ADC_Handler;
     uint16_t ADC_Data[ADC_BUFFER_SIZE];
+    uint16_t Sample_Number;
     volatile bool Sample_Valid;
     volatile uint64_t Sample_Timestamp;
 };

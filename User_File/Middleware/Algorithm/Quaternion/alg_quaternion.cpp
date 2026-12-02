@@ -129,25 +129,40 @@ Class_Quaternion_f32 Namespace_ALG_Quaternion::From_Euler_Angle(const Class_Matr
  */
 Class_Quaternion_f32 Namespace_ALG_Quaternion::From_Rotation_Matrix(const Class_Matrix_f32<3, 3> &Rotation_Matrix)
 {
+    if (!Rotation_Matrix.Is_Finite())
+    {
+        return (Namespace_ALG_Quaternion::Unit_Real());
+    }
+
+    static constexpr float MIN_PIVOT_SCALE = 1.0e-6f;
     Class_Quaternion_f32 result;
-    float trace = Rotation_Matrix.Get_Trace();
+    const float trace = Rotation_Matrix.Get_Trace();
+
     if (trace > 0.0f)
     {
-        // 矩阵迹是正的
-
-        float s = sqrtf(trace + 1.0f) * 2.0f;
+        const float radicand = trace + 1.0f;
+        const float s = sqrtf(radicand) * 2.0f;
+        if (!isfinite(s) || s <= MIN_PIVOT_SCALE)
+        {
+            return (Namespace_ALG_Quaternion::Unit_Real());
+        }
         result[0] = 0.25f * s;
-
         result[1] = (Rotation_Matrix[2][1] - Rotation_Matrix[1][2]) / s;
         result[2] = (Rotation_Matrix[0][2] - Rotation_Matrix[2][0]) / s;
         result[3] = (Rotation_Matrix[1][0] - Rotation_Matrix[0][1]) / s;
     }
-    else if ((Rotation_Matrix[0][0] >= Rotation_Matrix[1][1]) && (Rotation_Matrix[0][0] >= Rotation_Matrix[2][2]))
+    else if (Rotation_Matrix[0][0] >= Rotation_Matrix[1][1] && Rotation_Matrix[0][0] >= Rotation_Matrix[2][2])
     {
-        // r00是最大值
-
-        float s = sqrtf(1.0f + Rotation_Matrix[0][0] - Rotation_Matrix[1][1] - Rotation_Matrix[2][2]) * 2.0f;
-
+        const float radicand = 1.0f + Rotation_Matrix[0][0] - Rotation_Matrix[1][1] - Rotation_Matrix[2][2];
+        if (radicand <= 0.0f)
+        {
+            return (Namespace_ALG_Quaternion::Unit_Real());
+        }
+        const float s = sqrtf(radicand) * 2.0f;
+        if (!isfinite(s) || s <= MIN_PIVOT_SCALE)
+        {
+            return (Namespace_ALG_Quaternion::Unit_Real());
+        }
         result[0] = (Rotation_Matrix[2][1] - Rotation_Matrix[1][2]) / s;
         result[1] = 0.25f * s;
         result[2] = (Rotation_Matrix[0][1] + Rotation_Matrix[1][0]) / s;
@@ -155,30 +170,37 @@ Class_Quaternion_f32 Namespace_ALG_Quaternion::From_Rotation_Matrix(const Class_
     }
     else if (Rotation_Matrix[1][1] >= Rotation_Matrix[2][2] && Rotation_Matrix[1][1] >= Rotation_Matrix[0][0])
     {
-        // r11是最大值
-
-        float s = sqrtf(1.0f + Rotation_Matrix[1][1] - Rotation_Matrix[0][0] - Rotation_Matrix[2][2]) * 2.0f;
-
+        const float radicand = 1.0f + Rotation_Matrix[1][1] - Rotation_Matrix[0][0] - Rotation_Matrix[2][2];
+        if (radicand <= 0.0f)
+        {
+            return (Namespace_ALG_Quaternion::Unit_Real());
+        }
+        const float s = sqrtf(radicand) * 2.0f;
+        if (!isfinite(s) || s <= MIN_PIVOT_SCALE)
+        {
+            return (Namespace_ALG_Quaternion::Unit_Real());
+        }
         result[0] = (Rotation_Matrix[0][2] - Rotation_Matrix[2][0]) / s;
         result[1] = (Rotation_Matrix[0][1] + Rotation_Matrix[1][0]) / s;
         result[2] = 0.25f * s;
         result[3] = (Rotation_Matrix[1][2] + Rotation_Matrix[2][1]) / s;
     }
-    else if (Rotation_Matrix[2][2] >= Rotation_Matrix[0][0] && Rotation_Matrix[2][2] >= Rotation_Matrix[1][1])
+    else
     {
-        // r22是最大值
-
-        float s = sqrtf(1.0f + Rotation_Matrix[2][2] - Rotation_Matrix[0][0] - Rotation_Matrix[1][1]) * 2.0f;
-
+        const float radicand = 1.0f + Rotation_Matrix[2][2] - Rotation_Matrix[0][0] - Rotation_Matrix[1][1];
+        if (radicand <= 0.0f)
+        {
+            return (Namespace_ALG_Quaternion::Unit_Real());
+        }
+        const float s = sqrtf(radicand) * 2.0f;
+        if (!isfinite(s) || s <= MIN_PIVOT_SCALE)
+        {
+            return (Namespace_ALG_Quaternion::Unit_Real());
+        }
         result[0] = (Rotation_Matrix[1][0] - Rotation_Matrix[0][1]) / s;
         result[1] = (Rotation_Matrix[0][2] + Rotation_Matrix[2][0]) / s;
         result[2] = (Rotation_Matrix[1][2] + Rotation_Matrix[2][1]) / s;
         result[3] = 0.25f * s;
-    }
-    else
-    {
-        // 其他情况, 返回单位实四元数
-        result = Namespace_ALG_Quaternion::Unit_Real();
     }
 
     return (result);

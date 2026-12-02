@@ -103,7 +103,6 @@ class Class_DMMotor
     uint64_t feedback_timeout_us = DM_MOTOR_DEFAULT_FEEDBACK_TIMEOUT_MS * 1000ULL;
     uint64_t last_feedback_timestamp_us = 0U;
     bool feedback_received = false;
-    bool online = false;
     bool feedback_initialized = false;
     float last_position = 0.0f;
     int32_t total_round = 0;

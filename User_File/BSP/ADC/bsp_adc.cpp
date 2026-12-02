@@ -35,13 +35,21 @@ Struct_ADC_Manage_Object ADC3_Manage_Object = {};
 static Struct_ADC_Manage_Object *ADC_Get_Manage_Object(ADC_HandleTypeDef *hadc)
 {
     if (hadc == nullptr)
+    {
         return nullptr;
+    }
     if (hadc->Instance == ADC1)
+    {
         return &ADC1_Manage_Object;
+    }
     if (hadc->Instance == ADC2)
+    {
         return &ADC2_Manage_Object;
+    }
     if (hadc->Instance == ADC3)
+    {
         return &ADC3_Manage_Object;
+    }
     return nullptr;
 }
 
@@ -55,14 +63,19 @@ bool ADC_Init(ADC_HandleTypeDef *hadc, uint16_t Sample_Number)
 {
     Struct_ADC_Manage_Object *manage = ADC_Get_Manage_Object(hadc);
     if (manage == nullptr)
+    {
         return false;
+    }
+
     memset(manage, 0, sizeof(*manage));
     if (Sample_Number == 0 || Sample_Number > ADC_BUFFER_SIZE ||
         HAL_ADCEx_Calibration_Start(hadc, ADC_CALIB_OFFSET, ADC_SINGLE_ENDED) != HAL_OK)
     {
         return false;
     }
+
     manage->ADC_Handler = hadc;
+    manage->Sample_Number = Sample_Number;
     return HAL_ADC_Start_DMA(hadc, (uint32_t *) manage->ADC_Data, Sample_Number) == HAL_OK;
 }
 
@@ -81,15 +94,20 @@ extern "C" void HAL_ADC_ErrorCallback(ADC_HandleTypeDef *hadc)
 {
     Struct_ADC_Manage_Object *manage = ADC_Get_Manage_Object(hadc);
     if (manage != nullptr && manage->ADC_Handler == hadc)
+    {
         manage->Sample_Valid = false;
+    }
 }
 
 // ADC1 板载电源采样：单通道、单次转换，循环 DMA。
 void ADC_TIM_10ms_PeriodElapsedCallback(void)
 {
     ADC_HandleTypeDef *hadc = ADC1_Manage_Object.ADC_Handler;
-    if (hadc == nullptr)
+    if (hadc == nullptr || ADC1_Manage_Object.Sample_Number == 0U)
+    {
         return;
+    }
+
     if (HAL_ADC_GetError(hadc) != HAL_ADC_ERROR_NONE ||
         __HAL_ADC_GET_FLAG(hadc, ADC_FLAG_OVR) != RESET ||
         HAL_DMA_GetState(hadc->DMA_Handle) != HAL_DMA_STATE_BUSY)
@@ -99,12 +117,15 @@ void ADC_TIM_10ms_PeriodElapsedCallback(void)
         {
             // HAL Start_DMA 不清除这些错误状态，残留时完成回调仍会转入错误分支。
             CLEAR_BIT(hadc->State, HAL_ADC_STATE_ERROR_INTERNAL | HAL_ADC_STATE_ERROR_DMA);
-            HAL_ADC_Start_DMA(hadc, (uint32_t *) ADC1_Manage_Object.ADC_Data, 1);
+            HAL_ADC_Start_DMA(hadc, (uint32_t *) ADC1_Manage_Object.ADC_Data, ADC1_Manage_Object.Sample_Number);
         }
         return;
     }
+
     if (HAL_ADC_Start(hadc) != HAL_OK)
+    {
         ADC1_Manage_Object.Sample_Valid = false;
+    }
 }
 
 /************************ COPYRIGHT(C) USTC-ROBOWALKER **************************/

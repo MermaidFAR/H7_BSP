@@ -101,8 +101,6 @@ class Class_Filter_EKF
 
     // 单位矩阵
     const Class_Matrix_f32<State_Dimension, State_Dimension> MATRIX_I_STATE = Namespace_ALG_Matrix::Identity<State_Dimension, State_Dimension>();
-    // 零矩阵
-    const Class_Matrix_f32<State_Dimension, State_Dimension> MATRIX_ZERO_STATE = Namespace_ALG_Matrix::Zero<State_Dimension, State_Dimension>();
 
     // 内部变量
 
