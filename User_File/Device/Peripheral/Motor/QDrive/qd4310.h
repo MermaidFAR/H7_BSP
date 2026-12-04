@@ -51,7 +51,7 @@ extern "C"
         bool feedback_received;
     } QD4310_t;
 
-    // 命令接口返回值：true 表示已提交队列或周期槽，false 表示提交失败；不代表电机已执行。
+    // 命令接口返回队列或周期槽提交结果（true 成功 / false 失败），实际执行以反馈帧为准。
     /**
      * @brief 使能电机
      * @param motor 电机结构体指针

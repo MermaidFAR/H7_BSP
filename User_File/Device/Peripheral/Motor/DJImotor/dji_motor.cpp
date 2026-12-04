@@ -568,7 +568,7 @@ bool Class_DJIMotor::Publish_Group()
 
 /**
  * @brief 失能本电机并发布整组报文，仅保留其他电机的新鲜指令。
- * @return true 周期发送缓冲已更新，不表示硬件已发送或电机已停止。
+ * @return true 表示周期发送缓冲已更新，实际停机状态以反馈帧为准。
  */
 bool Class_DJIMotor::Disable()
 {
@@ -763,8 +763,8 @@ bool Class_DJIMotor_Group::Control(float ref1, float ref2, float ref3, float ref
 
 /**
  * @brief 设置角度制目标、执行控制并发布组报文。
- * @return true 发布成功且各成员在线、使能；false 不表示报文一定未发布。
- * @note 目标转换规则与 SetRef_Degree 相同；返回值不代表电机已执行指令。
+ * @return true 表示报文已发布且全部成员在线使能；false 表示发布失败或存在未就绪成员（在线成员仍会发布）。
+ * @note 目标转换规则与 SetRef_Degree 相同；实际执行以反馈帧为准。
  */
 bool Class_DJIMotor_Group::Control_Degree(float ref1, float ref2, float ref3, float ref4)
 {

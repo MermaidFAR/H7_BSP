@@ -69,7 +69,7 @@ EXTI 和定时器分发先检查 `init_finished`。TIM4 的控制唤醒还检查
 | --- | --- | --- |
 | [BMI088Task](../../User_File/Task/BMI088_Task.cpp) | 无限等待掩码 `0x0003` 中任一线程标志。 | 续传位触发 SPI 服务，有待处理样本时循环解算直到队列为空，再发布健康诊断和姿态遥测。 |
 | [ControlTask](../../User_File/Task/Control_Task.cpp) | TIM4 按 1 kHz 设置 `0x0001`，任务阻塞等标志。 | 已实现运动许可检查、CAN 门控和旧指令清理。业务控制和针对具体驱动的失能动作留给应用。 |
-| [CanTxTask](../../User_File/Task/Can_Tx_Task.cpp) | 提交事件唤醒；一个内核节拍超时后也会重试。 | 处理总线恢复，分别发送异步与周期帧。设备 API 提交成功只表示请求被接收。 |
+| [CanTxTask](../../User_File/Task/Can_Tx_Task.cpp) | 提交事件唤醒；一个内核节拍超时后也会重试。 | 处理总线恢复，分别发送异步与周期帧。设备 API 返回请求入队状态，执行结果以反馈帧为准。 |
 | [TransportTask](../../User_File/Task/Transport_Task.cpp) | 各次发送尝试之间用 `osDelay(1)` 让出一个节拍。 | 初始化 USB CDC，绑定从 BMI088 取得的 yaw、pitch、roll 三个通道。发布源和发送尝试各有自己的刷新节奏。 |
 | [TIM_1ms_Task](../../User_File/Task/TIM_1ms_Task.cpp) | 按绝对节拍调用 `osDelayUntil`。 | 按固定表分发 1、10、50、128 ms 回调，分别覆盖 Flash 超时、按键、IMU 及 UART 服务、ADC、灯效和温控。 |
 | [StatusTask](../../User_File/Task/Status_Task.cpp) | 换算 50 ms 截止时间并调用 `osDelayUntil`；晚点会重新安排下一次期限。 | 更新健康快照，依据状态改变灯效和蜂鸣器。静音只作用于声音。 |

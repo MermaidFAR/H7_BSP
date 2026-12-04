@@ -73,7 +73,7 @@ void Class_DMMotor::FeedbackCallback(FDCAN_HandleTypeDef *callback_hfdcan,
         memcpy(&returned_mode, &data[4], sizeof(returned_mode));
         if (returned_mode >= 1 && returned_mode <= 4)
         {
-            /** 只有未超时且值匹配的应答才更新本地模式；合法的旧应答不作为运动反馈解码。 */
+            /** 只有未超时且值匹配的应答才更新本地模式；合法的旧应答直接丢弃。 */
             if (motor->mode_pending && returned_mode == motor->requested_mode)
             {
                 if (motor->mode_submission == DM_MODE_SUB_NEW_REQUEST)
@@ -87,7 +87,7 @@ void Class_DMMotor::FeedbackCallback(FDCAN_HandleTypeDef *callback_hfdcan,
                 motor->mode_pending = false;
             }
         }
-        // 已识别为模式参数应答，非法值也不能作为运动反馈解码。
+        // 已识别为模式参数应答，直接返回，跳过运动反馈解码。
         return;
     }
 
@@ -139,7 +139,7 @@ void Class_DMMotor::FeedbackCallback(FDCAN_HandleTypeDef *callback_hfdcan,
 
 /**
  * @brief 发送使能、失能、清错或置零命令：前 7 字节固定为 0xFF，末字节为命令码。
- * @return 命令是否成功入队，不代表电机已执行。
+ * @return true 表示命令已入队，执行状态以反馈帧为准。
  */
 bool Class_DMMotor::SendModeCommand(uint8_t command)
 {
@@ -279,7 +279,7 @@ bool Class_DMMotor::ClearError()
 
 /**
  * @brief 提交置零命令，入队成功后清除本地位置展开状态。
- * @note 入队失败保持本地状态；成功后下一帧反馈重新建立起点，不代表电机已置零。
+ * @note 入队失败保持本地状态；入队成功后下一帧反馈重建起点，置零结果以反馈为准。
  */
 bool Class_DMMotor::SetZeroPosition()
 {

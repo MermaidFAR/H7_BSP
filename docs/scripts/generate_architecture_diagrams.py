@@ -690,7 +690,7 @@ def svg_memory(data: dict) -> str:
         ("RAM_DMA", "AXI SRAM 可达；本工程将这个窗口设为不可缓存。", TEAL),
         ("RAM_D1", "其余 AXI SRAM 允许缓存，用于普通数据或堆。", INDIGO),
         ("RAM_D2 / RAM_D3", "工程未在此放置收发缓冲；移植时核对主控访问路径。", MUTED),
-        ("FLASH", "用于代码、常量及加载镜像，不作为可写的接收缓冲。", MUTED),
+        ("FLASH", "存放代码、常量与加载镜像（只读）。", MUTED),
     )
     for i, (area, note, color) in enumerate(matrix):
         y = 209 + i * 44
@@ -711,7 +711,7 @@ def svg_memory(data: dict) -> str:
     plate.rect(871 + split, 585, span - split, 23, TEAL, 0)
     plate.text(871, 638, f'DTCMRAM   {heap["dtcm"] / 1024:g} KiB', 17, BLUE, 600, True)
     plate.text(1534, 638, f'RAM_D1   {heap["ram_d1"] / 1024:g} KiB', 17, TEAL, 600, True, "end")
-    plate.text(871, 679, "单次分配必须能装入一个连续空闲块。堆对象的地址不能保证适用 DMA。", 15, MUTED)
+    plate.text(871, 679, "单次分配须落入单个连续空闲块；DMA 缓冲统一使用静态 .dma_buffer 段。", 15, MUTED)
     plate.rect(44, 730, 1512, 216, SURFACE, 7, RULE)
     plate.text(65, 769, "Release 静态链接占用", 21, NAVY, 700)
     plate.text(1534, 767, "build/Release/H7_BSP.map", 15, MUTED, mono=True, anchor="end")
@@ -730,7 +730,7 @@ def svg_memory(data: dict) -> str:
             plate.text(x, 897, f"{percent:.2f}%", 15, MUTED, mono=True)
     else:
         plate.text(65, 841, "未找到 Release 映射文件。生成对应构建并重新运行脚本即可显示占用。", 19, MUTED)
-    return plate.finish("图例　红色指出 DMA 限制，青色标记专用区域。静态链接占用不代表运行时的任务栈水位。")
+    return plate.finish("图例　红色指出 DMA 限制，青色标记专用区域；运行期任务栈水位由 SystemView / 调试器实板采集。")
 
 
 def svg_algorithms(data: dict) -> str:

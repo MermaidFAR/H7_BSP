@@ -98,12 +98,12 @@ bool Class_RLS::Update_Sample(const float *features, float measurement, bool dir
     double covariance_feature[RLS_MAX_DIMENSION] = {};
     double new_parameters[RLS_MAX_DIMENSION];
     double new_covariance[RLS_MAX_DIMENSION][RLS_MAX_DIMENSION];
-    double lower[RLS_MAX_DIMENSION][RLS_MAX_DIMENSION];
     const double (*prior)[RLS_MAX_DIMENSION] = Covariance;
     // φᵀφ 是该观测沿自身方向增加的精度，(1-λ)/P0 是初始精度的一次遗忘量。
     if (directional && Forgetting_Factor < 1.0 &&
         Initial_Covariance * feature_norm_squared >= 1.0 - Forgetting_Factor)
     {
+        double lower[RLS_MAX_DIMENSION][RLS_MAX_DIMENSION];
         if (!RLS_Cholesky(Covariance, lower, Dimension))
         {
             return false;
@@ -141,7 +141,7 @@ bool Class_RLS::Update_Sample(const float *features, float measurement, bool dir
 
     double prediction = 0.0;
     const double uniform_forgetting = directional ? 1.0 : Forgetting_Factor;
-    double denominator = uniform_forgetting;
+    double quad = 0.0;
     for (uint8_t i = 0; i < Dimension; i++)
     {
         prediction += (double) features[i] * Parameters[i];
@@ -149,9 +149,11 @@ bool Class_RLS::Update_Sample(const float *features, float measurement, bool dir
         {
             covariance_feature[i] += prior[i][j] * (double) features[j];
         }
-        denominator += (double) features[i] * covariance_feature[i];
+        quad += (double) features[i] * covariance_feature[i];
     }
-    if (!isfinite(denominator) || denominator <= 0.0)
+    const double denominator = uniform_forgetting + quad;
+    // 防止 λ 在 λ + φᵀPφ 中被浮点舍入吞没，避免秩一减法退化为奇异矩阵。
+    if (!isfinite(quad) || quad < 0.0 || !isfinite(denominator) || !(denominator > quad))
     {
         return false;
     }
@@ -172,16 +174,26 @@ bool Class_RLS::Update_Sample(const float *features, float measurement, bool dir
         }
     }
 
-    // 候选协方差在舍入后仍须正定，参数须能由 float 接口返回。
-    if (!RLS_Cholesky(new_covariance, lower, Dimension))
+    // 轻量核对候选协方差有限、对角为正、主子式严格正定及参数可由 float 返回，省去每步 Cholesky 验算。
+    for (uint8_t i = 0; i < Dimension; i++)
     {
-        return false;
+        if (!isfinite(new_covariance[i][i]) || !(new_covariance[i][i] > 0.0) ||
+            !(fabs(new_parameters[i]) <= (double) FLT_MAX))
+        {
+            return false;
+        }
     }
     for (uint8_t i = 0; i < Dimension; i++)
     {
-        if (!(fabs(new_parameters[i]) <= (double) FLT_MAX))
+        for (uint8_t j = i + 1; j < Dimension; j++)
         {
-            return false;
+            const double off = new_covariance[i][j];
+            const double r_ij = off / new_covariance[i][i];
+            const double r_ji = off / new_covariance[j][j];
+            if (!isfinite(off) || !(r_ij * r_ji < 1.0))
+            {
+                return false;
+            }
         }
     }
 

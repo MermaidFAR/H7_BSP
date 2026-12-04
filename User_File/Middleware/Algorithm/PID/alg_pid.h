@@ -56,14 +56,14 @@ typedef struct
  * @brief Reusable, PID算法
  * @note 先 Init 后计算；参数须为有限值，D_T > 0 且与实际计算周期一致。
  *       Dead_Zone、Out_Max 为非负值；Init 保留 PID 历史，D 滤波启停规则见 Init。
- *       死区只归零有效误差，不保证总输出为零；已有积分、微分和前馈仍可输出。
+ *       死区仅归零有效误差；已有积分、微分和前馈分量仍按当前状态输出。
  */
 class Class_PID
 {
   public:
     // D_Filter_Cutoff: Hz，0 关闭；非正/非有限值按关闭处理，上限由 IIR 限为采样频率的一半。
     // 首次启用或切换 D_First 时滤波状态从 0 开始；持续启用且 D_First 不变时保留滤波值。
-    // 低通不对齐 Pre_Now/Pre_Error，不能替代停机恢复时的历史对齐。
+    // 低通滤波独立维护速率状态，停机恢复时按需显式对齐历史。
     void Init(float k_p, float k_i, float k_d, float k_f = 0.0f, float i_out_max = 0.0f, float out_max = 0.0f, float d_t = 0.001f, float dead_zone = 0.0f, float i_variable_speed_a = 0.0f, float i_variable_speed_b = 0.0f, float i_separate_threshold = 0.0f, Enum_PID_D_First d_first = PID_D_First_DISABLE, float d_filter_cutoff = 0.0f);
 
     float Get_Target() const;

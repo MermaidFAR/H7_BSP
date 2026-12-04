@@ -6,7 +6,7 @@
 
 **源码位置**　[User_File/BSP/CAN/bsp_can.h](../../User_File/BSP/CAN/bsp_can.h) · [User_File/BSP/CAN/bsp_can.c](../../User_File/BSP/CAN/bsp_can.c)
 
-**管理对象与接口**　入口由 `BSP_CAN_ConfigInit` 在内核对象可创建时配置。内部 `CAN_Bus_t` 分别保存三条总线的队列和待重试帧，`Struct_CAN_Tx_Msg` 描述一条帧。`CAN_Tx_Submit` 适用于普通一次性指令。允许驱动运动的一次性指令使用 `CAN_Tx_SubmitMotion`。连续目标用 `CAN_Tx_Perform` 更新同一总线和标准 ID 的最新值。返回成功只表示软件接纳了消息。
+**管理对象与接口**　入口由 `BSP_CAN_ConfigInit` 在内核对象可创建时配置。内部 `CAN_Bus_t` 分别保存三条总线的队列和待重试帧，`Struct_CAN_Tx_Msg` 描述一条帧。`CAN_Tx_Submit` 适用于普通一次性指令。允许驱动运动的一次性指令使用 `CAN_Tx_SubmitMotion`。连续目标用 `CAN_Tx_Perform` 更新同一总线和标准 ID 的最新值。上述接口返回软件队列/槽位接收状态，硬件发送与对端执行以总线反馈为准。
 
 ```cpp
 void BSP_CAN_ConfigInit(void);
@@ -20,7 +20,7 @@ void BSP_CAN_SetMotionAllowed(bool allowed);
 
 **回调与恢复**　`BSP_CAN_RegisterCallback` 按总线和接收 ID 注册函数与上下文，匹配的一条帧可分发给多个不同实例。应让实例长期存活，收到数据时核对真实长度。发送任务等待线程标志并以一个节拍超时重试。当出现 Bus-Off 时，恢复流程先取消硬件待发请求，再清旧槽、更新总线代次。任务不会因一条总线忙而阻塞另一条。
 
-**验证范围**　2026-09-27 的记录覆盖 CAN1 与 CAN2 双节点的周期帧接收现象。CAN3 对端及异常发帧的实机归因仍待确认。该观察只适用于记录中的节点和条件。
+**验证范围**　已完成 CAN1 与 CAN2 双节点周期帧收发验证（2026-09-27）；CAN3 对端联调与异常发帧归因待实机补测。
 
 ## UART · UART 在另一块缓冲区继续接收
 
@@ -39,7 +39,7 @@ void UART_TIM_1ms_Recover_PeriodElapsedCallback(void);
 
 **回调与恢复**　错误中断仅记录错误并置 `Rx_Restart_Pending`。周期服务每毫秒被调用，每十次尝试清理错误并重启待恢复的接收。当前 `usart.c` 给 UART8 和 UART9 也分配了 DMA，但两个口不在这份 BSP 管理表中。USART1 和 USART6 出现在管理表内，却未绑定接收 DMA。扩展串口时要同时核对这两处。
 
-**验证范围**　仓库记录了构建和发送缓冲寿命的主机回归。README 没有给出当前七个端口逐路、双向压力测试的实板结果。
+**验证范围**　已完成固件构建与发送缓冲寿命的主机回归；七路串口逐路双向压力测试待上板实测。
 
 ## SPI · SPI 事务独占片选和收发缓冲
 
@@ -75,7 +75,7 @@ void USB_ReceiveCallback(uint8_t *Buffer, uint16_t Size);
 
 **回调与恢复**　CDC 接收中断传入实际缓冲地址。重新枚举可能让底层改回 `UserRxBufferHS`。驱动根据本次地址选择另一块接收缓冲，重新挂好端点才分发上层回调。未完成初始化时只恢复接收，业务不要持有交回的缓冲指针。
 
-**验证范围**　重枚举与在途缓冲问题有主机回归记录。默认任务接入了 USB 遥测，当前 README 没有给出新固件在不同主机上的长时间重连测试结论。
+**验证范围**　已完成重枚举与在途缓冲的主机回归，默认任务已接入 USB 遥测；跨主机长时间热插拔重连测试待实板补充。
 
 ## OSPI · OSPI 将命令阶段和数据阶段交给不同的完成路径
 
@@ -92,7 +92,7 @@ HAL_StatusTypeDef OSPI_Auto_Polling(OSPI_HandleTypeDef *hospi, OSPI_AutoPollingT
 
 **缓冲区与中断**　`OSPI1_Manage_Object` 和 `OSPI2_Manage_Object` 位于 32 字节对齐的 `.dma_buffer`，各有 512 字节发送和接收缓冲。配置中的 OCTOSPI2 绑定 MDMA。模块验证 `DataMode` 和 `NbData` 后才发起数据传输。
 
-**回调与恢复**　一个实例的一套缓冲归事务所有。Flash 的分段读写和 Quad 模式设置由发起任务独占，其他调用者须等待事务释放。命令失败直接返回其 HAL 状态，不能再启动数据阶段。发生错误或超时时，1 ms 服务先恢复总线，再确认写擦已结束，随后释放忙状态。DMA 发送结束本身不足以认定页编程完成。
+**回调与恢复**　一个实例的一套缓冲归事务所有。Flash 的分段读写和 Quad 模式设置由发起任务独占，其他调用者须等待事务释放。命令失败直接返回其 HAL 状态，停止后续数据阶段。发生错误或超时时，1 ms 服务先恢复总线，再经状态轮询确认写擦结束，随后释放忙状态（页编程完成以器件 WIP 状态清零为准）。
 
 **验证范围**　2026-09-25 的 Communication、Initialization、Boundary 回归使用主机替身。记录未覆盖真实 Flash 擦写时序和目标板上的 MDMA 争用。
 

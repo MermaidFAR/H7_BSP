@@ -47,7 +47,7 @@ class Class_DMMotor
               float velocity_max = 30.0f,
               float torque_max = 10.0f,
               uint32_t feedback_timeout_ms = DM_MOTOR_DEFAULT_FEEDBACK_TIMEOUT_MS);
-    // true 仅表示命令入队成功，不代表电机已执行；false 时可由上层重试。
+    // 返回命令入队结果（false 时由上层重试），实际执行以反馈帧为准。
     bool Enable();
     bool Disable();
     bool ClearError();

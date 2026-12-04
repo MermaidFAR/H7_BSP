@@ -28,7 +28,7 @@
  * @param out_max 输出绝对值上限, 不小于0, 0为不限制
  * @return 参数有效时返回true, 否则保留原配置和输入输出并返回false
  * @note 理想模型且未饱和时, Eta大于匹配扰动上界可保证边界层外趋近。
- * 边界层内允许存在稳态误差; 采样周期需足够小, 连续趋近条件不等于离散稳定保证。
+ * 边界层内允许存在稳态误差; 离散部署时需按采样周期校验闭环稳定性。
  */
 bool Class_SMC::Init(float surface_coefficient, float k, float eta, float boundary, float gain, float out_max)
 {

@@ -446,7 +446,7 @@ bool CAN_Tx_PerformSafe(const Struct_CAN_Tx_Msg *tx_msg)
  * @brief 尝试把一帧消息写入对应 FDCAN 的硬件发送 FIFO。
  * @param message 要发送的完整 CAN 消息。
  * @return true HAL 已接受该消息；false 总线不可用、FIFO 已满或 HAL 写入失败。
- * @note 返回 true 表示消息已经进入硬件发送 FIFO，不表示对端已经收到。
+ * @note 返回 true 表示消息已写入硬件发送 FIFO，对端接收以设备反馈为准。
  * @note 调用方持有临界区，使门控检查、硬件入队和缓冲区登记保持原子性。
  */
 static bool BSP_CAN_SendMsg(CAN_Bus_t *bus, const Struct_CAN_Tx_Msg *message,

@@ -155,7 +155,7 @@ bool Step_Example_MPC(float sample, float &result)
 
 ### CBF
 
-对标量一阶或二阶模型，把标称输入限制在由状态边界和执行器限幅决定的区间。若区间为空，调用方需要识别失败并选择适用的降级动作。另有 `Class_CBF_QP`，用定长数组处理最多 4 路输入、8 条软约束。QP 返回有限盒内输出并不保证软约束没有违例，需同时检查约束余量与 `Is_Converged`。
+对标量一阶或二阶模型，把标称输入限制在由状态边界和执行器限幅决定的区间。若区间为空，调用方需要识别失败并选择适用的降级动作。另有 `Class_CBF_QP`，用定长数组处理最多 4 路输入、8 条软约束，使用输出前须同步检查 `Is_Converged` 与软约束余量。
 
 标量类与定长 QP 模板都在头文件内实现。主类为 `Class_CBF_Scalar`。代表接口为 `bool Filter_First_Order(float u_nom, float x, float drift_f0 = 0.0f)`。
 
@@ -238,7 +238,7 @@ Class_Quaternion_f32 Step_Example_VQF(const Class_Matrix_f32<3, 1> &gyro,
 
 ### RLS
 
-对同一时刻的特征向量和标量观测辨识模型参数。普通更新对全部方向施加遗忘。方向遗忘在满足信息量条件时才沿激励方向调整协方差。上限由 `RLS_MAX_DIMENSION` 控制，默认源码值为 6。接口使用 float，内部参数、协方差和 Cholesky 检查使用 double 和定长数组。候选参数通过检查后才提交。
+对同一时刻的特征向量和标量观测辨识模型参数。普通更新对全部方向施加遗忘。方向遗忘在满足信息量条件时借助 Cholesky 求解沿激励方向调整协方差。上限由 `RLS_MAX_DIMENSION` 控制，默认源码值为 6。接口使用 float，内部参数与协方差使用 double 定长数组，候选状态通过有限性与正定轻量检查后提交。
 
 该模块有独立编译单元。主类为 `Class_RLS`。代表接口为 `bool Update_Directional(const float *features, float measurement)`。
 

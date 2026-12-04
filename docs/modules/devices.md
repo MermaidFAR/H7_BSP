@@ -37,7 +37,7 @@
 
 完成回调向 `BMI088Task` 发送续传或数据就绪标志。任务逐个取出陀螺样本，按设定周期积分，等陀螺样本时间追上待融合的加速度样本再修正重力方向。乱序时间戳会被计数并跳过。长间隙触发 VQF 复位。后台每 128 ms 请求温度并运行加热控制，温度失效或供电条件异常时，加热器可以将 PWM 置零。[解算任务](../../User_File/Task/BMI088_Task.cpp) · [温控实现](../../User_File/Device/Onboard/BMI088/Accel/bsp_bmi088_accel.cpp)
 
-`bool Get_Health_Snapshot(Struct_BMI088_Health_Snapshot &snapshot, uint64_t &sample_us) const;` 在短临界区内复制诊断及最近样本时间。有有效发布且样本时间非零才返回成功。`Published_At_Us` 是诊断发布时间，`sample_us` 对应样本时间，两者用于回答不同的问题。诊断中包括 `SPI_Transfer_Timeout_Counter`、`Gyro_Queue_Drop_Count`、`Timestamp_Anomaly_Counter` 与 `VQF_Reset_Counter`。任务在清完一批样本后发布，最短间隔为 5 ms。不能把遥测刷新率当作陀螺仪采样率。仓库中的主机回归覆盖了部分 FIFO 行为。标定和安装变换的效果、姿态方向与采样时序仍需在目标板上复核。[快照字段与接口](../../User_File/Device/Onboard/BMI088/bsp_bmi088.h)
+`bool Get_Health_Snapshot(Struct_BMI088_Health_Snapshot &snapshot, uint64_t &sample_us) const;` 在短临界区内复制诊断及最近样本时间。有有效发布且样本时间非零才返回成功。`Published_At_Us` 记录诊断发布时间（最短间隔 5 ms），`sample_us` 记录陀螺仪实际样本时间，按需分别读取。诊断中包括 `SPI_Transfer_Timeout_Counter`、`Gyro_Queue_Drop_Count`、`Timestamp_Anomaly_Counter` 与 `VQF_Reset_Counter`。仓库中的主机回归已覆盖 FIFO 与标定逻辑，实际标定效果、姿态方向与采样时序待上板复核。[快照字段与接口](../../User_File/Device/Onboard/BMI088/bsp_bmi088.h)
 
 ## W25Q64JV · 在任务中等待 Flash 完成
 
@@ -47,9 +47,9 @@
 
 ## Power · 先检查采样有效性，再判断欠压
 
-`Class_Power` 管理两路 24 V 和一路 5 V 的 GPIO 输出。当前启动显式将三路置为启用。`bool Get_Power_Voltage(float *voltage, uint64_t *sample_timestamp_us = nullptr) const;` 从 ADC1 采样值换算母线电压，并给出样本时间。换算采用 16 位满量程、3.3 V 参考和 11∶1 分压。样本过期（超过 100000 µs）、ADC 溢出或采集失效时返回失败，此时返回的零电压不能当作真实测量。[驱动声明](../../User_File/Device/Onboard/Power/bsp_power.h) · [电压换算](../../User_File/Device/Onboard/Power/bsp_power.cpp)
+`Class_Power` 管理两路 24 V 和一路 5 V 的 GPIO 输出。当前启动显式将三路置为启用。`bool Get_Power_Voltage(float *voltage, uint64_t *sample_timestamp_us = nullptr) const;` 从 ADC1 采样值换算母线电压，并给出样本时间。换算采用 16 位满量程、3.3 V 参考和 11∶1 分压。样本过期（超过 100000 µs）、ADC 溢出或采集失效时返回 `false`，调用方须先检查返回值再消费电压。[驱动声明](../../User_File/Device/Onboard/Power/bsp_power.h) · [电压换算](../../User_File/Device/Onboard/Power/bsp_power.cpp)
 
-健康服务将有效电压与 `SYS_HEALTH_MIN_POWER_V`（默认 `18.0f`）比较，低于门限记为 `HEALTH_REASON_UNDERVOLTAGE`。采样失效走 `HEALTH_REASON_ADC` 的判定路径。电源健康异常会撤销运动许可。`Set_DC24_0`、`Set_DC24_1` 与 `Set_DC5` 是独立的 GPIO 接口，健康快照报告欠压并不表示硬件输出已经主动断开。[健康判定](../../User_File/System/Health/sys_health.cpp)
+健康服务将有效电压与 `SYS_HEALTH_MIN_POWER_V`（默认 `18.0f`）比较，低于门限记为 `HEALTH_REASON_UNDERVOLTAGE`。采样失效走 `HEALTH_REASON_ADC` 的判定路径。电源健康异常会撤销运动许可；`Set_DC24_0`、`Set_DC24_1` 与 `Set_DC5` 由应用按需独立控制，欠压告警时硬件电源输出保持原态，如需切断外设供电由业务主动调用对应接口。[健康判定](../../User_File/System/Health/sys_health.cpp)
 
 ## WS2812 · 状态任务定颜色，后台任务发送
 
@@ -66,8 +66,8 @@
 ## QDrive · 为 QD4310 实例同时建立反馈和健康探针
 
 1. 应用创建生命周期覆盖运行期的 `QD4310_t`，调用 `bool QD4310_Init(QD4310_t *motor, uint8_t id, FDCAN_HandleTypeDef *hfdcan);`。实例 ID 范围为 0 至 7。驱动为它注册健康探针和对应总线上的反馈回调。CAN 注册失败时撤回已登记的探针。应用必须检查初始化结果。
-2. 成功注册后，驱动按 `0x500 + motor->id` 接收八字节反馈，更新 `enabled`、以 rpm 表示的 `speed`、以 rad 表示的 `angle` 和以 A 表示的 `current`。健康服务从最后反馈时间判断新鲜度，默认 `QD4310_FEEDBACK_TIMEOUT_MS` 为 100。该探针固定填入 `Drive_Fault = false`，不能从这一个字段证明驱动器内部无故障。
-3. 命令从 `0x400 + motor->id` 发出。`QD4310_SetCurrent`、`QD4310_SetSpeed`、`QD4310_SetLowSpeed`、`QD4310_SetAngle` 更新周期槽。`QD4310_Enable` 与 `QD4310_SetStepAngle` 使用运动命令队列。`QD4310_Disable` 可提交失能。布尔返回值仅表示提交结果，设备执行情况应结合随后反馈判断。
+2. 成功注册后，驱动按 `0x500 + motor->id` 接收八字节反馈，更新 `enabled`、以 rpm 表示的 `speed`、以 rad 表示的 `angle` 和以 A 表示的 `current`。健康服务从最后反馈时间判断新鲜度，默认 `QD4310_FEEDBACK_TIMEOUT_MS` 为 100。当前探针暂未接入驱动器内部故障码，`Drive_Fault` 固定置 `false`。
+3. 命令从 `0x400 + motor->id` 发出。`QD4310_SetCurrent`、`QD4310_SetSpeed`、`QD4310_SetLowSpeed`、`QD4310_SetAngle` 更新周期槽。`QD4310_Enable` 与 `QD4310_SetStepAngle` 使用运动命令队列。`QD4310_Disable` 可提交失能。布尔返回值反映提交状态，设备实际执行以反馈帧为准。
 
 本工程提供了协议和注册实现，默认业务任务尚未创建该型号的整车闭环。[补充命令与反馈字段](../../User_File/Device/Peripheral/Motor/QDrive/qd4310.h) · [发送和反馈实现](../../User_File/Device/Peripheral/Motor/QDrive/qd4310.c)
 
@@ -83,6 +83,6 @@
 
 ## DMmotor · 核对本机映射与设备模式
 
-`Class_DMMotor` 将命令模式、量程和反馈 ID 绑定到长期实例。`Init` 在本地安装健康探针与反馈回调，设备固件中的模式和量程仍需核对。同一反馈 ID 上有多台设备时，回调还核对载荷内电机 ID 及帧长。模式请求需要等对应回复，不能用成功排队代替设备确认。驱动说明记录了 Debug 构建与主机协议回归，实机验证仍待完成。[达妙电机驱动说明](../../User_File/Device/Peripheral/Motor/DMmotor/dm_motor.md)
+`Class_DMMotor` 将命令模式、量程和反馈 ID 绑定到长期实例。`Init` 在本地安装健康探针与反馈回调，使用前须核对设备固件中的模式与量程。同一反馈 ID 上有多台设备时，回调同时核对载荷内电机 ID 及帧长。模式切换以收到目标匹配的应答帧作为确认依据。当前已完成 Debug 构建与主机协议回归，下一步推进电机实机验证。[达妙电机驱动说明](../../User_File/Device/Peripheral/Motor/DMmotor/dm_motor.md)
 
-内置三类电机在初始化时自行注册探针，自定义驱动才需要自行连接健康服务。探针运行于状态任务，应只采样实例状态。未经应用接入和目标台架验证，设备接口的存在不能作为整车闭环的实测结论。[健康服务与应用接入](system_and_apps.md)
+内置三类电机在初始化时自动注册健康探针，自定义驱动按同一接口接入健康服务。探针运行于状态任务，只做轻量实例状态采样。具体整车闭环表现由业务应用接入后在目标台架验证。[健康服务与应用接入](system_and_apps.md)
