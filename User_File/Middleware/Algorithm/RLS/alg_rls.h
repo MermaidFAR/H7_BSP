@@ -31,6 +31,15 @@ class Class_RLS
      * @param measurement 对应的标量观测值。
      * @return true 已接纳该样本。false 时保留上次成功更新的状态。
      * @author zzm
+     *
+     * 令 \f$ \phi=\mathrm{features},\ y=\mathrm{measurement},\ 0<\lambda\le1 \f$。均匀遗忘使用当前协方差 P。
+     * \f[
+     * \begin{aligned}
+     * v&=P\phi,\qquad d=\lambda+\phi^Tv \\
+     * \theta^+&=\theta+v(y-\phi^T\theta)/d \\
+     * P^+&=\big[(P+P^T)/2-vv^T/d\big]/\lambda
+     * \end{aligned}
+     * \f]
      */
     bool Update(const float *features, float measurement);
     /**
@@ -38,6 +47,15 @@ class Class_RLS
      * @note P0 * ‖φ‖² 小于 1 - λ 时只执行测量更新，以免微弱输入持续放大方差。
      *       P0 为初始协方差标量。λ = 1 时与 Update 相同。
      * @see https://arxiv.org/abs/2404.10844
+     *
+     * 令 \f$ p_0=\mathrm{Initial\_Covariance} \f$。方向遗忘只在下列门限内膨胀先验。
+     * \f[
+     * P_*=\begin{cases}
+     * P+\dfrac{1-\lambda}{\lambda}\dfrac{\phi\phi^T}{\phi^TP^{-1}\phi},&\lambda<1,\ p_0\|\phi\|^2\ge1-\lambda\\
+     * P,&\text{otherwise}
+     * \end{cases}
+     * \f]
+     * 分母的二次型由 Cholesky 三角求解得到。随后按 Update 的测量校正公式取 \f$ P=P_*,\ \lambda_{\rm update}=1 \f$。
      */
     bool Update_Directional(const float *features, float measurement);
     void Reset();

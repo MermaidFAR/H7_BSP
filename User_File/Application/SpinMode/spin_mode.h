@@ -94,6 +94,21 @@ class SpinMode
     /**
      * @brief 使用当前输入更新输出；由调用方在更新输入后主动调用，不创建定时器。
      * @note 无采样周期积分或目标锁存；相同模式及运动输入产生相同速度输出。
+     *
+     * 相对角以弧度计。令 \f$ \alpha=\operatorname{wrap}_{[-\pi,\pi)}(\theta-\mathrm{zero\_point}) \f$，平移速度由云台系旋转到底盘系。
+     * \f[
+     * \begin{bmatrix}
+     * x\\
+     * y
+     * \end{bmatrix}=\begin{bmatrix}
+     * \cos\alpha&-\sin\alpha\\
+     * \sin\alpha&\cos\alpha
+     * \end{bmatrix}\begin{bmatrix}
+     * v_x\\
+     * v_y
+     * \end{bmatrix}
+     * \f]
+     * 三个模式均有 \f$ w=v_w \f$；GIMBAL_FOLLOW 的 forward 为零，其余两个有效模式的 forward 为 \f$ -w \f$。
      */
     void TIM_Calculate_PeriodElapsedCallback();
 

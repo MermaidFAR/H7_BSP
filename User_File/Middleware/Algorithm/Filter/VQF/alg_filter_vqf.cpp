@@ -99,6 +99,16 @@ void Class_Filter_VQF::Reset()
 /**
  * @brief 更新陀螺仪数据
  *
+ * 静止检测计算高频残差 \f$d_g^2 = \|\boldsymbol{\omega} - \boldsymbol{\omega}_{\mathrm{lp}}\|_2^2\f$；
+ * 扣除零偏 \f$\boldsymbol{\omega}_c = \boldsymbol{\omega} - \hat{\mathbf{b}}\f$ 后，按指数映射右乘积分：
+ * \f[
+ * q_g \leftarrow \operatorname{norm}\!\left(
+ * q_g \otimes \begin{bmatrix}
+ * \cos\!\left(\tfrac{1}{2}\|\boldsymbol{\omega}_c\|\Delta t_g\right) \\
+ * \dfrac{\sin\!\left(\tfrac{1}{2}\|\boldsymbol{\omega}_c\|\Delta t_g\right)}{\|\boldsymbol{\omega}_c\|}\,\boldsymbol{\omega}_c
+ * \end{bmatrix}\right)
+ * \f]
+ *
  * @param gyro 固定误差校正后的角速度, 单位rad/s
  */
 void Class_Filter_VQF::Update_Gyro(const Class_Matrix_f32<3, 1> &gyro)
@@ -161,6 +171,19 @@ void Class_Filter_VQF::Update_Gyro(const Class_Matrix_f32<3, 1> &gyro)
 
 /**
  * @brief 更新加速度计数据
+ *
+ * 将加速度转至陀螺参考系低通滤波后再旋至惯性系并归一化得 \f$\hat{\mathbf{a}}_e\f$，
+ * 令 \f$q_w = \sqrt{\operatorname{clip}(\tfrac{1}{2}(\hat{a}_{e,z}+1),\,0,\,1)}\f$，构造无偏航倾角校正四元数并左乘更新：
+ * \f[
+ * \begin{aligned}
+ * \Delta q_a &= \begin{cases}
+ * \bigl[q_w,\ \tfrac{\hat{a}_{e,y}}{2 q_w},\ -\tfrac{\hat{a}_{e,x}}{2 q_w},\ 0\bigr]^\top, & q_w > 10^{-6} \\
+ * [0,\ 1,\ 0,\ 0]^\top, & q_w \le 10^{-6}
+ * \end{cases} \\
+ * q_a &\leftarrow \operatorname{norm}(\Delta q_a \otimes q_a), \qquad
+ * \omega_{\mathrm{corr}} = \frac{\arccos\bigl(\operatorname{clip}(\hat{a}_{e,z}, -1, 1)\bigr)}{\Delta t_a}
+ * \end{aligned}
+ * \f]
  *
  * @param accel 加速度, 单位m/s^2
  */
@@ -322,6 +345,11 @@ void Class_Filter_VQF::Set_Bias_Estimation_Enable(bool motion_enable,
 /**
  * @brief 获取陀螺仪零偏标准差上界
  *
+ * 以零偏协方差矩阵行和范数 \f$\|P_b\|_\infty\f$ 估计最大特征值上界，并从内部 \f$0.01\,^\circ/\mathrm{s}\f$ 换算为 \f$\mathrm{rad/s}\f$：
+ * \f[
+ * \sigma_b = \frac{\pi}{18000}\sqrt{\operatorname{clip}\bigl(\|P_b\|_\infty,\ 0,\ P_{\mathrm{init}}\bigr)}
+ * \f]
+ *
  * @return float 标准差, 单位rad/s
  */
 float Class_Filter_VQF::Get_Bias_Sigma() const
@@ -344,6 +372,17 @@ float Class_Filter_VQF::Get_Bias_Sigma() const
 
 /**
  * @brief 计算VQF固定系数
+ *
+ * 在内部缩放单位 \f$(0.01\,^\circ/\mathrm{s})^2\f$ 下计算零偏卡尔曼噪声参数：
+ * \f[
+ * \begin{aligned}
+ * P_{\mathrm{init}} &= (100\,\sigma_{\mathrm{init}})^2, \qquad
+ * V = \frac{100\,\Delta t_a}{T_{\mathrm{forget}}} \\
+ * W_m &= \frac{(100\,\sigma_m)^4}{V} + (100\,\sigma_m)^2, \qquad
+ * W_v = \frac{W_m}{\max(f_v, 10^{-10})}, \qquad
+ * W_r = \frac{(100\,\sigma_r)^4}{V} + (100\,\sigma_r)^2
+ * \end{aligned}
+ * \f]
  */
 void Class_Filter_VQF::Calculate_Coefficient()
 {
@@ -379,6 +418,17 @@ void Class_Filter_VQF::Calculate_Coefficient()
 
 /**
  * @brief 更新陀螺仪零偏估计
+ *
+ * 静止时取 \f$H = I_3,\ \mathbf{e} = \boldsymbol{\omega}_{\mathrm{lp}} - \hat{\mathbf{b}}\f$；
+ * 运动时取 \f$H = \operatorname{LPF}(R_{6\mathrm{D}})\f$，误差 \f$\mathbf{e} = [-\hat{a}_{e,y}/\Delta t_a + \bar{b}_{e,x},\ \hat{a}_{e,x}/\Delta t_a + \bar{b}_{e,y},\ 0]^\top - H\hat{\mathbf{b}}\f$。
+ * 对角增噪 \f$P_{b,ii} \leftarrow P_{b,ii} + V\f$（不超过 \f$P_{\mathrm{init}}\f$）后执行卡尔曼更新并限幅：
+ * \f[
+ * \begin{aligned}
+ * K &= P_b H^\top \bigl(H P_b H^\top + \operatorname{diag}(\mathbf{r}_b)\bigr)^{-1} \\
+ * \hat{\mathbf{b}} &\leftarrow \operatorname{clip}\bigl(\hat{\mathbf{b}} + K\,\operatorname{clip}(\mathbf{e})\bigr), \qquad
+ * P_b \leftarrow P_b - K H P_b
+ * \end{aligned}
+ * \f]
  *
  * @param accel_earth 归一化后的地理系加速度
  */
@@ -535,6 +585,13 @@ Class_Quaternion_f32 Class_Filter_VQF::Normalize_Quaternion(
 
 /**
  * @brief 计算二阶Butterworth低通滤波器系数
+ *
+ * 当 \f$\tau \ge 0.5\Delta t\f$ 时，令 \f$f_c = \frac{\sqrt{2}}{2\pi\tau}\f$、\f$K = \tan(\pi f_c \Delta t)\f$、\f$D = K^2 + \sqrt{2}K + 1\f$：
+ * \f[
+ * b_0 = b_2 = \frac{K^2}{D}, \qquad b_1 = 2 b_0, \qquad
+ * a_1 = \frac{2(K^2 - 1)}{D}, \qquad a_2 = \frac{1 - \sqrt{2}K + K^2}{D}
+ * \f]
+ * 数组中以 `a[0]`、 `a[1]` 分别存储 \f$a_1\f$、\f$a_2\f$。
  */
 void Class_Filter_VQF::Calculate_Filter_Coefficient(float tau,
                                                     float d_t,
@@ -582,6 +639,16 @@ void Class_Filter_VQF::Reset_Filter_State(uint32_t length,
 
 /**
  * @brief 对向量各分量执行VQF二阶低通
+ *
+ * 启动阶段（\f$k\Delta t < \tau\f$）输出累计均值，满 \f$\tau\f$ 时按稳态初值
+ * \f$s_0 = y(1-b_0),\ s_1 = y(b_2-a_1)\f$ 初始化，随后按 Direct Form II Transposed 递推：
+ * \f[
+ * \begin{aligned}
+ * y[k] &= b_0 x[k] + s_0[k-1] \\
+ * s_0[k] &= b_1 x[k] - a_1 y[k] + s_1[k-1], \qquad
+ * s_1[k] = b_2 x[k] - a_2 y[k]
+ * \end{aligned}
+ * \f]
  */
 void Class_Filter_VQF::Filter_Vector(const float input[],
                                      uint32_t length,
@@ -636,6 +703,11 @@ void Class_Filter_VQF::Filter_Vector(const float input[],
 
 /**
  * @brief 计算三阶方阵的逆矩阵
+ *
+ * 当 \f$|\det(A)| > 10^{-12}\f$ 时按显式伴随矩阵求逆：
+ * \f[
+ * A^{-1} = \frac{1}{\det(A)}\,\operatorname{adj}(A)
+ * \f]
  */
 bool Class_Filter_VQF::Inverse_Matrix_3x3(
     const Class_Matrix_f32<3, 3> &input,

@@ -36,6 +36,17 @@ class Class_Filter_One_Euro
 
     inline void Set_Now(float now);
 
+    /**
+     * 令 \f$ f_s=1/\mathrm{d\_t},\ A(f)=1/(1+f_s/(2\pi f)) \f$。导数相对上次滤波输出计算；首个有效样本将输出对齐并清零导数。
+     * \f[
+     * \begin{aligned}
+     * d_k&=f_s(x_k-y_{k-1}) \\
+     * v_k&=v_{k-1}+A(f_d)(d_k-v_{k-1}) \\
+     * f_k&=f_{\min}+\beta |v_k| \\
+     * y_k&=y_{k-1}+A(f_k)(x_k-y_{k-1})
+     * \end{aligned}
+     * \f]
+     */
     void TIM_Calculate_PeriodElapsedCallback();
 
   protected:

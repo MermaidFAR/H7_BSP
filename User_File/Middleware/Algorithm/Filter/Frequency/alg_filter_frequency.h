@@ -43,6 +43,17 @@ enum Enum_Filter_Frequency_Window
     Filter_Frequency_Window_BLACKMAN,
 };
 
+/**
+ * 令 \f$ c=\cos(2\pi i/N) \f$，N 是阶数。非矩形窗端点直接赋值，Hamming 为 0.08，Hann 与 Blackman 为 0。
+ * \f[
+ * w_i=\begin{cases}
+ * 1,&\mathrm{Rectangular}\\
+ * 0.54-0.46c,&\mathrm{Hamming}\\
+ * 0.5-0.5c,&\mathrm{Hann}\\
+ * 0.42-0.5c+0.08(2c^2-1),&\mathrm{Blackman}
+ * \end{cases}
+ * \f]
+ */
 float Filter_Frequency_Window_Value(Enum_Filter_Frequency_Window window,
                                     uint32_t index, uint32_t order);
 
@@ -55,6 +66,15 @@ template <uint32_t Filter_Frequency_Order = 50>
 class Class_Filter_Frequency
 {
   public:
+    /**
+     * N 阶共 N+1 个系数。参考频率在低通、带阻时取零，高通时取 π，带通时取两截止角频率的中点。
+     * \f[
+     * \begin{aligned}
+     * G&=\sum_{i=0}^{\lfloor N/2\rfloor}(2-\mathbf{1}_{2i=N})c_i\cos[(i-N/2)\omega_r] \\
+     * h_i&=h_{N-i}=c_i/G,\qquad 0\le i\le\lfloor N/2\rfloor
+     * \end{aligned}
+     * \f]
+     */
     bool Init(float value_constrain_low = 0.0f, float value_constrain_high = 1.0f, Enum_Filter_Frequency_Type filter_frequency_type = Filter_Frequency_Type_LOWPASS, float frequency_low = 0.0f, float frequency_high = FREQUENCY_FILTER_DEFAULT_SAMPLING_FREQUENCY / 2.0f, float sampling_frequency = FREQUENCY_FILTER_DEFAULT_SAMPLING_FREQUENCY, Enum_Filter_Frequency_Window window = Filter_Frequency_Window_RECTANGULAR);
 
     void Reset();
@@ -63,6 +83,12 @@ class Class_Filter_Frequency
 
     inline void Set_Now(float now);
 
+    /**
+     * Signal_Flag 指向最旧样本。写入时若任一限幅端点非零，先将输入限制到配置区间。
+     * \f[
+     * y=\sum_{i=0}^{N}h_i\,\mathrm{Input\_Signal}[(\mathrm{Signal\_Flag}+i)\bmod(N+1)]
+     * \f]
+     */
     void TIM_Calculate_PeriodElapsedCallback();
 
   protected:
@@ -104,6 +130,17 @@ class Class_Filter_Frequency
     // 读写变量
 
     // 内部函数
+    /**
+     * 令 \f$ p=i-N/2,\ L(\omega)=(\omega/\pi)\operatorname{sinc}(p\omega) \f$，sinc 使用 Basic_Math_Sinc。截止角频率由 \f$ \omega=2\pi f/f_s \f$ 换算。
+     * \f[
+     * c_i=w_i\begin{cases}
+     * L(\omega_l),&\mathrm{LP}\\
+     * L(\pi)-L(\omega_h),&\mathrm{HP}\\
+     * L(\omega_h)-L(\omega_l),&\mathrm{BP}\\
+     * L(\pi)+L(\omega_l)-L(\omega_h),&\mathrm{BS}
+     * \end{cases}
+     * \f]
+     */
     float Calculate_Coefficient(uint32_t index, Enum_Filter_Frequency_Type type,
                                 float omega_low, float omega_high,
                                 Enum_Filter_Frequency_Window window) const;

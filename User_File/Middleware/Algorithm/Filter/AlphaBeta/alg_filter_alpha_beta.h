@@ -23,6 +23,18 @@
 class Class_Filter_Alpha_Beta
 {
   public:
+    /**
+     * 令 \f$ s=\mathrm{d\_t}/\tau \f$，小步长使用多项式以保持增益精度。
+     * \f[
+     * \begin{aligned}
+     * d&=\begin{cases}
+     * s[1-s(1/2-s(1/6-s/24))],&s<0.01\\
+     * 1-e^{-s},&s\ge0.01
+     * \end{cases} \\
+     * \alpha&=d(2-d),\qquad\beta=d^2
+     * \end{aligned}
+     * \f]
+     */
     bool Init(float tau, float d_t = 0.001f);
 
     bool Init_Gain(float alpha, float beta, float d_t = 0.001f);
@@ -35,8 +47,20 @@ class Class_Filter_Alpha_Beta
 
     void TIM_Calculate_PeriodElapsedCallback();
 
+    /**
+     * T 为本次 d_t；按时间常数配置时随 T 重算增益，直接配置增益时沿用原值。未建立状态时以测量初始化位置、速度置零。
+     * \f[
+     * \begin{aligned}
+     * p^-&=p+Tv,\qquad e=y-p^- \\
+     * p^+&=p^-+\alpha e,\qquad v^+=v+(\beta/T)e
+     * \end{aligned}
+     * \f]
+     */
     bool Update(float measurement, float d_t);
 
+    /**
+     * 有效预测时距内，\f$ p_{\rm pred}=p+v\,\Delta t \f$；无有效预测时返回当前位置。
+     */
     float Predict_Position(float delta_t) const;
 
     inline float Get_Out() const;

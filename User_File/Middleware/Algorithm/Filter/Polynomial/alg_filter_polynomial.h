@@ -29,6 +29,20 @@
 class Class_Filter_Polynomial
 {
   public:
+    /**
+     * N 个等间距点由旧到新编号，令 \f$ h=(N-1)/2,\ u_i=i-h,\ T=\mathrm{d\_t} \f$。阶数 m 决定参与投影的离散正交基。
+     * \f[
+     * \begin{aligned}
+     * B_0(u)&=1,\qquad B_1(u)=u \\
+     * B_2(u)&=u^2-(N^2-1)/12 \\
+     * B_3(u)&=u^3-u(3N^2-7)/20
+     * \end{aligned}
+     * \f]
+     * 第 d 阶导数权重在最新点 h 处求值。
+     * \f[
+     * C_{di}=T^{-d}\sum_{j=0}^{m}\frac{B_j^{(d)}(h)B_j(u_i)}{\sum_{\ell=0}^{N-1}B_j(u_\ell)^2}
+     * \f]
+     */
     bool Init(uint32_t window_size, float d_t = 0.001f,
               uint32_t polynomial_order = 2);
 
@@ -36,6 +50,13 @@ class Class_Filter_Polynomial
 
     inline void Set_Now(float now);
 
+    /**
+     * 窗口已满时，按从旧到新的顺序对相对最新测量的差值累加。
+     * \f[
+     * O_d=\mathbf{1}_{d=0}\,x_k+\sum_{i=0}^{N-1}C_{di}(x_{k-N+1+i}-x_k),\qquad 0\le d\le m
+     * \f]
+     * 未满窗时输出当前测量和零导数，超过配置阶数的导数始终为零。
+     */
     void TIM_Calculate_PeriodElapsedCallback();
 
     inline float Get_Out() const;

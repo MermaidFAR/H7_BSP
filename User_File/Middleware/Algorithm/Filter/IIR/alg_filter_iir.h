@@ -23,6 +23,14 @@
  * 使用匹配极点法计算系数:
  * y[k] = y[k-1] + alpha * (x[k] - y[k-1])
  * alpha = 1 - exp(-2 * PI * cutoff / sampling)
+ *
+ * 首个有效样本对齐输出。频率参数有效时令 \f$ f=\min(f_c,f_s/2) \f$，无效时取 \f$ \alpha=1 \f$。
+ * \f[
+ * \begin{aligned}
+ * \alpha&=1-e^{-2\pi f/f_s} \\
+ * y_k&=y_{k-1}+\alpha(x_k-y_{k-1})
+ * \end{aligned}
+ * \f]
  */
 class Class_Filter_IIR_First_Order
 {
@@ -60,6 +68,14 @@ class Class_Filter_IIR_First_Order
  * 使用归一化biquad直接I型结构:
  * y[k] = b0*x[k] + b1*x[k-1] + b2*x[k-2]
  *        - a1*y[k-1] - a2*y[k-2]
+ *
+ * 令 \f$ \omega=2\pi f_0/f_s,\ a=\sin(\omega)/(2Q),\ g=1/(1+a) \f$。配置无效时使用直通系数。
+ * \f[
+ * \begin{aligned}
+ * b_0&=b_2=g,\qquad b_1=a_1=-2g\cos\omega,\qquad a_2=(1-a)g \\
+ * y_k&=b_0x_k+b_1x_{k-1}+b_2x_{k-2}-a_1y_{k-1}-a_2y_{k-2}
+ * \end{aligned}
+ * \f]
  */
 class Class_Filter_IIR_Second_Order_Notch
 {
@@ -100,6 +116,15 @@ class Class_Filter_IIR_Second_Order_Notch
 
 /**
  * @brief Reusable, 二阶IIR低通滤波器
+ *
+ * 令 \f$ \omega=2\pi f_c/f_s,\ a=\sin(\omega)/(2Q),\ g=1/(1+a) \f$。配置无效时使用直通系数。
+ * \f[
+ * \begin{aligned}
+ * b_0&=b_2=g\sin^2(\omega/2),\qquad b_1=2b_0 \\
+ * a_1&=-2g\cos\omega,\qquad a_2=(1-a)g \\
+ * y_k&=b_0x_k+b_1x_{k-1}+b_2x_{k-2}-a_1y_{k-1}-a_2y_{k-2}
+ * \end{aligned}
+ * \f]
  */
 class Class_Filter_IIR_Second_Order_Low_Pass
 {

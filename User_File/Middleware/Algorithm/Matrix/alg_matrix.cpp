@@ -90,6 +90,13 @@ Class_Matrix_f32<3, 1> Namespace_ALG_Matrix::Axis_Z_3d()
  *
  * @param Angle 旋转角度, 单位弧度
  * @return Class_Matrix_f32<2, 2> 旋转矩阵
+ *
+ * \f[
+ * R(\theta)=\begin{bmatrix}
+ * \cos\theta&-\sin\theta\\
+ * \sin\theta&\cos\theta
+ * \end{bmatrix}
+ * \f]
  */
 Class_Matrix_f32<2, 2> Namespace_ALG_Matrix::From_Angle(float Angle)
 {
@@ -110,6 +117,11 @@ Class_Matrix_f32<2, 2> Namespace_ALG_Matrix::From_Angle(float Angle)
  * @param Angle 旋转角度, 单位弧度
  * @param Axis 旋转轴, 单位向量
  * @return Class_Matrix_f32<3, 3> 旋转矩阵
+ *
+ * 轴 a 按输入值直接使用；作为旋转轴时需为单位向量。叉乘矩阵满足 \f$ [a]_\times b=a\times b \f$。
+ * \f[
+ * R=I\cos\theta+(1-\cos\theta)aa^T+\sin\theta\,[a]_\times
+ * \f]
  */
 Class_Matrix_f32<3, 3> Namespace_ALG_Matrix::From_Axis_Angle(float Angle, const Class_Matrix_f32<3, 1> &Axis)
 {
@@ -136,6 +148,15 @@ Class_Matrix_f32<3, 3> Namespace_ALG_Matrix::From_Axis_Angle(float Angle, const 
  * @param Pitch 俯仰角, 单位弧度
  * @param Roll 横滚角, 单位弧度
  * @return Class_Matrix_f32<3, 3> 旋转矩阵
+ *
+ * 按 Yaw、Pitch、Roll 顺序输入弧度；c、s 分别表示对应整角的余弦和正弦。
+ * \f[
+ * R_z(\mathrm{Yaw})R_y(\mathrm{Pitch})R_x(\mathrm{Roll})=\begin{bmatrix}
+ * c_y c_p&c_y s_p s_r-s_y c_r&c_y s_p c_r+s_y s_r\\
+ * s_y c_p&s_y s_p s_r+c_y c_r&s_y s_p c_r-c_y s_r\\
+ * -s_p&c_p s_r&c_p c_r
+ * \end{bmatrix}
+ * \f]
  */
 Class_Matrix_f32<3, 3> Namespace_ALG_Matrix::From_Euler_Angle(float Yaw, float Pitch, float Roll)
 {
@@ -168,6 +189,15 @@ Class_Matrix_f32<3, 3> Namespace_ALG_Matrix::From_Euler_Angle(float Yaw, float P
  * @param Vector_1 向量1
  * @param Vector_2 向量2
  * @return Class_Matrix_f32<3, 1> 叉乘结果
+ *
+ * a 为 Vector_1，b 为 Vector_2，按 x、y、z 顺序写入列向量。
+ * \f[
+ * a\times b=\begin{bmatrix}
+ * a_y b_z-a_z b_y\\
+ * a_z b_x-a_x b_z\\
+ * a_x b_y-a_y b_x
+ * \end{bmatrix}
+ * \f]
  */
 Class_Matrix_f32<3, 1> Namespace_ALG_Matrix::Operator_Cross_3d(const Class_Matrix_f32<3, 1> &Vector_1, const Class_Matrix_f32<3, 1> &Vector_2)
 {
@@ -184,6 +214,8 @@ Class_Matrix_f32<3, 1> Namespace_ALG_Matrix::Operator_Cross_3d(const Class_Matri
  * @param Vector_1 向量1
  * @param Vector_2 向量2
  * @return float 叉乘结果
+ *
+ * 二维有向面积 \f$ a_x b_y-a_y b_x \f$。
  */
 float Namespace_ALG_Matrix::Operator_Cross_2d(const Class_Matrix_f32<2, 1> &Vector_1, const Class_Matrix_f32<2, 1> &Vector_2)
 {

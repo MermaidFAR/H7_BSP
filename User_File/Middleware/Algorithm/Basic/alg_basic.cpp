@@ -141,6 +141,11 @@ uint32_t Basic_Math_Endian_Reverse_32(void *Source, void *Destination)
  * @param Address 起始地址
  * @param Length 被加的数据的数量, 注意不是字节数
  * @return uint8_t 结果
+ *
+ * 以 Length 为 N，按元素位宽累加。
+ * \f[
+ * s=(\sum_{i=0}^{N-1}a_i)\bmod 2^8
+ * \f]
  */
 uint8_t Basic_Math_Sum_8(const uint8_t *Address, uint32_t Length)
 {
@@ -158,6 +163,11 @@ uint8_t Basic_Math_Sum_8(const uint8_t *Address, uint32_t Length)
  * @param Address 起始地址
  * @param Length 被加的数据的数量, 注意不是字节数
  * @return uint16_t 结果
+ *
+ * 以 Length 为 N，按元素位宽累加。
+ * \f[
+ * s=(\sum_{i=0}^{N-1}a_i)\bmod 2^{16}
+ * \f]
  */
 uint16_t Basic_Math_Sum_16(const uint16_t *Address, uint32_t Length)
 {
@@ -175,6 +185,11 @@ uint16_t Basic_Math_Sum_16(const uint16_t *Address, uint32_t Length)
  * @param Address 起始地址
  * @param Length 被加的数据的数量, 注意不是字节数
  * @return uint32_t 结果
+ *
+ * 以 Length 为 N，按元素位宽累加。
+ * \f[
+ * s=(\sum_{i=0}^{N-1}a_i)\bmod 2^{32}
+ * \f]
  */
 uint32_t Basic_Math_Sum_32(const uint32_t *Address, uint32_t Length)
 {
@@ -191,6 +206,14 @@ uint32_t Basic_Math_Sum_32(const uint32_t *Address, uint32_t Length)
  *
  * @param x 输入
  * @return float 输出
+ *
+ * 以弧度为自变量，\f$ \epsilon=\mathrm{FLT\_EPSILON} \f$。
+ * \f[
+ * y=\begin{cases}
+ * 1,& |x|\le 2\epsilon\\
+ * \sin(x)/x,& |x|>2\epsilon
+ * \end{cases}
+ * \f]
  */
 float Basic_Math_Sinc(float x)
 {
@@ -212,6 +235,14 @@ float Basic_Math_Sinc(float x)
  * @param Int_1 整型1
  * @param Int_2 整型2
  * @return 限幅后的整数，浮点输入无效或输入区间为空时返回 0。
+ *
+ * 浮点参数有限且两浮点端点相异时，先限制比例，再向零截断；无效参数返回零。
+ * \f[
+ * \begin{aligned}
+ * t&=\min(1,\max(0,(x-F_1)/(F_2-F_1))) \\
+ * y&=\operatorname{trunc}(I_1+t(I_2-I_1))
+ * \end{aligned}
+ * \f]
  */
 int32_t Basic_Math_Float_To_Int(float x, float Float_1, float Float_2, int32_t Int_1, int32_t Int_2)
 {
@@ -236,6 +267,14 @@ int32_t Basic_Math_Float_To_Int(float x, float Float_1, float Float_2, int32_t I
  * @param Float_1 浮点数1
  * @param Float_2 浮点数2
  * @return 映射后的浮点数，区间为空或输出端点无效时返回 0。
+ *
+ * 整数端点相异且浮点端点有限时允许外推，只在转换为 float 前限制输出；无效参数返回零。
+ * \f[
+ * \begin{aligned}
+ * v&=F_1+(F_2-F_1)(x-I_1)/(I_2-I_1) \\
+ * y&=\min(\mathrm{FLT\_MAX},\max(-\mathrm{FLT\_MAX},v))
+ * \end{aligned}
+ * \f]
  */
 float Basic_Math_Int_To_Float(int32_t x, int32_t Int_1, int32_t Int_2, float Float_1, float Float_2)
 {
@@ -270,6 +309,14 @@ bool Basic_Math_Is_Invalid_Float(float x)
  * @param x 传入数据
  * @param modulus 模数
  * @return 返回的归化数, 介于 ±modulus / 2 之间
+ *
+ * 对正周期 m，先取带符号余数，再平移到半开区间。
+ * \f[
+ * \begin{aligned}
+ * r&=\operatorname{fmod}(x+m/2,m) \\
+ * y&=r+m\,\mathbf{1}_{r<0}-m/2,\qquad y\in[-m/2,m/2)
+ * \end{aligned}
+ * \f]
  */
 float Basic_Math_Modulus_Normalization(float x, float modulus)
 {

@@ -9,6 +9,20 @@
 
 /* Private functions ---------------------------------------------------------*/
 
+/**
+ * @brief 计算临界阻尼二重极点对应的 \f$(\alpha, \beta)\f$ 增益
+ *
+ * 设 \f$s = \Delta t / \tau\f$，极点距离 \f$p = 1 - e^{-s}\f$（当 \f$s < 0.01\f$ 时使用 4 阶泰勒展开避免相减消去）：
+ * \f[
+ * \begin{aligned}
+ * p &= \begin{cases}
+ * s\left(1 - s\left(\tfrac{1}{2} - s\left(\tfrac{1}{6} - \tfrac{s}{24}\right)\right)\right), & s < 0.01 \\
+ * 1 - e^{-s}, & s \ge 0.01
+ * \end{cases} \\
+ * \alpha &= p(2 - p), \qquad \beta = p^2
+ * \end{aligned}
+ * \f]
+ */
 static void Alpha_Beta_Calculate_Gains(float tau, float d_t, float *alpha, float *beta)
 {
     const float step = d_t / tau;
@@ -119,6 +133,16 @@ bool Class_Filter_Alpha_Beta::Update(float measurement, float d_t)
     return (Update_State(measurement, d_t, alpha, beta / d_t));
 }
 
+/**
+ * @brief 执行一次常速度预测与残差校正
+ *
+ * \f[
+ * \begin{aligned}
+ * \hat{x}_{k|k-1} &= \hat{x}_{k-1} + \hat{v}_{k-1}\,\Delta t, \qquad r_k = z_k - \hat{x}_{k|k-1} \\
+ * \hat{x}_k &= \hat{x}_{k|k-1} + \alpha\,r_k, \qquad \hat{v}_k = \hat{v}_{k-1} + \frac{\beta}{\Delta t}\,r_k
+ * \end{aligned}
+ * \f]
+ */
 bool Class_Filter_Alpha_Beta::Update_State(float measurement, float d_t, float alpha, float velocity_gain)
 {
     if (!Initialized_Flag)
@@ -143,7 +167,13 @@ bool Class_Filter_Alpha_Beta::Update_State(float measurement, float d_t, float a
     return (true);
 }
 
-/** @brief 从最后估计时刻外推，非法步长或计算溢出时返回当前位置。 */
+/**
+ * @brief 从最后估计时刻外推，非法步长或计算溢出时返回当前位置。
+ *
+ * \f[
+ * \hat{x}(t_k + \Delta t) = \hat{x}_k + \hat{v}_k\,\Delta t
+ * \f]
+ */
 float Class_Filter_Alpha_Beta::Predict_Position(float delta_t) const
 {
     if (!Initialized_Flag || !isfinite(delta_t) || delta_t < 0.0f)

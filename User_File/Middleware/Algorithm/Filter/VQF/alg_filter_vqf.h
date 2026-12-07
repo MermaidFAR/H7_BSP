@@ -75,8 +75,35 @@ class Class_Filter_VQF
 
     void Reset();
 
+    /**
+     * 令 \f$ \omega=g-\hat b,\ n=\|\omega\|,\ h=n\,\mathrm{Gyro\_D\_T}/2 \f$。当 \f$ n>10^{-9} \f$ 时右乘角增量，四元数按 w、x、y、z 存储。
+     * \f[
+     * \begin{aligned}
+     * \delta q&=(\cos h,\ \omega\sin(h)/n) \\
+     * q_g^+&=\operatorname{normalize}(q_g\otimes\delta q)
+     * \end{aligned}
+     * \f]
+     */
     void Update_Gyro(const Class_Matrix_f32<3, 1> &gyro);
 
+    /**
+     * 先在陀螺积分坐标系低通，再用加速度四元数旋转并归一化得到单位方向 n。
+     * \f[
+     * \begin{aligned}
+     * v&=R(q_a)\operatorname{LPF}(R(q_g)a),\qquad n=v/\|v\| \\
+     * w&=\sqrt{\min(1,\max(0,(1+n_z)/2))} \\
+     * c&=\begin{cases}
+     * (w,n_y/(2w),-n_x/(2w),0),&w>10^{-6}\\
+     * (0,1,0,0),&w\le10^{-6}
+     * \end{cases} \\
+     * q_a^+&=\operatorname{normalize}(c\otimes q_a)
+     * \end{aligned}
+     * \f]
+     * 融合输出为 \f$ q_{6D}=\operatorname{normalize}(q_a^+\otimes q_g) \f$。若 v 的模非有限或不超过 \f$ 10^{-9} \f$，校正速率置零并返回。正常更新时速率为
+     * \f[
+     * \omega_c=\arccos(\min(1,\max(-1,n_z)))/T_a,\qquad T_a=\mathrm{Accel\_D\_T}
+     * \f]
+     */
     void Update_Accel(const Class_Matrix_f32<3, 1> &accel);
 
     /**
@@ -101,10 +128,23 @@ class Class_Filter_VQF
 
     inline Class_Matrix_f32<3, 1> Get_Bias_Estimate() const;
 
+    /**
+     * 由协方差绝对行和上界换算到 rad/s。
+     * \f[
+     * \sigma_b=\frac{\pi}{18000}\sqrt{\min(P_0,\max_i\sum_j|P_{ij}|)}
+     * \f]
+     */
     float Get_Bias_Sigma() const;
 
     inline bool Get_Rest_Detected() const;
 
+    /**
+     * 陀螺门限换算到 rad/s，加速度门限与测量同单位。分母非正时该分量返回 0。
+     * \f[
+     * d_g=\|g-\bar g\|/t_g,\qquad d_a=\|a-\bar a\|/t_a
+     * \f]
+     * 静止检测启用时，任一平方残差达到对应门限平方即清零计时；低通角速度任一分量的绝对值超过零偏限幅也清零。加速度残差合格时按 Accel_D_T 累计至 Rest_Min_Time。
+     */
     inline Class_Matrix_f32<2, 1> Get_Relative_Rest_Deviation() const;
 
     inline float Get_Last_Accel_Correction_Rate() const;
@@ -159,8 +199,35 @@ class Class_Filter_VQF
 
     /* 内部函数 --------------------------------------------------------------*/
 
+    /**
+     * 令 \f$ T_a=\mathrm{Accel\_D\_T} \f$，各 σ 配置单位为 deg/s，协方差使用百分之一 deg/s 的平方。
+     * \f[
+     * \begin{aligned}
+     * P_0&=(100\sigma_{\rm init})^2,\qquad V=100T_a/T_{\rm forget} \\
+     * C_i&=(100\sigma_i)^2,\qquad W_i=C_i^2/V+C_i,\quad i\in\{\rm motion,rest\} \\
+     * W_z&=W_{\rm motion}/\max(F_{\rm vertical},10^{-10})
+     * \end{aligned}
+     * \f]
+     */
     void Calculate_Coefficient();
 
+    /**
+     * 静止且启用静止估计时取 \f$ H=I,\ e=\bar g-\hat b,\ W=W_{\rm rest}I \f$。运动分支令 R 为校正后的 6D 旋转，n 为本拍校正前的单位重力方向。
+     * \f[
+     * \begin{aligned}
+     * H&=\operatorname{LPF}(R),\qquad l=\operatorname{LPF}((R\hat b)_{xy}) \\
+     * e&=(l_x-n_y/T_a,\ l_y+n_x/T_a,\ 0)^T-H\hat b \\
+     * W&=\operatorname{diag}(W_{\rm motion},W_{\rm motion},W_z)
+     * \end{aligned}
+     * \f]
+     * 各对角元小于初始协方差时先加过程噪声 V，得到先验 P。Π 表示按 Bias_Clip_Deg_S 换算成 rad/s 后逐轴对称限幅。
+     * \f[
+     * \begin{aligned}
+     * K&=PH^T(HPH^T+W)^{-1} \\
+     * \hat b^+&=\Pi(\hat b+K\Pi(e)),\qquad P^+=P-KHP
+     * \end{aligned}
+     * \f]
+     */
     void Update_Bias(const Class_Matrix_f32<3, 1> &accel_earth);
 
     static bool Vector_Is_Valid(const Class_Matrix_f32<3, 1> &vector);
@@ -168,6 +235,17 @@ class Class_Filter_VQF
     static Class_Quaternion_f32 Normalize_Quaternion(
         const Class_Quaternion_f32 &quaternion);
 
+    /**
+     * 低通时间常数小于半个采样周期时直通。否则根据时间常数预畸变，并归一化系数。
+     * \f[
+     * \begin{aligned}
+     * f_c&=\sqrt{2}/(2\pi\tau),\qquad c=\tan(\pi f_c T) \\
+     * D&=1+\sqrt{2}c+c^2 \\
+     * (b_0,b_1,b_2)&=(1,2,1)c^2/D \\
+     * (a_0,a_1)&=(2(c^2-1),1-\sqrt2 c+c^2)/D
+     * \end{aligned}
+     * \f]
+     */
     static void Calculate_Filter_Coefficient(float tau,
                                              float d_t,
                                              double b[3],
@@ -176,6 +254,15 @@ class Class_Filter_VQF
     static void Reset_Filter_State(uint32_t length,
                                    double state[]);
 
+    /**
+     * 启动时逐分量输出累计平均，样本数乘采样周期达到 τ 后以该均值初始化二阶滤波器。随后每个分量使用两项延迟状态。
+     * \f[
+     * \begin{aligned}
+     * y&=b_0x+s_0 \\
+     * s_0^+&=b_1x-a_0y+s_1,\qquad s_1^+=b_2x-a_1y
+     * \end{aligned}
+     * \f]
+     */
     static void Filter_Vector(const float input[],
                               uint32_t length,
                               float tau,

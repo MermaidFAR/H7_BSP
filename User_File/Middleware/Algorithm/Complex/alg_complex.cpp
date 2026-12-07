@@ -59,6 +59,11 @@ Class_Complex_f32 Namespace_ALG_Complex::Unit_Imaginary()
  * @brief 获取模长为1的旋转复数
  *
  * @param Angle 旋转角度, 单位: 弧度
+ *
+ * 按实部、虚部顺序构造单位复数，Angle 为弧度。
+ * \f[
+ * z=\cos\theta+i\sin\theta
+ * \f]
  */
 Class_Complex_f32 Namespace_ALG_Complex::Angle_Unit(float Angle)
 {
@@ -73,6 +78,11 @@ Class_Complex_f32 Namespace_ALG_Complex::Angle_Unit(float Angle)
  *
  * @param Modulus 复数模长
  * @param Angle 复数幅角
+ *
+ * 将 Modulus 直接乘到两分量上，角度以弧度计。
+ * \f[
+ * (a,b)=\big(r\cos\theta,\ r\sin\theta\big),\qquad z=a+ib
+ * \f]
  */
 Class_Complex_f32 Namespace_ALG_Complex::Polar(float Modulus, float Angle)
 {

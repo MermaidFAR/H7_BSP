@@ -63,6 +63,17 @@ class Class_SMC
 
     inline void Set_Model(float model);
 
+    /**
+     * Boundary 为边界层宽度 B，Model 为已知模型项 m。K 为零时直接令趋近项为零。
+     * \f[
+     * \begin{aligned}
+     * e&=r-y,\qquad \dot e=\dot r-\dot y,\qquad s=\dot e+\lambda e \\
+     * v&=\min(1,\max(-1,s/B)) \\
+     * u_*&=(\ddot r-m+\lambda\dot e+Ks+\eta v)/g
+     * \end{aligned}
+     * \f]
+     * 仅当 \f$ U=\mathrm{Out\_Max}>0 \f$ 时将 \f$ u_* \f$ 限制在 \f$ [-U,U] \f$。
+     */
     void TIM_Calculate_PeriodElapsedCallback();
 
   protected:

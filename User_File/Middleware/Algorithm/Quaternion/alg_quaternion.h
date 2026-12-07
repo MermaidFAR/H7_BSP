@@ -23,6 +23,16 @@
 /**
  * @brief Reusable, 四元数运算
  *
+ *
+ * 按 \f$ (w,x,y,z)=(w,\mathbf v) \f$ 存储，令 \f$ p=(s,\mathbf u) \f$。Self_Matrix 表示左乘 q。
+ * \f[
+ * \begin{aligned}
+ * q\otimes p&=(ws-\mathbf v^T\mathbf u,\ w\mathbf u+s\mathbf v+\mathbf v\times\mathbf u) \\
+ * \bar q&=(w,-\mathbf v),\qquad q^{-1}=\bar q/(w^2+\mathbf v^T\mathbf v) \\
+ * q/p&=q\otimes p^{-1}
+ * \end{aligned}
+ * \f]
+ * 逆或除法中的除数模平方等于零时，结果四个分量均为 NaN。
  */
 class Class_Quaternion_f32 : public Class_Matrix_f32<4, 1>
 {
@@ -227,14 +237,48 @@ class Class_Quaternion_f32 : public Class_Matrix_f32<4, 1>
 
     using Class_Matrix_f32<4, 1>::Get_Modulus;
 
+    /**
+     * 以下分量已归一化。返回顺序为 Yaw、Pitch、Roll；原始模平方不大于 Matrix_Compare_Epsilon 时返回零向量。
+     * \f[
+     * \begin{aligned}
+     * t&=2(wy-zx),\qquad \theta=\arcsin t \\
+     * \psi&=\operatorname{atan2}(2(wz+xy),1-2(y^2+z^2)) \\
+     * \phi&=\operatorname{atan2}(2(wx+yz),1-2(x^2+y^2))
+     * \end{aligned}
+     * \f]
+     * 当 \f$ |t|\ge1-10^{-6} \f$ 时改用奇异分支。
+     * \f[
+     * \begin{aligned}
+     * \psi&=\operatorname{atan2}(2(wz-xy),1-2(x^2+z^2)) \\
+     * \theta&=\operatorname{sgn}(t)\pi/2,\qquad \phi=0
+     * \end{aligned}
+     * \f]
+     */
     inline Class_Matrix_f32<3, 1> Get_Euler_Angle() const;
 
     using Class_Matrix_f32<4, 1>::Get_Normalization;
 
     inline Class_Matrix_f32<4, 4> Get_Self_Matrix() const;
 
+    /**
+     * 用归一化后的 \f$ q=(w,v) \f$ 构造 \f$ R=I+2w[v]_\times+2[v]_\times^2 \f$，其中 \f$ [v]_\times a=v\times a \f$。原始模平方不大于 Matrix_Compare_Epsilon 时返回单位阵。
+     */
     inline Class_Matrix_f32<3, 3> Get_Rotation_Matrix() const;
 
+    /**
+     * 模平方过小返回 \f$ (1,0,0,0) \f$。否则归一化并整体选符号使实部非负，将实部 w 夹到 [-1,1]。
+     * \f[
+     * \begin{aligned}
+     * h&=\sqrt{\max(0,1-w^2)},\qquad \alpha=2\arccos w \\
+     * (\mathbf a,\theta)&=\begin{cases}
+     * ((1,0,0),\alpha),&h\le\varepsilon\\
+     * (-\mathbf v/h,-\alpha),&h>\varepsilon,\ v_x<0\\
+     * (\mathbf v/h,\alpha),&\text{otherwise}
+     * \end{cases}
+     * \end{aligned}
+     * \f]
+     * 返回顺序为轴的 x、y、z 分量和有符号角，门限为 Matrix_Compare_Epsilon。
+     */
     inline Class_Matrix_f32<4, 1> Get_Axis_Angle() const;
 
   protected:
@@ -269,10 +313,34 @@ Class_Quaternion_f32 Unit_Imaginary_Z();
 
 Class_Quaternion_f32 From_Vector(const Class_Matrix_f32<3, 1> &Vector);
 
+/**
+ * 输入次序为 \f$ (\psi,\theta,\phi)=(\mathrm{Yaw},\mathrm{Pitch},\mathrm{Roll}) \f$，使用半角轴四元数的 Hamilton 积 \f$ q=q_z(\psi)\otimes q_y(\theta)\otimes q_x(\phi) \f$。
+ */
 Class_Quaternion_f32 From_Euler_Angle(const Class_Matrix_f32<3, 1> &Euler_Angle);
 
+/**
+ * 正迹分支以实部为主元，R 的行列从零开始编号。
+ * \f[
+ * \begin{aligned}
+ * s&=2\sqrt{1+\operatorname{tr}R},\qquad w=s/4 \\
+ * (x,y,z)&=(R_{21}-R_{12},R_{02}-R_{20},R_{10}-R_{01})/s
+ * \end{aligned}
+ * \f]
+ * 非正迹时取最大对角元 i（并列优先 x、再 y），j、k 为后续循环下标。
+ * \f[
+ * \begin{aligned}
+ * s&=2\sqrt{1+R_{ii}-R_{jj}-R_{kk}},\qquad v_i=s/4 \\
+ * w&=(R_{kj}-R_{jk})/s \\
+ * v_j&=(R_{ij}+R_{ji})/s,\qquad v_k=(R_{ik}+R_{ki})/s
+ * \end{aligned}
+ * \f]
+ * 无效输入或主元尺度未通过检查时返回单位实四元数。
+ */
 Class_Quaternion_f32 From_Rotation_Matrix(const Class_Matrix_f32<3, 3> &Rotation_Matrix);
 
+/**
+ * \f$ q=(\cos(\theta/2),\,\mathbf a\sin(\theta/2)) \f$；轴向量按传入值使用。
+ */
 Class_Quaternion_f32 From_Axis_Angle(const Class_Matrix_f32<3, 1> &Axis, float Angle);
 } // namespace Namespace_ALG_Quaternion
 

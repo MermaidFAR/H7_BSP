@@ -88,6 +88,15 @@ class Class_LQR
         X_Now = state;
     }
 
+    /**
+     * 误差为参考减实测。按控制通道独立限幅，反馈向量非有限时以零向量代入同一限幅。
+     * \f[
+     * \begin{aligned}
+     * v&=K(x_{\rm ref}-x_{\rm now}) \\
+     * u_i&=\min(U_{\max,i},\max(U_{\min,i},v_i))
+     * \end{aligned}
+     * \f]
+     */
     bool TIM_Calculate_PeriodElapsedCallback()
     {
         Out = K * (X_Ref - X_Now);

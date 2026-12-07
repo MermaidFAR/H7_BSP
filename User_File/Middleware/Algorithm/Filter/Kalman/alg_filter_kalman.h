@@ -72,8 +72,28 @@ class Class_Filter_Kalman
 
     void Init(const Class_Matrix_f32<State_Dimension, State_Dimension> &matrix_a, const Class_Matrix_f32<State_Dimension, Input_Dimension> &matrix_b, const Class_Matrix_f32<Measurement_Dimension, State_Dimension> &matrix_h, const Class_Matrix_f32<State_Dimension, State_Dimension> &matrix_q, const Class_Matrix_f32<Measurement_Dimension, Measurement_Dimension> &matrix_r, const Class_Matrix_f32<State_Dimension, State_Dimension> &matrix_p = Namespace_ALG_Matrix::Identity<State_Dimension, State_Dimension>(), const Class_Matrix_f32<State_Dimension, 1> &vector_x = Namespace_ALG_Matrix::Zero<State_Dimension, 1>(), const Class_Matrix_f32<Input_Dimension, 1> &matrix_u = Namespace_ALG_Matrix::Zero<Input_Dimension, 1>());
 
+    /**
+     * 使用本拍输入和上一状态，预测结果同时写入 Prior 和当前状态。
+     * \f[
+     * \begin{aligned}
+     * x^-&=Ax+Bu \\
+     * P^-&=APA^T+Q
+     * \end{aligned}
+     * \f]
+     */
     void TIM_Predict_PeriodElapsedCallback();
 
+    /**
+     * 使用已保存的先验和本拍测量，按 Joseph 形式校正协方差。
+     * \f[
+     * \begin{aligned}
+     * S&=HP^-H^T+R,\qquad K=P^-H^T S^{-1} \\
+     * x^+&=x^-+K(z-Hx^-),\qquad M=I-KH \\
+     * P^+&=MP^-M^T+KRK^T
+     * \end{aligned}
+     * \f]
+     * 求逆失败或候选状态、协方差非有限时，增益置零并返回 false。
+     */
     bool TIM_Update_PeriodElapsedCallback();
 
   protected:

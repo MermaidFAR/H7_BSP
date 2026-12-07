@@ -39,6 +39,15 @@
  *     (void)last_u;
  * }
  * @endcode
+ *
+ * 令 \f$ T=\mathrm{D\_T},\ d=1-e^{-\omega_o T} \f$，u 为上一拍实际输入，y 为本拍测量。
+ * \f[
+ * \begin{aligned}
+ * p&=Z_1+T(Z_2+b_0u),\qquad e=y-p \\
+ * Z_1^+&=p+d(2-d)e \\
+ * Z_2^+&=Z_2+(d^2/T)e,\qquad c=Z_2^+/b_0
+ * \end{aligned}
+ * \f]
  */
 class Class_ESO_First_Order
 {
@@ -124,6 +133,17 @@ class Class_ESO_Second_Order
     void TIM_Calculate_PeriodElapsedCallback();
 
     bool Try_Reset(float initial_y, float initial_dy);
+    /**
+     * 令 \f$ T=\mathrm{D\_T},\ d=1-e^{-\omega_o T},\ a=1-d,\ h=d/T \f$。
+     * \f[
+     * \begin{aligned}
+     * \Delta v&=T(Z_3+b_0u),\qquad p=Z_1+T(Z_2+\Delta v/2) \\
+     * e&=y-p,\qquad Z_1^+=p+d(1+a+a^2)e \\
+     * Z_2^+&=Z_2+\Delta v+\tfrac32 h d(1+a)e \\
+     * Z_3^+&=Z_3+h^2 d e,\qquad c=Z_3^+/b_0
+     * \end{aligned}
+     * \f]
+     */
     bool Update(float measurement, float applied_input);
 
     float Get_Position() const

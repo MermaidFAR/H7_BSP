@@ -67,6 +67,17 @@ bool PowerControl::Set_Input(const PowerControlInput_t *input)
     return true;
 }
 
+/**
+ * @brief 周期功率预测与统一力矩缩放
+ *
+ * 设 \f$a = k_c \sum_i \tau_i^2\f$、\f$b = \sum_i \max(0, \tau_i \omega_i)\f$、
+ * \f$P_{\mathrm{base}} = P_0 + k_f \sum_i |\omega_i|\f$、\f$P_{\mathrm{rem}} = P_{\mathrm{avail}} - P_{\mathrm{base}}\f$，
+ * 超功率时取有理化正根并限幅至 \f$[0, 1]\f$：
+ * \f[
+ * s = \operatorname{clip}_{[0, 1]}\!\left(\frac{2 P_{\mathrm{rem}}}{b + \sqrt{b^2 + 4 a P_{\mathrm{rem}}}}\right), \qquad
+ * \hat{P} = P_{\mathrm{base}} + b\,s + a\,s^2
+ * \f]
+ */
 bool PowerControl::TIM_Calculate_PeriodElapsedCallback()
 {
     if (!Initialized || !Input_Ready)
@@ -137,6 +148,15 @@ PowerControlOutput_t PowerControl::Get_Output() const
     return Output;
 }
 
+/**
+ * @brief 在线方向遗忘 RLS 损耗系数辨识
+ *
+ * \f[
+ * y = P_{\mathrm{meas}} - P_0 - \sum_{i=1}^{N} \tau_i \omega_i, \qquad
+ * \boldsymbol{\phi} = \begin{bmatrix} \sum_{i=1}^{N} |\omega_i| \\ \sum_{i=1}^{N} \tau_i^2 \end{bmatrix}, \qquad
+ * \hat{\boldsymbol{\theta}} = \begin{bmatrix} \hat{k}_f \\ \hat{k}_c \end{bmatrix}
+ * \f]
+ */
 bool PowerControl::Update_Identification(float measured_power_w,
                                          const float *actual_torque_nm,
                                          const float *speed_rad_s)

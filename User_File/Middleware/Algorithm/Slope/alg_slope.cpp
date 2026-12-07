@@ -41,6 +41,22 @@ void Class_Slope::Init(float increase_value, float decrease_value, Enum_Slope_Fi
 /**
  * @brief 斜坡函数调整值, 计算周期取决于调用者
  *
+ * 通常从规划值 x 起步。REAL 模式且实测值在规划值与目标之间（含端点）时，改以实测值为 x。
+ * \f[
+ * \begin{aligned}
+ * r&=\mathrm{Target}-x \\
+ * h&=\begin{cases}
+ * \mathrm{Decrease\_Value},& (r>0,\ x<0)\ \lor\ (r<0,\ x>0)\\
+ * \mathrm{Increase\_Value},&\text{otherwise}
+ * \end{cases} \\
+ * x^+&=\begin{cases}
+ * x+h,&r>0,\ r>h\\
+ * x-h,&r<0,\ -r>h\\
+ * \mathrm{Target},&\text{otherwise}
+ * \end{cases}
+ * \end{aligned}
+ * \f]
+ * 每拍写回有限的结果作为 Out 与 Now_Planning；两种步长均按每次调用计。
  */
 void Class_Slope::TIM_Calculate_PeriodElapsedCallback()
 {

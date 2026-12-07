@@ -39,6 +39,24 @@ class Class_Fuzzy_Sugeno
   public:
     bool Init(const Struct_Fuzzy_Sugeno_Config &config);
 
+    /**
+     * 设两轴节点分别为 a、b，x、y 为两个输入。取相邻区间内的比例，越界时使用最近区间并将比例限制到 [0,1]。
+     * \f[
+     * \begin{aligned}
+     * u&=\min(1,\max(0,(x-a_i)/(a_{i+1}-a_i))) \\
+     * v&=\min(1,\max(0,(y-b_j)/(b_{j+1}-b_j)))
+     * \end{aligned}
+     * \f]
+     * 第 k 个输出的四条规则按输出下标最快的顺序存储。
+     * \f[
+     * \begin{aligned}
+     * R_{ijk}&=\mathrm{Rule\_Table}[(iN_2+j)N_o+k] \\
+     * L&=(1-u)R_{ijk}+uR_{i+1,j,k} \\
+     * H&=(1-u)R_{i,j+1,k}+uR_{i+1,j+1,k} \\
+     * y_k&=(1-v)L+vH
+     * \end{aligned}
+     * \f]
+     */
     bool Calculate(float input_1, float input_2, float *out) const;
 
     inline uint16_t Get_Output_Count() const;

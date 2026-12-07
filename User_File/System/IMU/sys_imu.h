@@ -29,6 +29,14 @@
  * @details
  * 必须在Class_BMI088::Init()之前调用。该函数只写入配置，便于在一个位置调整
  * 采样周期、姿态修正速度、零偏估计和静止判定策略。
+ *
+ * 此处配置的是 VQF 的两个离散步长。陀螺积分和抽取后的加速度修正具有各自的更新频率。
+ * \f[
+ * \begin{aligned}
+ * T_g&=0.0005\,\mathrm{s},\qquad f_g=1/T_g=2000\,\mathrm{Hz} \\
+ * T_a&=0.004\,\mathrm{s},\qquad f_a=1/T_a=250\,\mathrm{Hz}
+ * \end{aligned}
+ * \f]
  */
 void System_IMU_Configure();
 

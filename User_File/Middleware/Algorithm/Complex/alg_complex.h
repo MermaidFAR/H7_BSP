@@ -23,6 +23,14 @@
 /**
  * @brief Reusable, 复数运算, 由于不涉及批处理因此用硬算版本即可
  *
+ *
+ * 按实部、虚部存储 \f$ z=a+ib,\ t=c+id \f$。令 \f$ \varepsilon=\mathrm{Matrix\_Compare\_Epsilon} \f$，除数模平方不大于该值时返回被除数。
+ * \f[
+ * \begin{aligned}
+ * zt&=(ac-bd)+i(ad+bc) \\
+ * z/t&=\frac{ac+bd+i(bc-ad)}{c^2+d^2},\qquad c^2+d^2>\varepsilon
+ * \end{aligned}
+ * \f]
  */
 class Class_Complex_f32 : public Class_Matrix_f32<2, 1>
 {
@@ -158,6 +166,9 @@ class Class_Complex_f32 : public Class_Matrix_f32<2, 1>
 
     inline Class_Complex_f32 Get_Conjugate() const;
 
+    /**
+     * \f$ \bar z=a-ib,\ z^{-1}=\bar z/(a^2+b^2) \f$；模平方不大于 Matrix_Compare_Epsilon 时逆返回 \f$ 1+0i \f$。
+     */
     inline Class_Complex_f32 Get_Inverse() const;
 
     using Class_Matrix_f32<2, 1>::Get_Modulus;
@@ -168,6 +179,15 @@ class Class_Complex_f32 : public Class_Matrix_f32<2, 1>
 
     inline Class_Matrix_f32<2, 2> Get_Self_Matrix() const;
 
+    /**
+     * Self_Matrix 是左乘矩阵 M；Rotation_Matrix 去掉模长，模平方不大于 Matrix_Compare_Epsilon 时返回单位阵。
+     * \f[
+     * M=\begin{bmatrix}
+     * a&-b\\
+     * b&a
+     * \end{bmatrix},\qquad R=M/\sqrt{a^2+b^2}
+     * \f]
+     */
     inline Class_Matrix_f32<2, 2> Get_Rotation_Matrix() const;
 
   protected:
@@ -198,6 +218,9 @@ Class_Complex_f32 Unit_Imaginary();
 
 Class_Complex_f32 Angle_Unit(float Angle);
 
+/**
+ * \f$ z=r(\cos\theta+i\sin\theta) \f$，Angle_Unit 取 \f$ r=1 \f$，Get_Angle 返回 \f$ \operatorname{atan2}(b,a) \f$。
+ */
 Class_Complex_f32 Polar(float Modulus, float Angle);
 } // namespace Namespace_ALG_Complex
 

@@ -19,6 +19,16 @@ bool Class_LESO_Second_Order::Update(float measurement, float applied_input)
     return ESO.Update(measurement, applied_input);
 }
 
+/**
+ * 令 \f$ T=\mathrm{d\_t},\ s=\omega T,\ a=e^{-s} \f$。位置增益 g 在小步长分支使用四次多项式。
+ * \f[
+ * g=\begin{cases}
+ * s^2[1/2-s(1/3-s/8)],&s<0.01\\
+ * -\operatorname{expm1}(-s)-sa,&s\ge0.01
+ * \end{cases}
+ * \f]
+ * 从速度到位置的系数为 \f$ Ta \f$，速度校正增益为 \f$ \omega sa \f$，旧速度保留系数为 \f$ a-sa \f$。
+ */
 bool Class_TD::Init(float omega, float d_t)
 {
     if (!isfinite(omega) || omega <= 0.0f || !isfinite(d_t) || d_t <= 0.0f)
@@ -61,6 +71,15 @@ bool Class_TD::Reset(float position)
     return true;
 }
 
+/**
+ * 以本拍目标 r 减旧位置 p 计算误差；两个候选状态均使用旧速度 v。g、s、a 为 Init 配置的增益、带宽步长和极点。
+ * \f[
+ * \begin{aligned}
+ * e&=r-p,\qquad p^+=p+(ge+Tav) \\
+ * v^+&=(a-sa)v+\omega sa e
+ * \end{aligned}
+ * \f]
+ */
 bool Class_TD::Update(float target)
 {
     const float error = target - Position;
@@ -75,6 +94,15 @@ bool Class_TD::Update(float target)
     return true;
 }
 
+/**
+ * 由闭环带宽和周期计算位置与速度反馈增益，二者均已包含输入增益的倒数。
+ * \f[
+ * \begin{aligned}
+ * T&=\mathrm{d\_t},\qquad d=-\operatorname{expm1}(-\omega_c T),\qquad h=d/T \\
+ * K_p&=(h/b_0)h,\qquad K_v=(h/b_0)(2-d/2)
+ * \end{aligned}
+ * \f]
+ */
 bool Class_LADRC_Second_Order::Init(float b0, float omega_o, float omega_c, float out_max, float d_t)
 {
     if (!isfinite(b0) || b0 == 0.0f || !isfinite(omega_c) || omega_c <= 0.0f ||
@@ -125,6 +153,16 @@ bool Class_LADRC_Second_Order::TIM_Calculate_PeriodElapsedCallback(float measure
     return TIM_Calculate_PeriodElapsedCallback(measurement, Out);
 }
 
+/**
+ * 用上一拍实际输入和本拍测量更新 ESO 后，按新观测量计算并限幅；单参数重载将上一拍 Out 作为实际输入。
+ * \f[
+ * \begin{aligned}
+ * u_*&=K_p(r_p-Z_1)+K_v(r_v-Z_2)-Z_3/b_0 \\
+ * u&=\min(U,\max(-U,u_*)),\qquad U=\mathrm{Out\_Max}
+ * \end{aligned}
+ * \f]
+ * 观测更新失败或指令非有限时，本拍输出为零。
+ */
 bool Class_LADRC_Second_Order::TIM_Calculate_PeriodElapsedCallback(float measurement, float applied_input)
 {
     if (!Observer.Update(measurement, applied_input))

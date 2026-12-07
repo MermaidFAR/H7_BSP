@@ -40,6 +40,11 @@ bool Class_Trajectory::Init(float velocity_max, float acceleration_max,
 /**
  * @brief 对齐合法初始状态; 运动中 Reset 后默认保持该速度并将加速度平滑收至零
  * @return 失败时保留原状态和轨迹
+ *
+ * 初始速度和加速度各自受限，另检查以最大反向 jerk 把当前加速度收回零时的速度。
+ * \f[
+ * v_{\rm peak}=v+\frac{a|a|}{2J_{\max}},\qquad |v_{\rm peak}|\le V_{\max}
+ * \f]
  */
 bool Class_Trajectory::Reset(float position, float velocity, float acceleration)
 {
@@ -119,6 +124,15 @@ bool Class_Trajectory::Set_Target_Velocity(float velocity)
     return (true);
 }
 
+/**
+ * 以段起点状态求段内时刻 t 的状态；j 是本段恒定 jerk。
+ * \f[
+ * \begin{aligned}
+ * p(t)&=p_0+t\big(v_0+t(a_0/2+tj/6)\big) \\
+ * v(t)&=v_0+t(a_0+tj/2),\qquad a(t)=a_0+tj
+ * \end{aligned}
+ * \f]
+ */
 Class_Trajectory::Struct_State Class_Trajectory::Integrate(
     const Struct_State *state, double jerk, double time)
 {
@@ -132,6 +146,18 @@ Class_Trajectory::Struct_State Class_Trajectory::Integrate(
 
 /**
  * @brief 从任意合法 v/a 过渡到目标速度及零加速度, 最多三个恒 jerk 段
+ *
+ * 令 \f$ J=J_{\max},\ \Delta=v_{\rm target}-v,\ d=1 \f$ 当 \f$ \Delta\ge a|a|/(2J) \f$，否则 d 为 −1。三个段的 jerk 依次为 dJ、0、−dJ。
+ * \f[
+ * \begin{aligned}
+ * b&=\sqrt{\max(0,dJ\Delta+a^2/2)},\qquad c=\min(b,A_{\max}) \\
+ * t_1&=\max(0,(c-da)/J),\qquad t_3=c/J \\
+ * t_2&=\begin{cases}
+ * 0,&b\le A_{\max}\\
+ * \max(0,[d\Delta-(c^2-a^2/2)/J]/c),&b>A_{\max}
+ * \end{cases}
+ * \end{aligned}
+ * \f]
  */
 void Class_Trajectory::Build_Velocity(double velocity, double acceleration,
                                       double target, Struct_Segment segment[3]) const
@@ -158,6 +184,12 @@ void Class_Trajectory::Build_Velocity(double velocity, double acceleration,
     segment[2].Jerk = -direction * Jerk_Max;
 }
 
+/**
+ * 先用三段过渡到中间速度 v，段下标 3 将加速度置零并匀速巡航，再用三段减速至零。D(v) 表示同一中间速度、零巡航时的位移。
+ * \f[
+ * \Delta p=D(v)+v\,t_{\rm cruise}
+ * \f]
+ */
 double Class_Trajectory::Build_Position(double middle_velocity, double cruise_time,
                                         Struct_Profile *profile) const
 {
@@ -180,6 +212,19 @@ double Class_Trajectory::Build_Position(double middle_velocity, double cruise_ti
     return (state.Position);
 }
 
+/**
+ * 令 Δp 为目标减当前位置，D(v) 为中间速度 v 对应的无巡航位移。达到正、负速度边界对应的位移时，分别使用以下巡航时间。
+ * \f[
+ * t_{\rm cruise}=\begin{cases}
+ * (\Delta p-D(V_{\max}))/V_{\max},&\Delta p\ge D(V_{\max})\\
+ * (D(-V_{\max})-\Delta p)/V_{\max},&\Delta p\le D(-V_{\max})
+ * \end{cases}
+ * \f]
+ * 区间内先试零中间速度，再按需要二分。若已达迭代或浮点精度边界且所选 v 非零，剩余位移由匀速段补足。
+ * \f[
+ * t_{\rm cruise}=(\Delta p-D(v))/v
+ * \f]
+ */
 bool Class_Trajectory::Plan_Position(Struct_Profile *profile) const
 {
     double distance = Target - State.Position;
@@ -246,6 +291,12 @@ bool Class_Trajectory::Plan_Position(Struct_Profile *profile) const
     return (Check_Profile(profile, distance));
 }
 
+/**
+ * 三段从相对位置零开始积分；末位置由段位移叠加回当前绝对位置，末速度设为目标速度。
+ * \f[
+ * p_{\rm end}=p_0+\sum_{i=0}^2\Delta p_i,\qquad v_{\rm end}=v_{\rm target}
+ * \f]
+ */
 bool Class_Trajectory::Plan_Velocity(Struct_Profile *profile) const
 {
     Build_Velocity(State.Velocity, State.Acceleration, Target, profile->Segment);
@@ -260,6 +311,19 @@ bool Class_Trajectory::Plan_Velocity(Struct_Profile *profile) const
     return (Check_Profile(profile, state.Position));
 }
 
+/**
+ * 每段检查终点，恒 jerk 段还检查段内速度极值；令 t 为段时长，a₀ 为段初加速度。
+ * \f[
+ * t_*=-a_0/j,\qquad j\ne0,\quad 0<t_*<t
+ * \f]
+ * 令 D 为待核对的总位移。终点的位移、速度与加速度须同时满足
+ * \f[
+ * \begin{aligned}
+ * |\Delta p-D|&\le10^{-9}(1+|D|) \\
+ * |v-v_{\rm end}|&\le10^{-10}V_{\max},\qquad |a|\le10^{-10}A_{\max}
+ * \end{aligned}
+ * \f]
+ */
 bool Class_Trajectory::Check_Profile(const Struct_Profile *profile, double distance) const
 {
     Struct_State state = {0.0, State.Velocity, State.Acceleration};
@@ -306,6 +370,17 @@ bool Class_Trajectory::Check_Profile(const Struct_Profile *profile, double dista
             fabs(state.Acceleration) <= acceleration_tolerance);
 }
 
+/**
+ * 每次以 D_T 为剩余时长。跨段时逐段扣除尚余时长，按段起点和该段经过的总时间求值。
+ * \f[
+ * t_{\rm available}=t_{\rm duration}-t_{\rm elapsed}
+ * \f]
+ * 走完全部段后对齐已验证的终态，剩余时间按末速度外推。
+ * 新到达末段时以末位置起算；已在末段之后的调用从当前 State.Position 继续累加。
+ * \f[
+ * p^+=p+v_{\rm end}\,t_{\rm remaining},\qquad v^+=v_{\rm end},\quad a^+=0
+ * \f]
+ */
 void Class_Trajectory::Advance()
 {
     double remaining = D_T;
@@ -339,6 +414,9 @@ void Class_Trajectory::Advance()
     State.Position += State.Velocity * remaining;
 }
 
+/**
+ * 目标改变时，从当前 \f$ (p,v,a) \f$ 重新规划。已初始化的每次调用均由 Advance 推进 \f$ T=\mathrm{D\_T} \f$；候选规划失败时沿原轨迹继续推进。
+ */
 Enum_Trajectory_Status Class_Trajectory::TIM_Calculate_PeriodElapsedCallback()
 {
     if (Status == TRAJECTORY_UNINITIALIZED)

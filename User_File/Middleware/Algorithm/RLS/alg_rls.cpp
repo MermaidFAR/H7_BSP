@@ -9,6 +9,18 @@
 #include <math.h>
 
 // 对称矩阵的 Cholesky 分解 P = L Lᵀ。
+/**
+ * 按行计算下三角因子，从对称矩阵的上三角取值。对角余量必须有限且严格为正。
+ * \f[
+ * \begin{aligned}
+ * t&=P_{ji}-\sum_{k=0}^{j-1}L_{ik}L_{jk},\qquad 0\le j\le i \\
+ * L_{ij}&=\begin{cases}
+ * \sqrt{t},&i=j\\
+ * t/L_{jj},&i>j
+ * \end{cases}
+ * \end{aligned}
+ * \f]
+ */
 static bool RLS_Cholesky(const double matrix[][RLS_MAX_DIMENSION],
                          double lower[][RLS_MAX_DIMENSION], uint8_t dimension)
 {
@@ -78,6 +90,24 @@ bool Class_RLS::Update_Directional(const float *features, float measurement)
     return Update_Sample(features, measurement, true);
 }
 
+/**
+ * 令 φ 为 features，y 为 measurement，λ 为遗忘因子，p₀ 为 Initial_Covariance。通常取先验 \f$ P_*=P \f$。仅在方向遗忘模式且满足以下激励门限时膨胀先验。
+ * \f[
+ * \begin{aligned}
+ * \lambda&<1,\qquad p_0\|\phi\|^2\ge1-\lambda \\
+ * Lz&=\phi,\qquad LL^T=P \\
+ * P_*&=P+\frac{1-\lambda}{\lambda}\frac{\phi\phi^T}{z^Tz}
+ * \end{aligned}
+ * \f]
+ * 均匀遗忘取 \f$ \lambda_{\rm update}=\lambda \f$，方向遗忘取 \f$ \lambda_{\rm update}=1 \f$。候选参数和协方差通过检查后一起写回。
+ * \f[
+ * \begin{aligned}
+ * v&=P_*\phi,\qquad d=\lambda_{\rm update}+\phi^Tv \\
+ * \theta^+&=\theta+v(y-\phi^T\theta)/d \\
+ * P^+&=\big[(P_*+P_*^T)/2-vv^T/d\big]/\lambda_{\rm update}
+ * \end{aligned}
+ * \f]
+ */
 bool Class_RLS::Update_Sample(const float *features, float measurement, bool directional)
 {
     if (!Initialized_Flag || features == NULL || !isfinite(measurement))
@@ -208,6 +238,9 @@ bool Class_RLS::Update_Sample(const float *features, float measurement, bool dir
     return (true);
 }
 
+/**
+ * 有效维数内恢复 \f$ \theta=\theta_0,\ P=p_0 I \f$；超出该维数的协方差行列置零。
+ */
 void Class_RLS::Reset()
 {
     if (!Initialized_Flag)

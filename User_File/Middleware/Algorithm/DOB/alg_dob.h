@@ -36,6 +36,16 @@ class Class_DOB_First_Order
 
     inline void Set_Input(float input);
 
+    /**
+     * 令 \f$ T=\mathrm{d\_t},\ g=\mathrm{gain},\ \tau=\mathrm{time\_constant} \f$，f 为 filter_frequency，F 为 Filter_Out，u 为本次计算使用的 Input。
+     * \f[
+     * \begin{aligned}
+     * \alpha&=1-e^{-2\pi fT},\qquad D=\alpha/[g(1-e^{-T/\tau})] \\
+     * F_k&=F_{k-1}+D(y_k-y_{k-1})+\alpha(y_{k-1}/g-u-F_{k-1}) \\
+     * O_k&=O_{k-1}+\alpha(F_k-O_{k-1})
+     * \end{aligned}
+     * \f]
+     */
     void TIM_Calculate_PeriodElapsedCallback();
 
   protected:

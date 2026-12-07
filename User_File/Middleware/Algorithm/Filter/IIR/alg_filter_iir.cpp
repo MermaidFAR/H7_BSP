@@ -25,6 +25,11 @@
 /**
  * @brief 初始化一阶IIR低通滤波器
  *
+ * 匹配极点指数平滑系数（\f$f_c\f$ 限幅至 \f$[0,\ f_s/2]\f$）：
+ * \f[
+ * \alpha = 1 - \exp\!\left(-\frac{2\pi f_c}{f_s}\right) \in [0, 1]
+ * \f]
+ *
  * @param cutoff_frequency 截止频率, Hz
  * @param sampling_frequency 采样频率, Hz
  */
@@ -56,6 +61,10 @@ void Class_Filter_IIR_First_Order::Init(
 
 /**
  * @brief 执行一次一阶IIR低通滤波
+ *
+ * \f[
+ * y[k] = y[k-1] + \alpha\bigl(x[k] - y[k-1]\bigr)
+ * \f]
  */
 void Class_Filter_IIR_First_Order::TIM_Calculate_PeriodElapsedCallback()
 {
@@ -69,6 +78,13 @@ void Class_Filter_IIR_First_Order::TIM_Calculate_PeriodElapsedCallback()
 
 /**
  * @brief 初始化二阶IIR陷波滤波器
+ *
+ * 设 \f$\omega_0 = 2\pi f_0 / f_s\f$、\f$\alpha = \sin\omega_0 / (2Q)\f$、\f$a_0 = 1 + \alpha\f$：
+ * \f[
+ * b_0 = b_2 = \frac{1}{a_0}, \qquad
+ * b_1 = a_1 = \frac{-2\cos\omega_0}{a_0}, \qquad
+ * a_2 = \frac{1 - \alpha}{a_0}
+ * \f]
  *
  * @param center_frequency 陷波中心频率, Hz
  * @param sampling_frequency 采样频率, Hz
@@ -121,6 +137,10 @@ void Class_Filter_IIR_Second_Order_Notch::Init(
 
 /**
  * @brief 执行一次二阶IIR陷波滤波
+ *
+ * \f[
+ * y[k] = b_0 x[k] + b_1 x[k-1] + b_2 x[k-2] - a_1 y[k-1] - a_2 y[k-2]
+ * \f]
  */
 void Class_Filter_IIR_Second_Order_Notch::TIM_Calculate_PeriodElapsedCallback()
 {
@@ -147,6 +167,15 @@ void Class_Filter_IIR_Second_Order_Notch::TIM_Calculate_PeriodElapsedCallback()
 
 /**
  * @brief 初始化二阶IIR低通滤波器
+ *
+ * 设 \f$\omega_0 = 2\pi f_c / f_s\f$、\f$\alpha = \sin\omega_0 / (2Q)\f$、\f$a_0 = 1 + \alpha\f$，
+ * 采用半角恒等式 \f$1 - \cos\omega_0 = 2\sin^2(\omega_0/2)\f$ 避免小角相消：
+ * \f[
+ * b_0 = b_2 = \frac{\sin^2(\omega_0/2)}{a_0}, \qquad
+ * b_1 = \frac{2\sin^2(\omega_0/2)}{a_0}, \qquad
+ * a_1 = \frac{-2\cos\omega_0}{a_0}, \qquad
+ * a_2 = \frac{1 - \alpha}{a_0}
+ * \f]
  *
  * @param cutoff_frequency 截止频率, Hz
  * @param sampling_frequency 采样频率, Hz
@@ -201,6 +230,10 @@ void Class_Filter_IIR_Second_Order_Low_Pass::Init(
 
 /**
  * @brief 执行一次二阶IIR低通滤波
+ *
+ * \f[
+ * y[k] = b_0 x[k] + b_1 x[k-1] + b_2 x[k-2] - a_1 y[k-1] - a_2 y[k-2]
+ * \f]
  */
 void Class_Filter_IIR_Second_Order_Low_Pass::TIM_Calculate_PeriodElapsedCallback()
 {

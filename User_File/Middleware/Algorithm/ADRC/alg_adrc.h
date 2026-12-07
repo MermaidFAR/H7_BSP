@@ -14,6 +14,9 @@ class Class_LESO_Second_Order
   public:
     bool Init(float b0, float omega_o, float d_t);
     bool Reset(float position = 0.0f, float velocity = 0.0f);
+    /**
+     * 二阶 ESO 更新成功后，\f$ (Z_1,Z_2,Z_3)=(\hat p,\hat v,\hat d),\quad c=Z_3/b_0 \f$。
+     */
     bool Update(float measurement, float applied_input);
 
     float Get_Z1() const
@@ -58,6 +61,22 @@ class Class_TD
   public:
     bool Init(float omega, float d_t);
     bool Reset(float position = 0.0f);
+    /**
+     * 令 \f$ T=\mathrm{d\_t},\ s=\omega T,\ a=e^{-s},\ e=r-p \f$。位置增益采用 Init 的小步长分支。
+     * \f[
+     * g=\begin{cases}
+     * s^2(1/2-s(1/3-s/8)),&s<0.01\\
+     * 1-a-sa,&s\ge0.01
+     * \end{cases}
+     * \f]
+     * 下一拍的位置与速度均从同一拍的状态计算。
+     * \f[
+     * \begin{aligned}
+     * p^+&=p+g e+Ta v \\
+     * v^+&=(a-sa)v+\omega sa e
+     * \end{aligned}
+     * \f]
+     */
     bool Update(float target);
 
     float Get_Position() const
@@ -115,6 +134,16 @@ class Class_LADRC_Second_Order
     void Set_Ref(float position, float velocity = 0.0f);
 
     bool TIM_Calculate_PeriodElapsedCallback(float measurement);
+    /**
+     * 令 \f$ T=\mathrm{d\_t},\ d=1-e^{-\omega_c T},\ h=d/T \f$。使用刚更新的观测量，失败时输出零。
+     * \f[
+     * \begin{aligned}
+     * K_p&=h^2/b_0,\qquad K_v=h(2-d/2)/b_0 \\
+     * u_*&=K_p(r_p-Z_1)+K_v(r_v-Z_2)-Z_3/b_0 \\
+     * u&=\min(U,\max(-U,u_*)),\qquad U=\mathrm{Out\_Max}
+     * \end{aligned}
+     * \f]
+     */
     bool TIM_Calculate_PeriodElapsedCallback(float measurement, float applied_input);
 
     float Get_Out() const

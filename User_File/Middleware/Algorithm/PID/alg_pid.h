@@ -122,6 +122,54 @@ class Class_PID
 
     inline void Set_Integral_Error(float integral_error);
 
+    /**
+     * 令 \f$ r=\mathrm{Target},\ y=\mathrm{Now},\ T=\mathrm{D\_T},\ E=r-y \f$。d 为非负 Dead_Zone。死区内将 e 和 m 同时置零；区外的积分门限用原误差幅值 m。
+     * \f[
+     * \begin{aligned}
+     * e&=\operatorname{sgn}(E)\max(0,|E|-d) \\
+     * m&=\begin{cases}
+     * 0,&|E|\le d\\
+     * |E|,&|E|>d
+     * \end{cases}
+     * \end{aligned}
+     * \f]
+     * 变速积分的比例由 A、B 给定。
+     * \f[
+     * g=\begin{cases}
+     * 1,&(A=B=0)\ \lor\ m\le A\\
+     * (B-m)/(B-A),& A<m<B\\
+     * 0,&\text{otherwise}
+     * \end{cases}
+     * \f]
+     * 令 S 为 I_Separate_Threshold。若 \f$ K_I=0 \f$ 或 \f$ S\ne0,\ m\ge S \f$，本拍积分状态及输出均为零。其余情况按下式积分，L 为状态限幅。
+     * \f[
+     * \begin{aligned}
+     * I_*&=I_{k-1}+gTe \\
+     * I_k&=\begin{cases}
+     * I_*,&I_{\max}=0\\
+     * \min(L,\max(-L,I_*)),&I_{\max}\ne0
+     * \end{cases} \\
+     * L&=|I_{\max}/K_I|,\qquad I_{\max}=\mathrm{I\_Out\_Max}
+     * \end{aligned}
+     * \f]
+     * 微分先行取测量负差分，普通微分取死区处理后的误差差分。启用 D 低通时使用一阶 IIR 滤过的速率。
+     * \f[
+     * \begin{aligned}
+     * v&=\begin{cases}
+     * (e-e_{k-1})/T,&\mathrm{D\_First}=\mathrm{DISABLE}\\
+     * (y_{k-1}-y)/T,&\text{otherwise}
+     * \end{cases} \\
+     * u_*&=K_P e+K_I I_k+K_D v_{\rm used}+K_F(r-r_{k-1})
+     * \end{aligned}
+     * \f]
+     * 对非负输出上限 U（Out_Max），本拍结果为
+     * \f[
+     * u_k=\begin{cases}
+     * u_*,&U=0\\
+     * \min(U,\max(-U,u_*)),&U>0
+     * \end{cases}
+     * \f]
+     */
     void TIM_Calculate_PeriodElapsedCallback();
 
   protected:

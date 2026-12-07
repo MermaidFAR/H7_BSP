@@ -3,6 +3,12 @@
 #include "alg_eso.h"
 #include <math.h>
 
+/**
+ * T 为 d_t。两种阶次共用同一离散极点距离与输入增益倒数。
+ * \f[
+ * d=-\operatorname{expm1}(-\omega_o T),\qquad 0<d\le1,\qquad \mathrm{inverse}=1/b_0
+ * \f]
+ */
 static bool ESO_Get_Pole_Distance(float b0, float omega_o, float d_t, float *inverse, float *pole_distance)
 {
     if (!isfinite(b0) || b0 == 0.0f || !isfinite(omega_o) || omega_o <= 0.0f ||
@@ -22,6 +28,12 @@ static bool ESO_Get_Pole_Distance(float b0, float omega_o, float d_t, float *inv
     return isfinite(*inverse) && *pole_distance > 0.0f && *pole_distance <= 1.0f;
 }
 
+/**
+ * 用极点距离 d 和周期 T 设置测量校正增益。
+ * \f[
+ * L_1=d(2-d),\qquad L_2=d(d/T)
+ * \f]
+ */
 bool Class_ESO_First_Order::Init(float b0, float omega_o, float d_t)
 {
     float inverse;
@@ -60,6 +72,16 @@ void Class_ESO_First_Order::Reset(float initial_y)
     Compensation = 0.0f;
 }
 
+/**
+ * T 为 D_T，u 为上一拍输入，y 为本拍测量。先预测，再用测量残差同时校正两个状态。
+ * \f[
+ * \begin{aligned}
+ * p&=Z_1+T(Z_2+b_0u),\qquad e=y-p \\
+ * Z_1^+&=p+L_1 e,\qquad Z_2^+=Z_2+L_2 e \\
+ * c&=Z_2^+/b_0
+ * \end{aligned}
+ * \f]
+ */
 void Class_ESO_First_Order::TIM_Calculate_PeriodElapsedCallback()
 {
     const float predicted = Z1 + (Z2 + B0 * Input) * D_T;
@@ -76,6 +98,15 @@ void Class_ESO_First_Order::TIM_Calculate_PeriodElapsedCallback()
     Compensation = compensation;
 }
 
+/**
+ * 令 \f$ a=1-d,\ h=d/T \f$，三个增益分别作用于位置、速度及扰动状态。
+ * \f[
+ * \begin{aligned}
+ * L_1&=d(1+a+a^2) \\
+ * L_2&=\tfrac32 h d(1+a),\qquad L_3=h^2d
+ * \end{aligned}
+ * \f]
+ */
 bool Class_ESO_Second_Order::Init(float b0, float omega_o, float d_t)
 {
     float inverse;
@@ -129,6 +160,17 @@ void Class_ESO_Second_Order::TIM_Calculate_PeriodElapsedCallback()
     (void) Update(Now, Input);
 }
 
+/**
+ * u 为上一拍实际输入，y 为本拍测量，T 为 D_T。位置预测包含半个速度增量。
+ * \f[
+ * \begin{aligned}
+ * \Delta v&=T(Z_3+b_0u),\qquad p=Z_1+T(Z_2+\Delta v/2) \\
+ * e&=y-p,\qquad Z_1^+=p+L_1e \\
+ * Z_2^+&=Z_2+\Delta v+L_2 e,\qquad Z_3^+=Z_3+L_3e \\
+ * c&=Z_3^+/b_0
+ * \end{aligned}
+ * \f]
+ */
 bool Class_ESO_Second_Order::Update(float measurement, float applied_input)
 {
     // 对区间 [k-1, k] 做零阶保持预测，再用当前测量校正。

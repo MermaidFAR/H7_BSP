@@ -29,6 +29,16 @@ const float FREQUENCY_FILTER_DEFAULT_SAMPLING_FREQUENCY = 1000.0f;
 
 /**
  * @brief 计算对称窗权重, 调用前由Init验证类型与阶数
+ *
+ * 设 \f$c_n = \cos\!\left(\frac{2\pi n}{M}\right)\f$（\f$n = 0, \dots, M\f$，端点按对称边界精确赋值）：
+ * \f[
+ * w[n] = \begin{cases}
+ * 1, & \text{Rectangular} \\
+ * 0.54 - 0.46\,c_n, & \text{Hamming} \\
+ * 0.5 - 0.5\,c_n, & \text{Hann} \\
+ * 0.42 - 0.5\,c_n + 0.08\,(2 c_n^2 - 1), & \text{Blackman}
+ * \end{cases}
+ * \f]
  */
 float Filter_Frequency_Window_Value(Enum_Filter_Frequency_Window window,
                                     uint32_t index, uint32_t order)

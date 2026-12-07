@@ -70,11 +70,29 @@ class Class_CBF_Scalar
         return true;
     }
 
+    /**
+     * 一阶模型 \f$ \dot x=f_0+b_0u \f$ 的屏障边界为
+     * \f[
+     * \alpha(x_{\min}-x)\le f_0+b_0u\le\alpha(x_{\max}-x)
+     * \f]
+     * 按输入增益符号排列两端，与执行器区间取交集后投影名义输入。
+     */
     bool Filter_First_Order(float u_nom, float x, float drift_f0 = 0.0f)
     {
         return Filter(CBF_SCALAR_FIRST_ORDER, u_nom, x, 0.0f, drift_f0);
     }
 
+    /**
+     * 二阶模型 \f$ \ddot x=f_0+b_0u,\ v=\dot x \f$。令 \f$ s=\alpha_1\alpha_2,\ r=\alpha_1+\alpha_2 \f$，由两侧状态界求输入端点。
+     * \f[
+     * \begin{aligned}
+     * c_i&=[s(x_i-x)-rv-f_0]/b_0,\qquad i\in\{\min,\max\} \\
+     * L&=\max(u_{\min},\min_i c_i),\qquad U=\min(u_{\max},\max_i c_i) \\
+     * u&=\min(U,\max(L,u_{\rm nom})),\qquad L\le U
+     * \end{aligned}
+     * \f]
+     * 区间无交集时取朝向安全区间的执行器端点，并返回 false。
+     */
     bool Filter_Second_Order(float u_nom, float x, float v, float drift_f0 = 0.0f)
     {
         return Filter(CBF_SCALAR_SECOND_ORDER, u_nom, x, v, drift_f0);
@@ -265,6 +283,22 @@ class Class_CBF_QP
         return true;
     }
 
+    /**
+     * 每行约束为 \f$ a_i^Tu+\xi_i\ge b_i \f$。令 \f$ [t]_+=\max(0,t),\ w=\mathrm{slack\_weight} \f$，消去松弛量后的目标为
+     * \f[
+     * \min_{u_{\min}\le u\le u_{\max}}\ \frac12\|u-u_{\rm nom}\|^2+\frac{w}{2}\sum_i[b_i-a_i^Tu]_+^2
+     * \f]
+     * 对偶变量从零开始。令矩阵 A 的行是各法向量的转置，Π 为输入盒投影，z 为加速后的对偶变量。
+     * \f[
+     * \begin{aligned}
+     * u(z)&=\Pi(u_{\rm nom}+A^Tz),\qquad r(z)=b-Au(z)-z/w \\
+     * L&=\max_i(1/w+\sum_j|a_i^Ta_j|) \\
+     * \lambda^{k+1}&=[z^k+r(z^k)/L]_+ \\
+     * z^{k+1}&=\lambda^{k+1}+\frac{k}{k+3}(\lambda^{k+1}-\lambda^k)
+     * \end{aligned}
+     * \f]
+     * 在非加速点检查残差；正乘子取绝对残差，零乘子只计正违反量。
+     */
     bool Solve(const Vector &u_nom)
     {
         if (!Initialized || !u_nom.Is_Finite())

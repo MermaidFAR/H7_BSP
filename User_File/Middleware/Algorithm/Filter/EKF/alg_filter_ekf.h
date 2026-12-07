@@ -90,8 +90,29 @@ class Class_Filter_EKF
 
     void Set_D_T(float d_t);
 
+    /**
+     * 状态与过程噪声的雅可比均在当前 x、u、D_T 处由回调给出。
+     * \f[
+     * \begin{aligned}
+     * x^-&=f(x,u,D_T) \\
+     * P^-&=F_x P F_x^T+F_w Q F_w^T
+     * \end{aligned}
+     * \f]
+     */
     void TIM_Predict_PeriodElapsedCallback();
 
+    /**
+     * 观测雅可比和预测观测均在先验状态及当前 D_T 处求值。
+     * \f[
+     * \begin{aligned}
+     * R_*&=H_v R H_v^T,\qquad S=H_xP^-H_x^T+R_* \\
+     * K&=P^-H_x^T S^{-1},\qquad M=I-KH_x \\
+     * x^+&=x^-+K[z-h(x^-,D_T)] \\
+     * P^+&=MP^-M^T+KR_*K^T
+     * \end{aligned}
+     * \f]
+     * 回调缺失、求逆失败或候选状态、协方差非有限时，增益置零。
+     */
     bool TIM_Update_PeriodElapsedCallback();
 
   protected:

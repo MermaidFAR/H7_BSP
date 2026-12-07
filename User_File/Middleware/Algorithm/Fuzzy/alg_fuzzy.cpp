@@ -53,6 +53,16 @@ bool Class_Fuzzy_Sugeno::Init(const Struct_Fuzzy_Sugeno_Config &config)
  * @brief 对两个输入执行一次推理
  * @param out 调用方提供的Output_Count个float, 不得与节点或规则表重叠
  * @return 未初始化、输出指针为空或输入无效时返回false且不写输出
+ *
+ * 令 u、v 为Find_Interval 经 ratio 写出的两个区间权重，i、j 为对应左端下标。规则表的输出分量 k 为最快变化下标。
+ * \f[
+ * \begin{aligned}
+ * R_{ijk}&=\mathrm{Rule\_Table}[(iN_2+j)N_o+k] \\
+ * L&=(1-u)R_{ijk}+uR_{i+1,j,k} \\
+ * H&=(1-u)R_{i,j+1,k}+uR_{i+1,j+1,k} \\
+ * y_k&=(1-v)L+vH
+ * \end{aligned}
+ * \f]
  */
 bool Class_Fuzzy_Sugeno::Calculate(float input_1, float input_2, float *out) const
 {
@@ -110,6 +120,16 @@ bool Class_Fuzzy_Sugeno::Check_Nodes(const float *nodes, uint16_t count)
     return (true);
 }
 
+/**
+ * 以第一轴为例，x 为输入，a 为 N 个递增节点。返回区间左端下标 i，同时写入右端点权重 u；第二轴同理得到 j、v。
+ * \f[
+ * (i,u)=\begin{cases}
+ * (0,0),&x\le a_0\\
+ * (N-2,1),&x\ge a_{N-1}\\
+ * (i,(x-a_i)/(a_{i+1}-a_i)),&a_i\le x<a_{i+1},\ a_0<x<a_{N-1}
+ * \end{cases}
+ * \f]
+ */
 uint16_t Class_Fuzzy_Sugeno::Find_Interval(const float *nodes, uint16_t count,
                                            float input, float *ratio)
 {

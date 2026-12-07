@@ -45,6 +45,15 @@
  *     (void)feasible;
  * }
  * @endcode
+ *
+ * 令 \f$ e_k=x_k-x_{\rm ref},\ x_0=\mathrm{X\_Now},\ N=\mathrm{Horizon} \f$。跟踪代价与离散模型为
+ * \f[
+ * \begin{aligned}
+ * J&=\tfrac12 e_N^TPe_N+\tfrac12\sum_{k=0}^{N-1}(e_k^TQe_k+u_k^TRu_k) \\
+ * x_{k+1}&=Ax_k+Bu_k,\qquad u_{\min}\le u_k\le u_{\max}
+ * \end{aligned}
+ * \f]
+ * 状态盒作用于启用分量的 \f$ x_1,\ldots,x_N \f$。验证后的首个输入成为输出；预测数组下标 k 对应 \f$ x_{k+1} \f$。
  */
 template <int State_Dim, int Control_Dim, int Horizon>
 class Class_MPC
@@ -332,6 +341,16 @@ class Class_MPC
         return isfinite(value) && fabs(value) <= (double) FLT_MAX;
     }
 
+    /**
+     * 令 \f$ S=S_{k+1},\ \rho_u=\rho \f$；启用状态分裂时 \f$ \rho_x=\rho \f$，否则为零。终端递推从 \f$ S_N=P+\rho_x I \f$ 开始。
+     * \f[
+     * \begin{aligned}
+     * H&=R+\rho_u I+B^TSB,\qquad G=B^TSA \\
+     * C_1&=H^{-1},\qquad K=C_1G \\
+     * S_k&=Q+\rho_x I+A^TSA-G^TK
+     * \end{aligned}
+     * \f]
+     */
     static bool Riccati_Step(const State_Matrix &a, const Input_Model &b, const State_Matrix &q,
                              const Input_Matrix &r, double rho_x, double rho_u,
                              const double (&next_p)[State_Dim][State_Dim], Riccati_Work &work)
@@ -538,6 +557,17 @@ class Class_MPC
         return true;
     }
 
+    /**
+     * 令 d、z 为缩放对偶量与投影量；状态量按预测步编号（数组下标少一）。停用状态分裂时去掉状态罚项。
+     * \f[
+     * \begin{aligned}
+     * p_N&=-Px_{\rm ref}+\rho_x(d^x_N-z^x_N) \\
+     * g_k&=\rho(d^u_k-z^u_k),\qquad h_k=g_k+B^Tp_{k+1} \\
+     * f_k&=C_{1,k}h_k,\qquad u_k=-K_kx_k-f_k \\
+     * p_k&=-Qx_{\rm ref}+\rho_x(d^x_k-z^x_k)+A^Tp_{k+1}-K_k^Th_k,\quad k>0
+     * \end{aligned}
+     * \f]
+     */
     bool Backward(const Riccati_Cache &cache, const State &reference, const State &terminal)
     {
         // 二次项已缓存，在线回推参考与 ADMM 产生的线性项以更新各步前馈。
@@ -600,6 +630,20 @@ class Class_MPC
         return true;
     }
 
+    /**
+     * 令 v 为前向递推的输入或下一状态分量，z 为旧投影，d 为旧缩放对偶量。未设界的状态分量使用恒等投影。
+     * \f[
+     * \begin{aligned}
+     * t&=\begin{cases}
+     * v,&\mathrm{State\_Mask}=0\\
+     * v+(v-z)/2,&\mathrm{State\_Mask}\ne0
+     * \end{cases} \\
+     * z^+&=\Pi(t+d),\qquad d^+=t+d-z^+ \\
+     * r_p&=|v-z^+|,\qquad r_d=\rho|z^+-z|
+     * \end{aligned}
+     * \f]
+     * 每轮分别取所有投影的两个最大残差；二者均不超过 Tolerance 时结束 ADMM 迭代。
+     */
     bool Project(float value, float lower, float upper, bool bounded, float &projected,
                  float &scaled_dual, float &primal, float &dual) const
     {
@@ -871,6 +915,13 @@ class Class_MPC
     };
 
     // 维度最多为二。逐条边界求与其他半平面的交线段，再在可行线段中选最近输入。
+    /**
+     * 对启用的状态分量，下一步状态盒给出输入空间的半平面约束。
+     * \f[
+     * x_{\min,i}-(Ax)_i\le B_{i,:}u\le x_{\max,i}-(Ax)_i
+     * \f]
+     * 首轮在空间允许时向内缩小状态界，再按需尝试原界。对枚举的可行边界候选，选取 \f$ \|u-u_{\rm nominal}\|_2 \f$ 最小者。
+     */
     Enum_MPC_Plan_Result Repair_Input(const State &base, const Input &nominal,
                                       Input &corrected, State &state) const
     {
