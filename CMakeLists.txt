@@ -197,6 +197,7 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
         User_File/Middleware/Algorithm/Matrix
         User_File/Middleware/Algorithm/MPC
         User_File/Middleware/Algorithm/PID
+        User_File/Middleware/Algorithm/QP
         User_File/Middleware/Algorithm/Quaternion
         User_File/Middleware/Algorithm/Queue
         User_File/Middleware/Algorithm/RLS
