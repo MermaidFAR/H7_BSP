@@ -18,9 +18,10 @@ import xml.etree.ElementTree as ET
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 SUMMARY = HERE / "results" / "benchmark_summary.json"
-SUITES = ("test_modern_control", "test_filters_and_shaping", "test_math_and_containers")
+SUITES = ("test_modern_control", "test_mpc_conic", "test_qp_daqp", "test_mpc_daqp",
+          "test_filters_and_shaping", "test_math_and_containers")
 REQUIRED_MODULES = set("LQR MPC CBF SMC Fuzzy AlphaBeta IIR Frequency OneEuro Polynomial "
-                       "Trajectory Slope Matrix Quaternion Complex Basic FSM Queue Pulse".split())
+                       "Trajectory Slope Matrix QP Quaternion Complex Basic FSM Queue Pulse".split())
 
 
 def invoke(args, **kwargs):
