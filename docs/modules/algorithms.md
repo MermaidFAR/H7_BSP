@@ -2,7 +2,7 @@
 
 算法以调用者提供的采样值和时间为输入。首次选型可先在图上按功能定位，然后打开对应头文件核对单位、尺寸和失败约定。下列 8 个示例使用独立的演示参数。持有状态的对象在启动时初始化一次，周期函数交给应用调度。示例中的输出须在调用成功后使用。
 
-![27 个算法按功能与实现形态分组](../../Assets/Architecture/04_algorithm_catalog_map.svg)
+![28 个算法按功能与实现形态分组](../../Assets/Architecture/04_algorithm_catalog_map.svg)
 
 ## 控制与安全滤波（9 个）
 
@@ -120,11 +120,14 @@ bool Step_Example_LQR(const Class_Matrix_f32<2, 1> &sample, float &result)
 
 ### MPC
 
-离散线性模型先在初始化阶段完成 Riccati 预分解，再用有界 ADMM 迭代求一段参考轨迹的第一步输入。模板允许 1 至 6 个状态、1 至 2 个输入以及 1 至 25 步预测，每周期最多迭代 32 次。`Is_Converged` 检查容差，周期函数返回值报告是否找到了可用序列。两个条件含义不同。实例与临时矩阵随预测长度增长，请静态保存实例并实测控制任务的耗时和栈水位。
+提供两条互补的零堆分配离散线性 MPC 路线，供按时域长度和约束形态选型：
 
-该模块为仅头文件的定长模板。主类为 `Class_MPC`。代表接口为 `bool Set_State_Bounds(const State &lower, const State &upper, uint32_t mask = ALL_STATES)`。
+- `Class_MPC`（Conic-TinyMPC 路线）：初始化阶段完成 Riccati 预分解（支持 `double` Cholesky），在线通过双分裂有界 ADMM 迭代求解长时域参考轨迹。支持 1 至 6 个状态、1 至 4 个输入以及 1 至 25 步预测，支持输入盒、状态盒、`L2` 范数球与二阶摩擦锥约束（`Set_Input_Ball` / `Set_Input_Friction_Cone`）。`Is_Converged` 检查容差，周期函数返回值报告是否得到认证可行序列。大尺寸实例请静态放置（如 `.ram_d1_data`）并使用外部 `Struct_Init_Workspace` 重载初始化以控制任务栈水位。
+- `Class_MPC_DAQP`（短时域凝聚式对偶有效集路线）：基于 `Class_QP_DAQP` 求解严格凸凝聚 QP，面向 1 至 6 个状态、1 至 4 个输入、1 至 8 步（`Horizon * Control_Dim <= 32`）和最多 80 条不等式/状态耦合/终端约束的高精度实时控制。离线完成 `double` 凝聚 Hessian 预分解，在线以 `O(N)` 伴随递推更新梯度，支持动态状态、参考轨迹及约束上下界/法向更新而无需重分解 Hessian；大尺寸实例同样建议静态放置并传入外部 `Struct_Init_Workspace`。
 
-[User_File/Middleware/Algorithm/MPC/alg_mpc.h](../../User_File/Middleware/Algorithm/MPC/alg_mpc.h)
+该模块为仅头文件的定长模板。主类为 `Class_MPC` 与 `Class_MPC_DAQP`。代表接口为 `bool Set_Input_Friction_Cone(uint32_t tangent_mask, int normal_index, float mu)` 与 `bool Set_Stage_Constraint(int slot, int step, const State &c_x, const Input &c_u, float lower, float upper)`。
+
+[User_File/Middleware/Algorithm/MPC/alg_mpc.h](../../User_File/Middleware/Algorithm/MPC/alg_mpc.h) · [alg_mpc_daqp.h](../../User_File/Middleware/Algorithm/MPC/alg_mpc_daqp.h)
 
 ```cpp
 #include "alg_mpc.h"
@@ -320,7 +323,15 @@ bool Step_Example_RLS(float x, float observed, float (&parameters)[2])
 
 [User_File/Middleware/Algorithm/Slope/alg_slope.h](../../User_File/Middleware/Algorithm/Slope/alg_slope.h) · [alg_slope.cpp](../../User_File/Middleware/Algorithm/Slope/alg_slope.cpp)
 
-## 数学内核与通用容器（7 个）
+## 数学内核与通用容器（8 个）
+
+### QP
+
+定长严格凸二次规划求解器，采用 DAQP 对偶有效集架构。模板支持 1 至 32 维变量与 1 至 80 条一般线性约束，覆盖简单变量界、一般双边线性不等式及等式约束，适用于力分配、约束控制与凝聚式短时域 MPC。对外提供 `float`（`Class_Matrix_f32`）与 `*_Double` 双接口，内部全程使用 `double` 执行紧凑上三角 Cholesky 预分解、活动集 LDLᵀ 增量更新、热启动与原坐标完整 KKT 核验（含逐行原始可行性、不等式乘子非负、互补松弛、梯度平稳性及单精度范围检查）；硬迭代上限为 128，不执行动态内存分配。高维实例（`Var_Dim >= 23`）在编译期要求传入外部 `Struct_Init_Workspace` 以控制任务栈水位。
+
+该模块为仅头文件的定长模板。主类为 `Class_QP_DAQP`。代表接口为 `bool Solve(const Vector &linear_term)`。
+
+[User_File/Middleware/Algorithm/QP/alg_qp_daqp.h](../../User_File/Middleware/Algorithm/QP/alg_qp_daqp.h)
 
 ### Matrix
 

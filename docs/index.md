@@ -19,7 +19,7 @@ CAT_BSP 是面向 RoboMaster、轮腿机器人和工业高动态运动控制的 
 | [内存、DMA 与实时调度](architecture/memory_dma_rtos.md) | 链接器分区、缓存属性、堆的来源、静态占用、任务栈和中断优先级。 |
 | [板级总线](modules/bsp.md) | 六种总线或外设接口的收发入口、缓冲区与回调所有权，以及故障恢复条件。 |
 | [板载与外接器件](modules/devices.md) | BMI088 标定和安装方向、Flash、电源、声光、按键、电机反馈和上位机通信。 |
-| [算法参考](modules/algorithms.md) | 27 个实际模块的头文件、公开接口、数值条件和八个调用示例。 |
+| [算法参考](modules/algorithms.md) | 28 个实际模块的头文件、公开接口、数值条件和八个调用示例。 |
 | [系统服务、应用与任务](modules/system_and_apps.md) | 如何读取一致的健康快照、判断运动许可、调用功率限制与坐标转换，哪些任务仍需应用接手。 |
 | [构建、开发与移植](guides/getting_started_and_porting.md) | Ubuntu 和 Windows 的构建命令、CubeMX 版本约束、台架接入示例和移植核对项。 |
 

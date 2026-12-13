@@ -13,7 +13,7 @@ CAT_BSP 在 STM32H723VGT6 上运行。上电时，系统初始化负责装配总
 | Application | 2 | `PowerControl` 计算功率分配，`SpinMode` 处理旋转速度与坐标变换。应用拥有配置和目标，业务入口决定何时调用。 |
 | Task | 9 | `BMI088_Task`、`Can_Tx_Task`、`Control_Task`、`Ins_Task`、`Status_Task`、`Storage_Task`、`TIM_1ms_Task` 和 `Transport_Task` 提供八个执行入口。`user_task` 是独立的共享声明节点。 |
 | Device | 10 | 板载模块为 `BMI088`、`Buzzer`、`Key`、`Power`、`W25Q64JV` 和 `WS2812`。外接模块为 `EricTool`、`DJImotor`、`DMmotor` 和 `QDrive`。各器件驱动拥有协议状态，并选择合适的总线接口。 |
-| Middleware/Algorithm | 27 | 控制与安全滤波包含 ADRC、CBF、DOB、ESO、Fuzzy、LQR、MPC、PID、SMC。估计与滤波包含 AlphaBeta、EKF、Frequency、IIR、Kalman、OneEuro、Polynomial、VQF、RLS。轨迹与斜坡包含 Trajectory、Slope。数学与容器包含 Basic、Complex、FSM、Matrix、Pulse、Quaternion、Queue。[算法参考](../modules/algorithms.md) 逐项列出头文件与使用条件。 |
+| Middleware/Algorithm | 28 | 控制与安全滤波包含 ADRC、CBF、DOB、ESO、Fuzzy、LQR、MPC、PID、SMC。估计与滤波包含 AlphaBeta、EKF、Frequency、IIR、Kalman、OneEuro、Polynomial、VQF、RLS。轨迹与斜坡包含 Trajectory、Slope。数学与容器包含 Basic、Complex、FSM、Matrix、Pulse、QP、Quaternion、Queue。[算法参考](../modules/algorithms.md) 逐项列出头文件与使用条件。 |
 | System | 6 | `Init` 装配资源，`IMU` 设置惯性测量参数，`Callback` 路由硬件事件，`Health` 发布整车状态，`Timestamp` 与 `Critical` 分别提供时间和极短临界区。 |
 | BSP | 6 | `ADC`、`CAN`、`OSPI`、`SPI`、`UART` 和 `USB` 包装外设访问，并在相应硬件事件中处理收发所有权。[总线参考](../modules/bsp.md) 说明缓冲区何时可以复用。 |
 

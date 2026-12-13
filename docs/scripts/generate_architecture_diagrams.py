@@ -32,7 +32,7 @@ CATEGORY_RULES = {
     "控制与安全滤波": r"PID|ADRC|ESO|DOB|SMC|LQR|MPC|CBF|Fuzzy",
     "状态估计与信号滤波": r"Filter/[^/]+|RLS",
     "轨迹规划与斜坡整形": r"Trajectory|Slope",
-    "数学内核与通用容器": r"Matrix|Quaternion|Complex|Basic|FSM|Queue|Pulse",
+    "数学内核与通用容器": r"Matrix|Quaternion|Complex|Basic|FSM|Queue|Pulse|QP",
 }
 
 

@@ -117,7 +117,7 @@ def check_sources() -> None:
     actual = {f.parent.relative_to(base).as_posix() for f in base.rglob("*") if f.suffix in {".h", ".hpp", ".c", ".cpp"}}
     recorded = {n["id"].removeprefix("Middleware/Algorithm/") for n in m["modules"]
                 if n["id"].startswith("Middleware/Algorithm/")}
-    require(actual == recorded and len(actual) == 27, "算法目录、清单和规范数量不一致")
+    require(actual == recorded and len(actual) == 28, "算法目录、清单和规范数量不一致")
     catalog = read(DOCS / "modules/algorithms.md")
     for name in sorted(actual):
         require(any(f.relative_to(ROOT).as_posix() in catalog for f in (base / name).iterdir()

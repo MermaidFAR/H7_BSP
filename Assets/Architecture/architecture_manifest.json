@@ -1,5 +1,5 @@
 {
-  "commit": "897d2b650086",
+  "commit": "d47583b99bf1",
   "modules": [
     {
       "id": "Application/PowerControl",
@@ -1968,10 +1968,12 @@
       "layer": "Middleware/Algorithm",
       "name": "MPC",
       "files": [
-        "User_File/Middleware/Algorithm/MPC/alg_mpc.h"
+        "User_File/Middleware/Algorithm/MPC/alg_mpc.h",
+        "User_File/Middleware/Algorithm/MPC/alg_mpc_daqp.h"
       ],
       "headers": [
-        "User_File/Middleware/Algorithm/MPC/alg_mpc.h"
+        "User_File/Middleware/Algorithm/MPC/alg_mpc.h",
+        "User_File/Middleware/Algorithm/MPC/alg_mpc_daqp.h"
       ],
       "form": "Template",
       "category": "控制与安全滤波",
@@ -1979,17 +1981,56 @@
       "header_api": {
         "User_File/Middleware/Algorithm/MPC/alg_mpc.h": {
           "symbols": [
-            "Class_MPC"
+            "Class_MPC",
+            "Enum_MPC_Input_Cone",
+            "Struct_Init_Workspace"
           ],
           "signatures": [
+            "Enum_MPC_Input_Cone Get_Input_Cone_Type() const",
+            "bool Get_Predicted_Input(int step, Input &input) const",
             "bool Get_Predicted_State(int step, State &state) const",
-            "bool Init(const State_Matrix &a, const Input_Model &b, const State_Matrix &q, const Input_Matrix &r, const State_Matrix &terminal_weight, const Input &lower, const Input &upper, float rho = 1.0f, uint32_t max_iterations = 16U, float tolerance = 1.0e-3f, bool warm_start = true)",
+            "bool Init(const State_Matrix &a, const Input_Model &b, const State_Matrix &q, const Input_Matrix &r, const State_Matrix &terminal_weight, const Input &lower, const Input &upper, Struct_Init_Workspace &workspace, float rho = 1.0f, uint32_t max_iterations = 16, float tolerance = 1.0e-3f, bool warm_start = true)",
             "bool Is_Converged() const",
+            "bool Set_Input_Ball(uint32_t mask, float radius)",
             "bool Set_Input_Bounds(const Input &lower, const Input &upper)",
+            "bool Set_Input_Friction_Cone(uint32_t tangent_mask, int normal_index, float mu)",
             "bool Set_State_Bounds(const State &lower, const State &upper, uint32_t mask = ALL_STATES)",
             "bool TIM_Calculate_PeriodElapsedCallback()",
             "const Input &Get_Out() const",
+            "template <bool Enable = ALLOW_STACK_INIT, typename Stack_Init_Guard<Enable && ALLOW_STACK_INIT>::Type = 0> bool Init(const State_Matrix &a, const Input_Model &b, const State_Matrix &q, const Input_Matrix &r, const State_Matrix &terminal_weight, const Input &lower, const Input &upper, float rho = 1.0f, uint32_t max_iterations = 16, float tolerance = 1.0e-3f, bool warm_start = true)",
             "uint32_t Get_Iterations() const",
+            "void Clear_Input_Cone()",
+            "void Reset_Warm_Start()",
+            "void Set_Now(const State &state)",
+            "void Set_Ref(const State &reference)"
+          ]
+        },
+        "User_File/Middleware/Algorithm/MPC/alg_mpc_daqp.h": {
+          "symbols": [
+            "Class_MPC_DAQP",
+            "Struct_Init_Workspace"
+          ],
+          "signatures": [
+            "Enum_QP_Status Get_QP_Status() const",
+            "bool Clear_Constraint(int slot)",
+            "bool Get_Predicted_Input(int step, Input &input) const",
+            "bool Get_Predicted_State(int step, State &state) const",
+            "bool Init(const State_Matrix &a, const Input_Model &b, const State_Matrix &q, const Input_Matrix &r, const State_Matrix &terminal_weight, const Input &u_min, const Input &u_max, Struct_Init_Workspace &workspace, uint32_t max_iterations = 64, double primal_tolerance = 1.0e-7, double dual_tolerance = 1.0e-9, bool warm_start = true)",
+            "bool Is_Converged() const",
+            "bool Is_Initialized() const",
+            "bool Set_Constraint_Bounds(int slot, float lower, float upper)",
+            "bool Set_Input_Bounds(const Input &u_min, const Input &u_max)",
+            "bool Set_Input_Bounds_Step(int step, const Input &u_min, const Input &u_max)",
+            "bool Set_Ref_Trajectory(const State *refs, int length)",
+            "bool Set_Stage_Constraint(int slot, int step, const State &c_x, const Input &c_u, float lower, float upper)",
+            "bool Set_State_Bounds(const State &lower, const State &upper, uint32_t mask = ALL_STATES)",
+            "bool Set_Terminal_Constraint(int slot, const State &c_f, float lower, float upper)",
+            "bool TIM_Calculate_PeriodElapsedCallback()",
+            "const Input &Get_Out() const",
+            "template <bool Enable = ALLOW_STACK_INIT, typename Stack_Init_Guard<Enable && ALLOW_STACK_INIT>::Type = 0> bool Init(const State_Matrix &a, const Input_Model &b, const State_Matrix &q, const Input_Matrix &r, const State_Matrix &terminal_weight, const Input &u_min, const Input &u_max, uint32_t max_iterations = 64, double primal_tolerance = 1.0e-7, double dual_tolerance = 1.0e-9, bool warm_start = true)",
+            "uint32_t Get_Hessian_Factorizations() const",
+            "uint32_t Get_Iterations() const",
+            "void Clear_Custom_Constraints()",
             "void Reset_Warm_Start()",
             "void Set_Now(const State &state)",
             "void Set_Ref(const State &reference)"
@@ -1997,17 +2038,39 @@
         }
       },
       "symbols": [
-        "Class_MPC"
+        "Class_MPC",
+        "Class_MPC_DAQP",
+        "Enum_MPC_Input_Cone",
+        "Struct_Init_Workspace"
       ],
       "signatures": [
+        "Enum_MPC_Input_Cone Get_Input_Cone_Type() const",
+        "Enum_QP_Status Get_QP_Status() const",
+        "bool Clear_Constraint(int slot)",
+        "bool Get_Predicted_Input(int step, Input &input) const",
         "bool Get_Predicted_State(int step, State &state) const",
-        "bool Init(const State_Matrix &a, const Input_Model &b, const State_Matrix &q, const Input_Matrix &r, const State_Matrix &terminal_weight, const Input &lower, const Input &upper, float rho = 1.0f, uint32_t max_iterations = 16U, float tolerance = 1.0e-3f, bool warm_start = true)",
+        "bool Init(const State_Matrix &a, const Input_Model &b, const State_Matrix &q, const Input_Matrix &r, const State_Matrix &terminal_weight, const Input &lower, const Input &upper, Struct_Init_Workspace &workspace, float rho = 1.0f, uint32_t max_iterations = 16, float tolerance = 1.0e-3f, bool warm_start = true)",
+        "bool Init(const State_Matrix &a, const Input_Model &b, const State_Matrix &q, const Input_Matrix &r, const State_Matrix &terminal_weight, const Input &u_min, const Input &u_max, Struct_Init_Workspace &workspace, uint32_t max_iterations = 64, double primal_tolerance = 1.0e-7, double dual_tolerance = 1.0e-9, bool warm_start = true)",
         "bool Is_Converged() const",
+        "bool Is_Initialized() const",
+        "bool Set_Constraint_Bounds(int slot, float lower, float upper)",
+        "bool Set_Input_Ball(uint32_t mask, float radius)",
         "bool Set_Input_Bounds(const Input &lower, const Input &upper)",
+        "bool Set_Input_Bounds(const Input &u_min, const Input &u_max)",
+        "bool Set_Input_Bounds_Step(int step, const Input &u_min, const Input &u_max)",
+        "bool Set_Input_Friction_Cone(uint32_t tangent_mask, int normal_index, float mu)",
+        "bool Set_Ref_Trajectory(const State *refs, int length)",
+        "bool Set_Stage_Constraint(int slot, int step, const State &c_x, const Input &c_u, float lower, float upper)",
         "bool Set_State_Bounds(const State &lower, const State &upper, uint32_t mask = ALL_STATES)",
+        "bool Set_Terminal_Constraint(int slot, const State &c_f, float lower, float upper)",
         "bool TIM_Calculate_PeriodElapsedCallback()",
         "const Input &Get_Out() const",
+        "template <bool Enable = ALLOW_STACK_INIT, typename Stack_Init_Guard<Enable && ALLOW_STACK_INIT>::Type = 0> bool Init(const State_Matrix &a, const Input_Model &b, const State_Matrix &q, const Input_Matrix &r, const State_Matrix &terminal_weight, const Input &lower, const Input &upper, float rho = 1.0f, uint32_t max_iterations = 16, float tolerance = 1.0e-3f, bool warm_start = true)",
+        "template <bool Enable = ALLOW_STACK_INIT, typename Stack_Init_Guard<Enable && ALLOW_STACK_INIT>::Type = 0> bool Init(const State_Matrix &a, const Input_Model &b, const State_Matrix &q, const Input_Matrix &r, const State_Matrix &terminal_weight, const Input &u_min, const Input &u_max, uint32_t max_iterations = 64, double primal_tolerance = 1.0e-7, double dual_tolerance = 1.0e-9, bool warm_start = true)",
+        "uint32_t Get_Hessian_Factorizations() const",
         "uint32_t Get_Iterations() const",
+        "void Clear_Custom_Constraints()",
+        "void Clear_Input_Cone()",
         "void Reset_Warm_Start()",
         "void Set_Now(const State &state)",
         "void Set_Ref(const State &reference)"
@@ -2250,6 +2313,92 @@
       "signatures": [
         "void (*callback)(void);",
         "void Pulse_Dispatch(const PulseEntry_t *entries, size_t entry_count, uint32_t tick_ms);"
+      ]
+    },
+    {
+      "id": "Middleware/Algorithm/QP",
+      "layer": "Middleware/Algorithm",
+      "name": "QP",
+      "files": [
+        "User_File/Middleware/Algorithm/QP/alg_qp_daqp.h"
+      ],
+      "headers": [
+        "User_File/Middleware/Algorithm/QP/alg_qp_daqp.h"
+      ],
+      "form": "Template",
+      "category": "数学内核与通用容器",
+      "doc": "docs/modules/algorithms.md",
+      "header_api": {
+        "User_File/Middleware/Algorithm/QP/alg_qp_daqp.h": {
+          "symbols": [
+            "Class_QP_DAQP",
+            "Enum_QP_Status",
+            "Struct_Init_Workspace"
+          ],
+          "signatures": [
+            "Enum_QP_Status Get_Status() const",
+            "bool Disable_Constraint(int row)",
+            "bool Init(const Hessian_Matrix &hessian, Struct_Init_Workspace &workspace, uint32_t max_iterations = 64, double primal_tolerance = 1.0e-7, double dual_tolerance = 1.0e-9, bool warm_start = true)",
+            "bool Init_From_Double(const double *hessian_row_major, Struct_Init_Workspace &workspace, uint32_t max_iterations = 64, double primal_tolerance = 1.0e-7, double dual_tolerance = 1.0e-9, bool warm_start = true)",
+            "bool Is_Converged() const",
+            "bool Is_Initialized() const",
+            "bool Set_Constraint(int row, const Vector &normal, float lower, float upper)",
+            "bool Set_Constraint_Bounds(int row, float lower, float upper)",
+            "bool Set_Constraint_Bounds_Double(int row, double lower, double upper)",
+            "bool Set_Constraint_Double(int row, const double *normal, double lower, double upper)",
+            "bool Set_Variable_Bound(int index, float lower, float upper)",
+            "bool Set_Variable_Bound_Double(int index, double lower, double upper)",
+            "bool Set_Variable_Bounds(const Vector &lower, const Vector &upper)",
+            "bool Set_Variable_Bounds_Double(const double *lower, const double *upper)",
+            "bool Solve(const Vector &gradient)",
+            "bool Solve_Double(const double *gradient)",
+            "const Vector &Get_Out() const",
+            "double Get_Last_Dual_Residual() const",
+            "double Get_Last_Primal_Residual() const",
+            "template <bool Enable = ALLOW_STACK_INIT, typename Stack_Init_Guard<Enable && ALLOW_STACK_INIT>::Type = 0> bool Init(const Hessian_Matrix &hessian, uint32_t max_iterations = 64, double primal_tolerance = 1.0e-7, double dual_tolerance = 1.0e-9, bool warm_start = true)",
+            "template <bool Enable = ALLOW_STACK_INIT, typename Stack_Init_Guard<Enable && ALLOW_STACK_INIT>::Type = 0> bool Init_From_Double(const double *hessian_row_major, uint32_t max_iterations = 64, double primal_tolerance = 1.0e-7, double dual_tolerance = 1.0e-9, bool warm_start = true)",
+            "uint32_t Get_Hessian_Factorizations() const",
+            "uint32_t Get_Iterations() const",
+            "uint32_t Get_Refactorizations() const",
+            "void Clear_Constraints()",
+            "void Get_Out_Double(double *out) const",
+            "void Reset_Warm_Start()"
+          ]
+        }
+      },
+      "symbols": [
+        "Class_QP_DAQP",
+        "Enum_QP_Status",
+        "Struct_Init_Workspace"
+      ],
+      "signatures": [
+        "Enum_QP_Status Get_Status() const",
+        "bool Disable_Constraint(int row)",
+        "bool Init(const Hessian_Matrix &hessian, Struct_Init_Workspace &workspace, uint32_t max_iterations = 64, double primal_tolerance = 1.0e-7, double dual_tolerance = 1.0e-9, bool warm_start = true)",
+        "bool Init_From_Double(const double *hessian_row_major, Struct_Init_Workspace &workspace, uint32_t max_iterations = 64, double primal_tolerance = 1.0e-7, double dual_tolerance = 1.0e-9, bool warm_start = true)",
+        "bool Is_Converged() const",
+        "bool Is_Initialized() const",
+        "bool Set_Constraint(int row, const Vector &normal, float lower, float upper)",
+        "bool Set_Constraint_Bounds(int row, float lower, float upper)",
+        "bool Set_Constraint_Bounds_Double(int row, double lower, double upper)",
+        "bool Set_Constraint_Double(int row, const double *normal, double lower, double upper)",
+        "bool Set_Variable_Bound(int index, float lower, float upper)",
+        "bool Set_Variable_Bound_Double(int index, double lower, double upper)",
+        "bool Set_Variable_Bounds(const Vector &lower, const Vector &upper)",
+        "bool Set_Variable_Bounds_Double(const double *lower, const double *upper)",
+        "bool Solve(const Vector &gradient)",
+        "bool Solve_Double(const double *gradient)",
+        "const Vector &Get_Out() const",
+        "double Get_Last_Dual_Residual() const",
+        "double Get_Last_Primal_Residual() const",
+        "template <bool Enable = ALLOW_STACK_INIT, typename Stack_Init_Guard<Enable && ALLOW_STACK_INIT>::Type = 0> bool Init(const Hessian_Matrix &hessian, uint32_t max_iterations = 64, double primal_tolerance = 1.0e-7, double dual_tolerance = 1.0e-9, bool warm_start = true)",
+        "template <bool Enable = ALLOW_STACK_INIT, typename Stack_Init_Guard<Enable && ALLOW_STACK_INIT>::Type = 0> bool Init_From_Double(const double *hessian_row_major, uint32_t max_iterations = 64, double primal_tolerance = 1.0e-7, double dual_tolerance = 1.0e-9, bool warm_start = true)",
+        "uint32_t Get_Hessian_Factorizations() const",
+        "uint32_t Get_Iterations() const",
+        "uint32_t Get_Refactorizations() const",
+        "void Clear_Constraints()",
+        "void Get_Out_Double(double *out) const",
+        "void Reset_Warm_Start()"
       ]
     },
     {
@@ -3763,6 +3912,22 @@
           "file": "User_File/Middleware/Algorithm/MPC/alg_mpc.h",
           "line": 9,
           "include": "alg_matrix.h"
+        },
+        {
+          "file": "User_File/Middleware/Algorithm/MPC/alg_mpc_daqp.h",
+          "line": 9,
+          "include": "alg_matrix.h"
+        }
+      ]
+    },
+    {
+      "source": "Middleware/Algorithm/MPC",
+      "target": "Middleware/Algorithm/QP",
+      "evidence": [
+        {
+          "file": "User_File/Middleware/Algorithm/MPC/alg_mpc_daqp.h",
+          "line": 10,
+          "include": "alg_qp_daqp.h"
         }
       ]
     },
@@ -3796,6 +3961,17 @@
           "file": "User_File/Middleware/Algorithm/PID/alg_pid.h",
           "line": 18,
           "include": "alg_filter_iir.h"
+        }
+      ]
+    },
+    {
+      "source": "Middleware/Algorithm/QP",
+      "target": "Middleware/Algorithm/Matrix",
+      "evidence": [
+        {
+          "file": "User_File/Middleware/Algorithm/QP/alg_qp_daqp.h",
+          "line": 9,
+          "include": "alg_matrix.h"
         }
       ]
     },

@@ -59,12 +59,12 @@
 <rect x="44" y="511" width="1030" height="197" rx="7" fill="#FFFFFF" stroke="#CBD5E1"/>
 <rect x="45" y="520" width="4" height="179" rx="2" fill="#4338CA" stroke="none"/>
 <text x="64" y="545" font-size="21" fill="#4338CA" font-weight="700" text-anchor="start">控制与估计算法</text>
-<text x="1052" y="543" font-size="15" fill="#475569" font-weight="400" text-anchor="end">27 个模块  ·  51 个文件</text>
+<text x="1052" y="543" font-size="15" fill="#475569" font-weight="400" text-anchor="end">28 个模块  ·  53 个文件</text>
 <rect x="64" y="562" width="239" height="134" rx="5" fill="#EEF2FF" stroke="none"/>
 <text x="76" y="589" font-size="16" fill="#4338CA" font-weight="700" text-anchor="start">控制与安全滤波</text>
 <text x="76" y="612" font-size="13" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">ADRC·2  CBF·1  DOB·2</text>
 <text x="76" y="629" font-size="13" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">ESO·2  Fuzzy·2  LQR·1</text>
-<text x="76" y="646" font-size="13" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">MPC·1  PID·2  SMC·2</text>
+<text x="76" y="646" font-size="13" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">MPC·2  PID·2  SMC·2</text>
 <rect x="313" y="562" width="239" height="134" rx="5" fill="#EEF2FF" stroke="none"/>
 <text x="325" y="589" font-size="16" fill="#4338CA" font-weight="700" text-anchor="start">状态估计与信号滤波</text>
 <text x="325" y="612" font-size="13" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">AlphaBeta·2  EKF·2</text>
@@ -79,7 +79,8 @@
 <text x="823" y="589" font-size="16" fill="#4338CA" font-weight="700" text-anchor="start">数学内核与通用容器</text>
 <text x="823" y="612" font-size="13" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Basic·2  Complex·2</text>
 <text x="823" y="629" font-size="13" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">FSM·2  Matrix·2  Pulse·2</text>
-<text x="823" y="646" font-size="13" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Quaternion·2  Queue·2</text>
+<text x="823" y="646" font-size="13" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">QP·1  Quaternion·2</text>
+<text x="823" y="663" font-size="13" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Queue·2</text>
 <rect x="44" y="720" width="1030" height="122" rx="7" fill="#FFFFFF" stroke="#CBD5E1"/>
 <rect x="45" y="729" width="4" height="104" rx="2" fill="#B45309" stroke="none"/>
 <text x="64" y="754" font-size="21" fill="#B45309" font-weight="700" text-anchor="start">系统服务</text>
@@ -178,9 +179,9 @@
 <text x="1364" y="754" font-size="16" fill="#4338CA" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">Algorithm</text>
 <text x="1532" y="754" font-size="17" fill="#0F172A" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">1</text>
 <line x1="1114" y1="954" x2="1533" y2="954" stroke="#CBD5E1" stroke-width="1"/>
-<text x="1114" y="987" font-size="17" fill="#0F172A" font-weight="600" text-anchor="start">共有 123 条模块边，其中 82 条跨组。</text>
+<text x="1114" y="987" font-size="17" fill="#0F172A" font-weight="600" text-anchor="start">共有 125 条模块边，其中 82 条跨组。</text>
 <text x="1114" y="1018" font-size="15" fill="#475569" font-weight="400" text-anchor="start">箭线越粗，表示该方向的不同模块对越多。</text>
 <line x1="44" y1="1065" x2="1556" y2="1065" stroke="#CBD5E1" stroke-width="1"/>
 <text x="44" y="1091" font-size="14" fill="#475569" font-weight="400" text-anchor="start">图例　名称旁的数字表示该模块的源文件和头文件总数。底座不参与模块边计数。</text>
-<text x="1556" y="1091" font-size="14" fill="#475569" font-weight="400" text-anchor="end">CAT_BSP   ·   源码 897d2b650086   ·   60 个源码模块</text>
+<text x="1556" y="1091" font-size="14" fill="#475569" font-weight="400" text-anchor="end">CAT_BSP   ·   源码 d47583b99bf1   ·   61 个源码模块</text>
 </svg>
