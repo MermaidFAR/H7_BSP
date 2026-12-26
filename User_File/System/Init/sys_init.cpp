@@ -19,11 +19,16 @@
 #include "bsp_spi.h"
 #include "bsp_uart.h"
 #include "bsp_usb.h"
+#ifdef H7_USB_USE_CHERRYUSB
+#include "sys_virtual_fat.h"
+#endif
 #include "bsp_w25q64jv.h"
 #include "bsp_ws2812.h"
 #include "callback.h"
 #include "erictool.h"
 #include "sys_imu.h"
+#include "sys_fault.h"
+#include "sys_profile.h"
 #include "sys_timestamp.h"
 #include "usart.h"
 
@@ -48,6 +53,8 @@ extern "C" void System_Init(void)
     SEGGER_SYSVIEW_Conf();
     // SEGGER_SYSVIEW_Stop();
     SYS_Timestamp.Init(&htim5);
+    Sys_Profile_Init();
+    Sys_Fault_Init();
 
     // 托管板载通信总线；按需接入的外部设备由应用层绑定对应回调。
     UART_Init(&huart1, nullptr);
@@ -57,7 +64,11 @@ extern "C" void System_Init(void)
     UART_Init(&huart6, nullptr);
     UART_Init(&huart7, nullptr);
     UART_Init(&huart10, nullptr);
+#ifdef H7_USB_USE_CHERRYUSB
+    USB_Init(EricTool_USB_Receive);
+#else
     USB_Init(nullptr);
+#endif
 
     // 陀螺仪 SPI 与 WS2812 SPI
     SPI_Init(&hspi2, SPI2_Callback);
@@ -79,6 +90,12 @@ extern "C" void System_Init(void)
     BSP_WS2812.Init();
     BSP_Buzzer.Init();
     BSP_Key.Init();
+#ifdef H7_USB_USE_CHERRYUSB
+    if (BSP_Key.Get_Key_Status() == BSP_Key_Status_PRESSED)
+    {
+        Sys_Virtual_FAT_Boot_Export();
+    }
+#endif
 
     if (!BSP_W25Q64JV.Init())
     {

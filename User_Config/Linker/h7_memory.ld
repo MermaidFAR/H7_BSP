@@ -74,6 +74,8 @@ _estack = ORIGIN(DTCMRAM) + LENGTH(DTCMRAM);    /* end of RAM */
 _Min_Heap_Size = 0x1000;      /* required amount of heap  */
 _Min_Stack_Size = 0x1000; /* required amount of stack */
 
+_sstack = _estack - _Min_Stack_Size;
+
 /* Define output sections */
 SECTIONS
 {
@@ -101,6 +103,8 @@ SECTIONS
     . = ALIGN(4);
     _etext = .;        /* define a global symbols at end of code */
   } >FLASH
+
+  _stext = ADDR(.text);
 
   /* Constant data goes into FLASH */
   .rodata :
@@ -266,6 +270,15 @@ SECTIONS
     . = ALIGN(8);
     _eram_d1_data = .;
   } >RAM_D1
+
+  /* Preserved on SYSRESETREQ. Keep the entire 4 KiB out of startup BSS. */
+  .noinit_crash ORIGIN(RAM_D3) (NOLOAD) : ALIGN(32)
+  {
+    KEEP(*(.noinit_crash .noinit_crash.*))
+    . = ALIGN(32);
+    . = MAX(., ORIGIN(RAM_D3) + 4K);
+  } >RAM_D3
+  ASSERT(SIZEOF(.noinit_crash) <= 4K, "Crash relay exceeds 4 KiB")
 
   /* Remove information from the standard libraries */
   /DISCARD/ :

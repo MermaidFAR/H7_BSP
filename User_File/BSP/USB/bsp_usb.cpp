@@ -19,6 +19,7 @@
 __attribute__((section(".dma_buffer"), aligned(32)))
 Struct_USB_Manage_Object USB0_Manage_Object;
 
+#ifndef H7_USB_USE_CHERRYUSB
 static bool USB_Tx_Submitting;
 
 extern volatile bool init_finished;
@@ -137,5 +138,21 @@ void USB_ReceiveCallback(uint8_t *Buffer, uint16_t Size)
         USB0_Manage_Object.Callback_Function(USB0_Manage_Object.Rx_Buffer_Ready, Size);
     }
 }
+
+/** @brief 原 ST 单 CDC 后端。 @author zzm */
+void USB_Device_Start(void)
+{
+    extern void MX_USB_DEVICE_Init(void);
+    MX_USB_DEVICE_Init();
+}
+
+bool USB_Is_Configured(void) { return false; }
+void USB_CLI_Set_Rx_Callback(USB_Callback) {}
+uint8_t USB_CLI_Transmit_Data(const uint8_t *, uint16_t) { return USBD_FAIL; }
+void USB_WinUSB_Set_Rx_Callback(USB_Callback) {}
+uint8_t USB_WinUSB_Transmit_Data(const uint8_t *, uint16_t) { return USBD_FAIL; }
+bool USB_MSC_Set_Export_Mode(bool) { return false; }
+bool USB_MSC_Is_Export_Mode(void) { return false; }
+#endif
 
 /************************ COPYRIGHT(C) USTC-ROBOWALKER **************************/

@@ -13,6 +13,7 @@
 /* Includes ------------------------------------------------------------------*/
 #include "bsp_bmi088.h"
 #include "user_task.h"
+#include "sys_profile.h"
 
 /* Private macros ------------------------------------------------------------*/
 
@@ -45,7 +46,9 @@ extern "C" void BMI088_Task(void *)
         {
             do
             {
+                const uint32_t start_cycles = Sys_Profile_Begin();
                 BSP_BMI088.Calculate();
+                Sys_Profile_End(SYS_PROFILE_SLOT_BMI088_VQF, start_cycles, 500U);
             } while (BSP_BMI088.BMI088_Gyro.Get_Queue_Depth() != 0U);
 
             BSP_BMI088.Publish_Health_And_Telemetry();

@@ -313,13 +313,46 @@ void Class_EricTool_USB::USB_RxCallback(const uint8_t *Rx_Data, uint16_t Length)
     SYS_Exit_Critical(primask);
 }
 
+void EricTool_USB_Receive(uint8_t *data, uint16_t length)
+{
+    static uint8_t command[USB_BUFFER_SIZE] __attribute__((section(".dma_buffer"), aligned(32)));
+    static uint16_t used;
+    for (uint16_t i = 0; i < length; ++i)
+    {
+        if (used == 0 && (data[i] == '\r' || data[i] == '\n'))
+        {
+            continue;
+        }
+        if (used < sizeof(command))
+        {
+            command[used++] = data[i];
+        }
+        if (data[i] == '#')
+        {
+            EricTool_USB.USB_RxCallback(command, used);
+            used = 0;
+        }
+    }
+}
+
+void Class_EricTool_USB::Set_Transport(Enum_EricTool_USB_Transport transport)
+{
+    __atomic_store_n(&Transport, transport, __ATOMIC_RELEASE);
+}
+
 /**
- * @brief TIM 1ms 周期发送：打包并通过 USB CDC 发送 justfloat 帧
+ * @brief TIM 1ms 周期发送：打包并通过 所选传输通道 发送 justfloat 帧
  * @return USB 发送状态（USBD_OK / USBD_BUSY / USBD_FAIL）
  */
 uint8_t Class_EricTool_USB::TIM_1ms_Write_PeriodElapsedCallback()
 {
     const uint16_t frame_length = Pack_Frame();
+#ifdef H7_USB_USE_CHERRYUSB
+    if (__atomic_load_n(&Transport, __ATOMIC_ACQUIRE) == ERICTOOL_USB_TRANSPORT_WINUSB)
+    {
+        return USB_WinUSB_Transmit_Data(Tx_Buffer, frame_length);
+    }
+#endif
     return USB_Transmit_Data(Tx_Buffer, frame_length);
 }
 

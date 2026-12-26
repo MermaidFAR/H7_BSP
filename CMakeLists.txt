@@ -70,6 +70,18 @@ include("${CMAKE_SOURCE_DIR}/User_Config/Linker/h7_linker.cmake")
 # Add STM32CubeMX generated sources
 add_subdirectory(cmake/stm32cubemx)
 
+include(cmake/flashdb.cmake)
+include(cmake/embedded_cli.cmake)
+option(H7_USB_USE_CHERRYUSB "Use CherryUSB composite stack (Dual CDC + WinUSB + MSC)" ON)
+if(H7_USB_USE_CHERRYUSB)
+    include(cmake/cherryusb.cmake)
+endif()
+
+add_library(CmBacktrace OBJECT Third_Party/CmBacktrace/cm_backtrace/cm_backtrace.c)
+target_include_directories(CmBacktrace SYSTEM PUBLIC Third_Party/CmBacktrace/cm_backtrace)
+target_include_directories(CmBacktrace PUBLIC User_File/System/Fault)
+target_link_libraries(CmBacktrace PRIVATE stm32cubemx)
+
 get_target_property(RTOS_SRC FreeRTOS SOURCES)
 
 list(FILTER RTOS_SRC EXCLUDE REGEX "port\\.c$")
@@ -115,11 +127,13 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
         ${CMAKE_CURRENT_LIST_DIR}/User_File/Middleware/Algorithm/Filter/VQF/alg_filter_vqf.cpp
         ${CMAKE_CURRENT_LIST_DIR}/User_File/Middleware/Algorithm/Matrix/alg_matrix.cpp
         ${CMAKE_CURRENT_LIST_DIR}/User_File/Middleware/Algorithm/PID/alg_pid.cpp
+        ${CMAKE_CURRENT_LIST_DIR}/User_File/Middleware/Algorithm/Policy/alg_policy.cpp
         ${CMAKE_CURRENT_LIST_DIR}/User_File/Middleware/Algorithm/Complex/alg_complex.cpp
         ${CMAKE_CURRENT_LIST_DIR}/User_File/Middleware/Algorithm/Quaternion/alg_quaternion.cpp
         ${CMAKE_CURRENT_LIST_DIR}/User_File/Middleware/Algorithm/Queue/alg_queue.cpp
         ${CMAKE_CURRENT_LIST_DIR}/User_File/Middleware/Algorithm/RLS/alg_rls.cpp
         ${CMAKE_CURRENT_LIST_DIR}/User_File/Middleware/Algorithm/Slope/alg_slope.cpp
+        ${CMAKE_CURRENT_LIST_DIR}/User_File/Middleware/Algorithm/SysID/alg_sysid_excitation.cpp
         ${CMAKE_CURRENT_LIST_DIR}/User_File/Middleware/Algorithm/Trajectory/alg_trajectory.cpp
         ${CMAKE_CURRENT_LIST_DIR}/User_File/Middleware/Algorithm/SMC/alg_smc.cpp
         ${CMAKE_CURRENT_LIST_DIR}/User_File/BSP/ADC/bsp_adc.cpp
@@ -158,6 +172,15 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
         ${CMAKE_CURRENT_LIST_DIR}/User_File/Task/Storage_Task.cpp
         ${CMAKE_CURRENT_LIST_DIR}/User_File/Task/Status_Task.cpp
         ${CMAKE_CURRENT_LIST_DIR}/User_File/System/Health/sys_health.cpp
+        User_File/System/CLI/sys_cli.cpp
+        User_File/System/Profile/sys_profile.cpp
+        User_File/System/Storage/fal_w25q64jv_port.cpp
+        User_File/System/Storage/sys_param.cpp
+        User_File/System/Storage/sys_blackbox.cpp
+        User_File/System/Storage/sys_storage.cpp
+        User_File/System/Fault/sys_fault.cpp
+        User_File/System/Fault/sys_fault_freertos.c
+        User_File/System/Fault/sys_fault_trampoline.S
         ${CMAKE_CURRENT_LIST_DIR}/User_File/Device/Peripheral/Motor/QDrive/qd4310.c
         ${CMAKE_CURRENT_LIST_DIR}/User_File/Device/Peripheral/Motor/DMmotor/dm_motor.cpp
         ${CMAKE_CURRENT_LIST_DIR}/User_File/Device/Peripheral/Motor/DJImotor/dji_motor.cpp
@@ -197,11 +220,13 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
         User_File/Middleware/Algorithm/Matrix
         User_File/Middleware/Algorithm/MPC
         User_File/Middleware/Algorithm/PID
+        User_File/Middleware/Algorithm/Policy
         User_File/Middleware/Algorithm/QP
         User_File/Middleware/Algorithm/Quaternion
         User_File/Middleware/Algorithm/Queue
         User_File/Middleware/Algorithm/RLS
         User_File/Middleware/Algorithm/Slope
+        User_File/Middleware/Algorithm/SysID
         User_File/Middleware/Algorithm/Trajectory
         User_File/Middleware/Algorithm/SMC
         User_File/BSP/ADC
@@ -218,6 +243,8 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
         User_File/System/Init
         User_File/Task
         User_File/System/Health
+        User_File/System/CLI
+        User_File/System/Profile
         User_File/BSP/CAN
         User_File/BSP/UART
         User_File/BSP/USB
@@ -246,6 +273,9 @@ list(REMOVE_ITEM CMAKE_C_IMPLICIT_LINK_LIBRARIES ob)
 # Add linked libraries
 target_link_libraries(${CMAKE_PROJECT_NAME}
     stm32cubemx
+    CmBacktrace
+    FlashDB
+    EmbeddedCLI
 
     # Add user defined libraries
     "${CMSIS_DSP_LIBRARY}"

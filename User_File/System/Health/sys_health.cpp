@@ -5,6 +5,7 @@
 #include "bsp_w25q64jv.h"
 #include "sys_critical.h"
 #include "sys_init.h"
+#include "sys_fault.h"
 #include "sys_timestamp.h"
 #include <stddef.h>
 #include <string.h>
@@ -54,6 +55,9 @@ static uint32_t Health_Age_ms(uint64_t now, uint64_t timestamp)
 
 static void Health_Publish()
 {
+    Sys_Profile_Get_All(Health_Next.Profile);
+    Health_Next.Crash_Record_Pending = Sys_Fault_Has_Pending_Record();
+    Health_Next.Crash_Boot_Count = Sys_Fault_Get_Boot_Crash_Count();
     Health_Next.Updated_At_us = SYS_Timestamp.Get_Now_Microsecond();
     uint32_t interrupt_state = SYS_Enter_Critical();
     // 调试器可异步读取内存。复制期间首尾序号为奇数，完成后发布相同的偶数。

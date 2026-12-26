@@ -69,6 +69,15 @@ class Class_EricTool_UART
     uint16_t Pack_Frame();
 };
 
+enum Enum_EricTool_USB_Transport
+{
+    ERICTOOL_USB_TRANSPORT_CDC0,
+    ERICTOOL_USB_TRANSPORT_WINUSB
+};
+
+/** @brief CDC0 字节流按 # 分帧，交给全局 EricTool_USB。 @author zzm */
+void EricTool_USB_Receive(uint8_t *data, uint16_t length);
+
 /**
  * @brief Reusable, EricTool justfloat 调试工具（USB CDC 版本）
  * @note  上行：justfloat 帧（N×float + 4B 帧尾 0x7f800000）
@@ -77,6 +86,12 @@ class Class_EricTool_UART
 class Class_EricTool_USB
 {
   public:
+    /** @brief 仅切换遥测输出，CDC0 命令接收和 WinUSB 命令回调独立。 @author zzm */
+    void Set_Transport(Enum_EricTool_USB_Transport transport);
+    Enum_EricTool_USB_Transport Get_Transport() const
+    {
+        return __atomic_load_n(&Transport, __ATOMIC_ACQUIRE);
+    }
     void Init(uint8_t rx_variable_assignment_num = 0,
               const char **rx_variable_assignment_list = nullptr,
               uint32_t frame_tail = ERICTOOL_DEFAULT_FRAME_TAIL);
@@ -91,6 +106,7 @@ class Class_EricTool_USB
     uint8_t TIM_1ms_Write_PeriodElapsedCallback();
 
   protected:
+    Enum_EricTool_USB_Transport Transport = ERICTOOL_USB_TRANSPORT_CDC0;
     uint8_t Rx_Variable_Num = 0;
     const char **Rx_Variable_List = nullptr;
     uint32_t Frame_Tail = ERICTOOL_DEFAULT_FRAME_TAIL;

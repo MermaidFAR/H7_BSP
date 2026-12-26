@@ -3,6 +3,7 @@
 #define SYS_HEALTH_H
 
 #include "fdcan.h"
+#include "sys_profile.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -16,7 +17,7 @@ extern "C"
 #define SYS_HEALTH_IMU_TIMEOUT_MS 100
 #define SYS_HEALTH_STARTUP_TIMEOUT_MS 1000
 #define SYS_HEALTH_RECOVERY_CHECKS 2
-#define SYS_HEALTH_ABI_VERSION 4
+#define SYS_HEALTH_ABI_VERSION 5
 
 #ifndef SYS_HEALTH_MAX_MOTORS
 #define SYS_HEALTH_MAX_MOTORS 40
@@ -121,6 +122,9 @@ typedef struct Struct_Sys_Health
     Struct_Sys_Health_Item Power;
     Struct_Sys_Health_Motor Motor[SYS_HEALTH_MAX_MOTORS];
     Struct_Sys_Health_Item Flash;
+    Struct_Sys_Profile_Stat Profile[SYS_PROFILE_MAX_SLOTS];
+    uint8_t Crash_Record_Pending;
+    uint8_t Crash_Boot_Count;
     uint32_t Sequence_End;
 } Struct_Sys_Health;
 

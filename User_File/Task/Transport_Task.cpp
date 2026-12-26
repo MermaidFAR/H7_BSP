@@ -1,6 +1,6 @@
 /**
  * @file    Transport_Task.cpp
- * @brief   传输任务 —— USB CDC 初始化与遥测输出
+ * @brief   传输任务 —— USB 初始化、CLI 与遥测输出
  * @author  zzm
  * @version 1.2
  * @date    2026-07-11 1.2 移除未使用的 PID tuner
@@ -10,18 +10,12 @@
 
 #include "bsp_bmi088.h"
 #include "erictool.h"
-#include "usb_device.h"
+#include "bsp_usb.h"
 #include "user_task.h"
 
-/* Private macros ------------------------------------------------------------*/
-
-/* Private types -------------------------------------------------------------*/
-
-/* Private variables ---------------------------------------------------------*/
-
-/* Private function declarations ---------------------------------------------*/
-
-/* Function prototypes -------------------------------------------------------*/
+#include "sys_cli.h"
+#include "sys_param.h"
+#include "sys_storage.h"
 
 extern "C" void Transport_Task(void *)
 {
@@ -32,12 +26,27 @@ extern "C" void Transport_Task(void *)
         &euler.Roll_rad,
     };
 
-    MX_USB_DEVICE_Init();
+    if (Sys_CLI_Init())
+    {
+        USB_CLI_Set_Rx_Callback(Sys_CLI_Feed_Rx);
+    }
+    USB_Device_Start();
     EricTool_USB.Set_Data(imu_channels, sizeof(imu_channels) / sizeof(imu_channels[0]));
-    // 发送尝试后等待一个 RTOS 节拍，BMI088 通道值最多每 5 ms 刷新一次。
+    // CLI 每轮服务，遥测按注册参数分频。BMI088 通道值最多每 5 ms 刷新一次。
+    uint32_t ticks = 0;
     for (;;)
     {
-        EricTool_USB.TIM_1ms_Write_PeriodElapsedCallback();
+        Sys_CLI_Process();
+        float divider = 1.0f;
+        if (Sys_Storage_Is_Ready())
+        {
+            Sys_Param_Get_By_Name("eric.div_ticks", &divider);
+        }
+        if (++ticks >= (uint32_t) divider)
+        {
+            ticks = 0;
+            EricTool_USB.TIM_1ms_Write_PeriodElapsedCallback();
+        }
         osDelay(1);
     }
 }

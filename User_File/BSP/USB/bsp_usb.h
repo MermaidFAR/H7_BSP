@@ -12,8 +12,17 @@
 
 #include "stm32h7xx_hal.h"
 #include "sys_timestamp.h"
+#ifndef H7_USB_USE_CHERRYUSB
 #include "usb_device.h"
 #include "usbd_cdc_if.h"
+#else
+enum Enum_USB_Result
+{
+    USBD_OK = 0,
+    USBD_BUSY = 1,
+    USBD_FAIL = 3
+};
+#endif
 #include <stdbool.h>
 #include <string.h>
 
@@ -51,6 +60,18 @@ extern "C"
     extern struct Struct_USB_Manage_Object USB0_Manage_Object;
 
     /* Exported function declarations --------------------------------------------*/
+
+    /** @brief TransportTask 启动一次。复合接口在 ST 兼容模式下不可用。 @author zzm */
+    void USB_Device_Start(void);
+    bool USB_Is_Configured(void);
+    void USB_CLI_Set_Rx_Callback(USB_Callback callback);
+    uint8_t USB_CLI_Transmit_Data(const uint8_t *data, uint16_t length);
+    /** @brief WinUSB 双向帧为小端 uint16 长度及 1..512 字节载荷。 */
+    void USB_WinUSB_Set_Rx_Callback(USB_Callback callback);
+    uint8_t USB_WinUSB_Transmit_Data(const uint8_t *data, uint16_t length);
+    /** @brief 仅在任务上下文调用。导出期间禁止运动。 */
+    bool USB_MSC_Set_Export_Mode(bool enable);
+    bool USB_MSC_Is_Export_Mode(void);
 
     void USB_Init(USB_Callback Callback_Function);
 

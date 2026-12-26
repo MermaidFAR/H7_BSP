@@ -48,6 +48,11 @@
 
 /* Private function prototypes -----------------------------------------------*/
 /* USER CODE BEGIN PFP */
+/* Preserve EXC_RETURN and the original MSP before entering the trampoline. */
+void HardFault_Handler(void) __attribute__((naked));
+void MemManage_Handler(void) __attribute__((naked));
+void BusFault_Handler(void) __attribute__((naked));
+void UsageFault_Handler(void) __attribute__((naked));
 
 /* USER CODE END PFP */
 
@@ -121,6 +126,7 @@ void NMI_Handler(void)
 void HardFault_Handler(void)
 {
   /* USER CODE BEGIN HardFault_IRQn 0 */
+  __asm volatile ("b Sys_Fault_Trampoline");
 
   /* USER CODE END HardFault_IRQn 0 */
   while (1)
@@ -136,6 +142,7 @@ void HardFault_Handler(void)
 void MemManage_Handler(void)
 {
   /* USER CODE BEGIN MemoryManagement_IRQn 0 */
+  __asm volatile ("b Sys_Fault_Trampoline");
 
   /* USER CODE END MemoryManagement_IRQn 0 */
   while (1)
@@ -151,6 +158,7 @@ void MemManage_Handler(void)
 void BusFault_Handler(void)
 {
   /* USER CODE BEGIN BusFault_IRQn 0 */
+  __asm volatile ("b Sys_Fault_Trampoline");
 
   /* USER CODE END BusFault_IRQn 0 */
   while (1)
@@ -166,6 +174,7 @@ void BusFault_Handler(void)
 void UsageFault_Handler(void)
 {
   /* USER CODE BEGIN UsageFault_IRQn 0 */
+  __asm volatile ("b Sys_Fault_Trampoline");
 
   /* USER CODE END UsageFault_IRQn 0 */
   while (1)
@@ -652,6 +661,11 @@ void USART6_IRQHandler(void)
 void OTG_HS_IRQHandler(void)
 {
   /* USER CODE BEGIN OTG_HS_IRQn 0 */
+#ifdef H7_USB_USE_CHERRYUSB
+  extern void USBD_IRQHandler(uint8_t busid);
+  USBD_IRQHandler(0);
+  return;
+#endif
 
   /* USER CODE END OTG_HS_IRQn 0 */
   HAL_PCD_IRQHandler(&hpcd_USB_OTG_HS);
