@@ -7,6 +7,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 get_filename_component(BSP_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
 set(ALGORITHM "${BSP_ROOT}/User_File/Middleware/Algorithm")
 set(MODULE_SOURCES
+    Policy/alg_policy SysID/alg_sysid_excitation
     Basic/alg_basic Matrix/alg_matrix Quaternion/alg_quaternion Complex/alg_complex
     FSM/alg_fsm Queue/alg_queue Pulse/alg_pulse Slope/alg_slope Trajectory/alg_trajectory
     SMC/alg_smc Fuzzy/alg_fuzzy Filter/AlphaBeta/alg_filter_alpha_beta
@@ -26,7 +27,8 @@ foreach(stem IN LISTS MODULE_SOURCES)
 endforeach()
 
 enable_testing()
-foreach(suite test_modern_control test_mpc_conic test_qp_daqp test_mpc_daqp test_filters_and_shaping test_math_and_containers)
+foreach(suite test_modern_control test_mpc_conic test_qp_daqp test_mpc_daqp test_filters_and_shaping test_math_and_containers
+              test_policy_and_sysid)
     add_executable(${suite} ${suite}.cpp)
     target_link_libraries(${suite} PRIVATE bench_algorithms)
     add_test(NAME ${suite} COMMAND ${suite} "${CMAKE_CURRENT_BINARY_DIR}/${suite}.json")
