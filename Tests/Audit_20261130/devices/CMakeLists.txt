@@ -4,6 +4,8 @@ set(PROJECT_STUBS "${BSP_ROOT}/Tests/Boundary/stubs")
 add_executable(motor_protocol_boundary
     motor_protocol_boundary.cpp
     ${BSP_ROOT}/User_File/System/Health/sys_health.cpp
+    ${BSP_ROOT}/User_File/System/Profile/sys_profile.cpp
+    ${BSP_ROOT}/User_File/System/Fault/sys_fault.cpp
     ${MOTOR}/DJImotor/dji_motor.cpp
     ${MOTOR}/QDrive/qd4310.c
     ${MOTOR}/DMmotor/dm_motor.cpp
@@ -14,6 +16,7 @@ target_include_directories(motor_protocol_boundary PRIVATE
     stubs ${PROJECT_STUBS}
     ${BSP_ROOT}/User_File/BSP/CAN
     ${BSP_ROOT}/User_File/System/Health ${BSP_ROOT}/User_File/System/Init
+    ${BSP_ROOT}/User_File/System/Profile ${BSP_ROOT}/User_File/System/Fault
     ${MOTOR}/DJImotor ${MOTOR}/QDrive ${MOTOR}/DMmotor
     ${ALGORITHM}/PID ${ALGORITHM}/Filter/IIR ${ALGORITHM}/Basic)
 add_test(NAME motor_protocol_boundary COMMAND motor_protocol_boundary)

@@ -1,0 +1,1 @@
+typedef struct FDCAN_HandleTypeDef FDCAN_HandleTypeDef;

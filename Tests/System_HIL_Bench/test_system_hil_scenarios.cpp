@@ -1,5 +1,9 @@
 #include "virtual_robot_rig.h"
 #include "sys_timestamp.h"
+#include "sys_fault.h"
+#include <cstring>
+
+extern Struct_Sys_Crash_Record Fault_Record;
 
 #include <boost/json.hpp>
 #include <algorithm>
@@ -469,6 +473,87 @@ void test_backpressure(VirtualRobotRig &rig, Report &r)
     hil_hal::set_tx_observer(nullptr);
 }
 
+void test_profile_and_fault(VirtualRobotRig &rig, Report &r)
+{
+    step_ms(rig, 250);
+    Sys_Profile_Init();
+    Sys_Profile_Reset_All();
+    const Enum_Sys_Profile_Slot slot = SYS_PROFILE_SLOT_BMI088_VQF;
+    const uint32_t now = Sys_Profile_Begin();
+    Sys_Profile_End(slot, now - 504U, 500U);
+    Sys_Profile_Init();
+    Sys_Profile_End(slot, now - 496U, 496U);
+    Struct_Sys_Profile_Stat stat{};
+    r.check(Sys_Profile_Get_Stat(slot, &stat) && stat.Last_us == 496 && stat.Avg_us == 503 &&
+            stat.Max_us == 504 && stat.Budget_us == 496 && stat.Sample_Count == 2 &&
+            stat.Overrun_Count == 1, "重复初始化保留样本，恰好达到预算不计超时。");
+    r.check(!Sys_Profile_Get_Stat(SYS_PROFILE_MAX_SLOTS, &stat) &&
+            !Sys_Profile_Get_Stat(slot, nullptr), "拒绝无效槽和空输出。");
+
+    std::memset(&Fault_Record, 0xA5, sizeof(Fault_Record));
+    Sys_Fault_Init();
+    r.check(!Sys_Fault_Has_Pending_Record() && Fault_Record.Magic == 0 &&
+            Sys_Fault_Get_Boot_Crash_Count() == 0, "冷启动丢弃随机内容。");
+    r.check(Sys_Fault_Compute_CRC32("123456789", 9) == 0xCBF43926U &&
+            Sys_Fault_Compute_CRC32(nullptr, 0) == 0U, "IEEE CRC32 标准校验值匹配。");
+    Sys_Fault_Append_Line("line %u", 1U);
+    Sys_Fault_Append_Line("%03000d", 42);
+    Sys_Fault_Append_Line("ignored");
+    r.check(Fault_Record.Text_Length == sizeof(Fault_Record.Text) - 1 &&
+            !std::strncmp(Fault_Record.Text, "line 1\n", 7) &&
+            Fault_Record.Text[2558] == '0' && Fault_Record.Text[2559] == 0 &&
+            Fault_Record.Reserved == 0 && Fault_Record.Crc32 == 0, "追加超长行后保留结束符和相邻字段。");
+
+    Struct_Sys_Crash_Record record{};
+    Sys_Fault_Handle_Exception(0xFFFFFFFD, 0x20001000, 1);
+    Sys_Fault_Init();
+    r.check(Sys_Fault_Has_Pending_Record() && !Sys_Fault_Read_Pending(nullptr) &&
+            Sys_Fault_Read_Pending(&record) && record.Magic == SYS_FAULT_MAGIC &&
+            record.Version == 1 && record.Sequence == 1 && record.Fault_Type == 1 &&
+            record.Fault_LR == 0xFFFFFFFD && record.Fault_SP == 0x20001000 &&
+            record.Timestamp_us == hil_hal::now_us() && std::strstr(record.Text, "arm-none-eabi-addr2line") &&
+            record.Crc32 == Sys_Fault_Compute_CRC32(&record, offsetof(Struct_Sys_Crash_Record, Crc32)),
+            "模拟复位后可读取完整异常记录。");
+    Sys_Health_Update();
+    const Struct_Sys_Health published = snapshot();
+    r.check(published.ABI_Version == 5 && published.ABI_Size == sizeof(published) &&
+            published.Sequence == published.Sequence_End && !(published.Sequence & 1U) &&
+            !std::memcmp(&published.Profile[slot], &stat, sizeof(stat)) &&
+            published.Crash_Record_Pending == 1 && published.Crash_Boot_Count == 1 &&
+            Sys_Health_Is_Safe(), "ABI v5 一致发布统计与崩溃状态，保持安全许可。");
+
+    Sys_Fault_Handle_Exception(0xFFFFFFF1, 0x2001FF80, 3);
+    Sys_Fault_Init();
+    r.check(Sys_Fault_Read_Pending(&record) && record.Sequence == 2 && record.Fault_Type == 3,
+            "连续异常递增序号并保留最新记录。");
+    Sys_Fault_Clear_Pending();
+    Sys_Fault_Init();
+    Sys_Profile_Reset(slot);
+    Sys_Health_Update();
+    const Struct_Sys_Health cleared = snapshot();
+    r.check(!Sys_Fault_Read_Pending(&record) && !cleared.Crash_Record_Pending &&
+            cleared.Crash_Boot_Count == 2 && !cleared.Profile[slot].Sample_Count &&
+            !cleared.Profile[slot].Max_us, "归档清除跨复位生效，保留累计序号，统计槽可单独复位。");
+    Sys_Fault_Handle_Exception(0xFFFFFFFD, 0x20001000, 4);
+    Sys_Fault_Init();
+    r.check(Sys_Fault_Read_Pending(&record) && record.Sequence == 3, "归档后序号继续递增。");
+    Fault_Record.Text[0] ^= 1;
+    r.check(!Sys_Fault_Read_Pending(&record), "读取时拒绝已损坏的记录。");
+    Sys_Fault_Init();
+    r.check(!Sys_Fault_Has_Pending_Record() && !Fault_Record.Magic, "启动时清除 CRC 损坏的记录。");
+
+    hil_hal::advance_us(0xFFFFFF00U - Sys_Profile_Begin());
+    const uint32_t start = Sys_Profile_Begin();
+    hil_hal::advance_us(768);
+    Sys_Profile_End(slot, start, 500U);
+    r.check(start == 0xFFFFFF00U && Sys_Profile_Begin() == 0x200U &&
+            Sys_Profile_Get_Stat(slot, &stat) && stat.Last_us == 768 && stat.Avg_us == 768 &&
+            stat.Sample_Count == 1 && stat.Overrun_Count == 1, "32 位计数器跨零后得到 768 微秒。");
+    Sys_Profile_Reset_All();
+    r.check(Sys_Profile_Get_Stat(slot, &stat) && !stat.Sample_Count && !stat.Overrun_Count &&
+            !stat.Avg_us && !stat.Last_us && !stat.Budget_us, "全局复位清空统计。");
+}
+
 void test_seqlock(VirtualRobotRig &rig, Report &r)
 {
     step_ms(rig, 250);
@@ -476,7 +561,7 @@ void test_seqlock(VirtualRobotRig &rig, Report &r)
     r.metric("abi_version", state.ABI_Version);
     r.metric("abi_size_host_bytes", state.ABI_Size);
     r.metric("published_sequence", state.Sequence);
-    r.check(Sys_Health_Is_Safe() && state.ABI_Version == 4 && state.ABI_Version == SYS_HEALTH_ABI_VERSION &&
+    r.check(Sys_Health_Is_Safe() && state.ABI_Version == 5 && state.ABI_Version == SYS_HEALTH_ABI_VERSION &&
             state.ABI_Size == sizeof(Struct_Sys_Health) && state.Sequence == state.Sequence_End &&
             (state.Sequence & 1U) == 0, "健康快照的版本、主机结构体大小和首尾偶数序号一致。");
     const auto previous_count = state.Update_Count;
@@ -690,7 +775,8 @@ const Case cases[] = {
     {"power_brownout_and_compound_fault", test_brownout},
     {"can_bus_backpressure_isolation", test_backpressure},
     {"power_control_rls_and_budget_cap", test_power},
-    {"health_seqlock_and_stale_guard", test_seqlock}
+    {"health_seqlock_and_stale_guard", test_seqlock},
+    {"profile_and_crash_relay", test_profile_and_fault}
 };
 }
 

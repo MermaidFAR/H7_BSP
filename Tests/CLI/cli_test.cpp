@@ -1,0 +1,398 @@
+/** @file cli_test.cpp @author zzm @brief End-to-end command, control and simulated NOR tests. */
+#include "sys_cli.h"
+#include "sys_health.h"
+#include "sys_blackbox.h"
+#include "sys_param.h"
+#include "sys_storage.h"
+#include "sys_virtual_fat.h"
+#include "bsp_can.h"
+#include "bsp_w25q64jv.h"
+#include "erictool.h"
+#include "embedded_cli.h"
+#include "user_task.h"
+#include <cassert>
+#include <cstdio>
+#include <cstring>
+#include <string>
+
+uint64_t Now = 10000;
+uint32_t Test_IPSR;
+extern "C" { osThreadId_t StorageTaskHandle = &Worker; }
+volatile Struct_Sys_Health SYS_Health;
+Class_NOR BSP_W25Q64JV;
+static uint8_t NOR[8388608];
+static bool Safe = true;
+static std::string Output, RTT;
+static unsigned Busy, CDC_Packets, Win_Packets;
+static USB_Callback Receive;
+static uint32_t Rate = 1;
+static float Gain = 1.25f;
+
+bool Class_NOR::Read_Data(void *dst, uint32_t address, uint32_t size)
+{
+    assert(size <= sizeof(NOR) && address <= sizeof(NOR) - size);
+    memcpy(dst, NOR + address, size);
+    return true;
+}
+bool Class_NOR::Write_Data(const void *src, uint32_t address, uint32_t size)
+{
+    assert(size <= sizeof(NOR) && address <= sizeof(NOR) - size);
+    for (unsigned i = 0; i < size; ++i)
+    {
+        const uint8_t byte = ((const uint8_t *) src)[i];
+        assert((NOR[address+i] & byte) == byte);
+        NOR[address+i] = byte;
+    }
+    return true;
+}
+bool Class_NOR::Erase_Sector(uint32_t address)
+{
+    assert(address < sizeof(NOR) && address % 4096 == 0);
+    memset(NOR + address, 0xff, 4096);
+    return true;
+}
+
+bool Sys_Health_Is_Safe() { return Safe; }
+bool Sys_Health_GetSnapshot(Struct_Sys_Health *h)
+{
+    *h = {};
+    h->ABI_Version = SYS_HEALTH_ABI_VERSION;
+    h->Overall_State = h->IMU.State = h->Flash.State = HEALTH_OK;
+    h->Power_Voltage_V = SYS_Health.Power_Voltage_V;
+    h->Online_Motor_Count = 3;
+    Sys_Profile_Get_All(h->Profile);
+    return true;
+}
+bool USB_MSC_Set_Export_Mode(bool enable) { return Sys_Virtual_FAT_Set_Export_Mode(enable); }
+bool USB_MSC_Is_Export_Mode() { return Sys_Virtual_FAT_Is_Ready(); }
+void USB_CLI_Set_Rx_Callback(USB_Callback callback) { Receive = callback; }
+void USB_Device_Start()
+{
+    assert(Receive);
+    uint8_t cmd[] = "eric winusb\r";
+    Receive(cmd, sizeof(cmd) - 1);
+}
+static void Write(const uint8_t *data, uint16_t size)
+{
+    assert(size && size <= USB_BUFFER_SIZE);
+    Output.append((const char *) data, size);
+}
+static int Read()
+{
+    if (RTT.empty()) return -1;
+    const int value = RTT.front();
+    RTT.erase(0, 1);
+    return value;
+}
+uint8_t USB_CLI_Transmit_Data(const uint8_t *data, uint16_t size)
+{
+    if (Busy) { --Busy; return USBD_BUSY; }
+    Write(data, size);
+    return USBD_OK;
+}
+uint8_t USB_Transmit_Data(uint8_t *, uint16_t) { ++CDC_Packets; return USBD_OK; }
+uint8_t USB_WinUSB_Transmit_Data(const uint8_t *, uint16_t size)
+{
+    ++Win_Packets;
+    if (Receive)
+    {
+        assert(size == 16);
+        throw End_Ticks{};
+    }
+    return USBD_OK;
+}
+
+static void Pump(unsigned count = 12)
+{
+    while (count--) Sys_CLI_Process();
+}
+static void Expect(const std::string &fragment)
+{
+    if (Output.find(fragment) == std::string::npos)
+    {
+        fprintf(stderr, "Missing [%s] in [%s]\n", fragment.c_str(), Output.c_str());
+        abort();
+    }
+}
+static void Feed(const std::string &s)
+{
+    Sys_CLI_Feed_Rx((const uint8_t *) s.data(), s.size());
+    Pump();
+}
+static void Command(const std::string &cmd, const std::string &expected)
+{
+    Output.clear();
+    Feed(cmd + "\r\n");
+    Expect(expected);
+}
+static void Complete(const std::string &cmd)
+{
+    Current = &Worker;
+    assert(Sys_Storage_Service());
+    Current = &Client;
+    Output.clear();
+    Pump();
+    Expect("[OK] " + cmd);
+}
+static void Control(unsigned count)
+{
+    Ticks = count;
+    try { Control_Task(nullptr); }
+    catch (End_Ticks &) { assert(!Ticks); }
+}
+
+static void Health_Profile_IMU()
+{
+    for (unsigned i = 0; i < 8; ++i)
+        Sys_Profile_End((Enum_Sys_Profile_Slot) i, Sys_Profile_Begin() - 20 - i, 10);
+    for (const char *cmd : {"health", "profile show"})
+    {
+        Command(cmd, "last/avg/max/budget");
+        if (!strcmp(cmd, "health"))
+        {
+            Expect("ABI v5 state=ok safe=1 voltage=24.5 V");
+            Expect("motors online=3");
+        }
+        for (unsigned i = 0; i < 8; ++i)
+        {
+            const std::string n = std::to_string(20 + i);
+            Expect(std::string(Sys_Profile_Slot_Name((Enum_Sys_Profile_Slot) i)) + " " + n + "/" + n + "/" + n + "/10 us 1");
+        }
+    }
+    Command("profile reset", "[OK]");
+    Command("profile show", "USER_2 0/0/0/0 us 0");
+    Command("imu status", "rad 1 0 -1");
+    Expect("deg 57.");
+    Command("imu calib", "gyro zero 4 5 6");
+    Expect("accel bias g 1 2 3");
+    Expect("mount 0 1 0");
+}
+
+static void Param()
+{
+    Command("param list", "parameters=2");
+    Expect("gain=1.25");
+    Command("param get gain", "gain=1.25");
+    Command("param set gain -2.5e-1", "[OK] gain=-0.25");
+    Command("param set eric.div_ticks 12", "[OK]");
+    Command("param save", "[queued]");
+    Command("param set gain 1", "[ERR]");
+    Command("msc on", "[ERR]");
+    Complete("param save");
+    Rate = 3;
+    Gain = 0;
+    assert(Sys_Storage_Init() && Rate == 12 && Gain == -0.25f);
+    Command("param reset", "[queued]");
+    Complete("param reset");
+    assert(Rate == 1 && Gain == 1.25f);
+    assert(Sys_Param_Load_All() && Rate == 1 && Gain == 1.25f);
+    for (const char *s : {"nan", "inf", "2e", "1x", "1e90", "1e-80", "10.1", "--2", ".", "1.2.3"})
+        Command(std::string("param set gain ") + s, "[ERR]");
+    Command("param set eric.div_ticks 1.5", "[ERR]");
+    Command("param get missing", "[ERR]");
+    assert(Rate == 1 && Gain == 1.25f);
+}
+
+static void SysID_Blackbox()
+{
+    Command("blackbox off", "[OK]");
+    Control(2);
+    Command("blackbox status", "enabled=0 frozen=0 pushed=0");
+    Command("blackbox on", "[OK]");
+    Command("blackbox freeze", "[OK]");
+    Control(2);
+    Command("blackbox status", "enabled=1 frozen=1 pushed=0");
+    Command("blackbox unfreeze", "[OK]");
+    Safe = false;
+    Command("sysid prbs 1 1 1", "[ERR] unsafe");
+    Safe = true;
+    for (const char *s : {"prbs 10.01 1 1", "prbs 1 1 30.01", "prbs -1 1 2", "prbs 1 0 2",
+                          "prbs 1 65536 2", "prbs 1 1.2 1", "chirp 1 3 1 3", "chirp 1 1 450 2",
+                          "chirp 1 1 2 1 foo", "chirp 1 1 2 0", "chirp nan 1 2 3", "prbs 1 1 1\\", "chirp 1 1 2 31"})
+        Command(std::string("sysid ") + s, "[ERR]");
+    Command("sysid status", "running=0");
+    Command("sysid prbs 10 2 30", "[OK]");
+    const uint64_t first = Now + 1000;
+    Control(4);
+    assert(Motion);
+    Command("sysid status", "running=1 mode=prbs");
+    Command("blackbox status", "pushed=2");
+    Current = &Worker;
+    assert(Sys_Storage_Service());
+    Current = &Client;
+    Command("blackbox status", "flushed=2");
+    unsigned found = 0;
+    for (unsigned i = 0x30000; i + 64 <= 0x31000; ++i)
+    {
+        Struct_Sys_Blackbox_Frame frame;
+        memcpy(&frame, NOR + i, sizeof(frame));
+        if (frame.Magic != SYS_BLACKBOX_MAGIC) continue;
+        assert(frame.Flags == (SYS_BLACKBOX_SAFE | SYS_BLACKBOX_SYSID_ACTIVE));
+        assert(frame.Channel_Mask == 3 && frame.Values[0] == 24.5f);
+        assert(frame.Seq == 1 || frame.Seq == 2);
+        assert(frame.Timestamp_us == first + (frame.Seq-1)*2000);
+        assert(frame.Values[1] == (frame.Seq == 1 ? 10.0f : -10.0f));
+        ++found;
+    }
+    assert(found == 2);
+    Safe = false;
+    Control(1);
+    assert(!Motion && Discards);
+    Safe = true;
+    Control(1);
+    Command("sysid status", "running=0");
+    Expect("out=0");
+    Control(1);
+    Struct_Sys_Blackbox_Stats before, after;
+    Sys_Blackbox_Get_Stats(&before);
+    Command("sysid prbs 1 1 .001", "[OK]");
+    Control(1);
+    Sys_Blackbox_Get_Stats(&after);
+    assert(after.Pushed_Count == before.Pushed_Count + 1);
+    Control(1);
+    Command("sysid status", "running=0");
+    Command("sysid chirp 2 10 30 .002", "[OK]");
+    Control(2);
+    Command("sysid status", "running=1 mode=chirp ");
+    Control(1);
+    Command("sysid status", "running=0");
+    Command("sysid chirp 2 1 100 3 log", "[OK]");
+    Control(2);
+    Command("sysid status", "running=1 mode=chirp-log");
+    Command("sysid stop", "[OK]");
+    bool active = true;
+    assert(Sys_CLI_Step_SysID_1kHz(true, &active) == 0 && !active);
+    Command("blackbox clear", "[queued]");
+    Complete("blackbox clear");
+    assert(!Sys_Storage_Service());
+}
+
+static void Crash_MSC()
+{
+    Command("crash show", "No crash");
+    Sys_Fault_Handle_Exception(0x1234, 0x20001000, 3);
+    Sys_Fault_Init();
+    Command("crash show", "Crash #1 type=3");
+    assert(Sys_Storage_Init() && !Sys_Fault_Has_Pending_Record());
+    Command("crash show", "LR=00001234 SP=20001000");
+    Expect("addr2line");
+    Command("msc on", "[ERR]");
+    Command("sysid prbs 1 1 1", "[OK]");
+    Safe = false;
+    Command("msc on", "[OK]");
+    assert(Sys_Virtual_FAT_Is_Ready() && Sys_Virtual_FAT_Stop_Required());
+    Safe = true;
+    Control(2);
+    assert(!Motion);
+    Command("msc status", "msc on stop=1");
+    for (const char *cmd : {"sysid prbs 1 1 1", "sysid chirp 2 1 20 5", "blackbox clear",
+                            "blackbox unfreeze", "param save", "param set gain 2", "crash clear"})
+        Command(cmd, "[ERR]");
+    Command("msc off", "[OK]");
+    assert(!Sys_Virtual_FAT_Is_Ready() && !Sys_Virtual_FAT_Stop_Required());
+    Command("sysid status", "running=0");
+    Command("msc status", "msc off stop=0");
+    Command("crash clear", "[queued]");
+    Complete("crash clear");
+    assert(!Sys_Storage_Get_Crash_Archive_Count());
+    Command("crash show", "No crash");
+}
+
+static void Eric_Transport()
+{
+    Command("eric status", "[OK] eric cdc");
+    Command("eric winusb", "[OK]");
+    assert(EricTool_USB.Get_Transport() == ERICTOOL_USB_TRANSPORT_WINUSB);
+    EricTool_USB.TIM_1ms_Write_PeriodElapsedCallback();
+    assert(Win_Packets == 1 && !CDC_Packets);
+    Command("eric cdc", "[OK]");
+    EricTool_USB.TIM_1ms_Write_PeriodElapsedCallback();
+    assert(CDC_Packets == 1 && Win_Packets == 1);
+    Output.clear();
+    Rate = 3;
+    const uint64_t before = Now;
+    try { Transport_Task(nullptr); }
+    catch (End_Ticks &) { assert(Now - before == 2000); }
+    Expect("[OK] eric winusb");
+}
+
+static void Input()
+{
+    Command("help", "sysid");
+    for (const char *cmd : {"health extra", "profile", "param", "param set gain", "imu x",
+                            "sysid", "blackbox", "crash clear x", "msc x", "eric cdc y"})
+        Command(cmd, "[ERR]");
+    Command("health" + std::string(120, ' '), "ABI v5");
+    Command("health" + std::string(121, ' '), "[ERR]");
+    Command(std::string("param set gain 2") + char(0) + "3", "[ERR]");
+    Command("param set gain 2" + std::string(140, ' '), "[ERR]");
+    Command("param set gain 2" + std::string(5000, ' ') + "param set gain 3", "[ERR]");
+    Feed("param set gain 4" + std::string(500, ' '));
+    Feed("param set gain 5\n");
+    assert(Gain == 1.25f);
+    Command("health", "ABI v5");
+    Feed("param set gain ");
+    RTT = "6\nimu status\r";
+    Pump();
+    Expect("initialized=1");
+    assert(Gain == 1.25f);
+    Feed("7\r");
+    assert(Gain == 7);
+    Output.clear();
+    RTT = std::string(500, ' ') + "param set gain 3\nprofile show\n";
+    Pump();
+    Expect("USER_2");
+    assert(Gain == 7);
+    Command("imu statux\bs", "initialized=1");
+    Command("param list", "parameters=64");
+    Expect("test.channel.61=61");
+    const std::string expected = Output;
+    assert(expected.size() > 2 * USB_BUFFER_SIZE);
+    assert(Sys_CLI_Init(nullptr, Read));
+    Pump();
+    Busy = 2;
+    Command("param list", "test.channel.61=61");
+    assert(!Busy && Output == expected);
+    Busy = 8;
+    Output.clear();
+    Feed("health\n");
+    assert(!Busy && Output.empty());
+    Command("health", "ABI v5");
+}
+
+int main(int argc, char **argv)
+{
+    assert(argc == 2);
+    assert(embeddedCliNewDefault() == nullptr);
+    memset(NOR, 0xff, sizeof(NOR));
+    SYS_Health.Power_Voltage_V = 24.5f;
+    Sys_Profile_Init();
+    Sys_Fault_Init();
+    EricTool_USB.Init();
+    const Struct_Sys_Param_Desc params[] = {
+        {"gain", SYS_PARAM_TYPE_FLOAT, &Gain, 4, -10, 10, nullptr},
+        {"eric.div_ticks", SYS_PARAM_TYPE_UINT32, &Rate, 4, 1, 1000, nullptr}};
+    assert(Sys_Param_Register(params, 2));
+    const std::string name = argv[1];
+    if (name == "input")
+    {
+        static uint32_t channels[SYS_PARAM_MAX_COUNT - 2];
+        for (unsigned i = 0; i < SYS_PARAM_MAX_COUNT - 2; ++i)
+        {
+            channels[i] = i;
+            const std::string key = "test.channel." + std::to_string(i);
+            const Struct_Sys_Param_Desc desc = {key.c_str(), SYS_PARAM_TYPE_UINT32, &channels[i], 4, 0, 100, nullptr};
+            assert(Sys_Param_Register(&desc, 1));
+        }
+    }
+    assert(Sys_Storage_Init());
+    Current = &Client;
+    assert(Sys_CLI_Init(Write, Read));
+    if (name == "health_profile_imu") Health_Profile_IMU();
+    else if (name == "param") Param();
+    else if (name == "sysid_blackbox") SysID_Blackbox();
+    else if (name == "crash_msc") Crash_MSC();
+    else if (name == "eric_transport") Eric_Transport();
+    else if (name == "input") Input();
+    else abort();
+}

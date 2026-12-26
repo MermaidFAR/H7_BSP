@@ -21,6 +21,7 @@ add_executable(system_hil
     ${DSP}/Source/FastMathFunctions/arm_cos_f32.c
     ${DSP}/Source/CommonTables/arm_common_tables.c)
 set(PRODUCTION
+    ${USER}/System/Profile/sys_profile.cpp ${USER}/System/Fault/sys_fault.cpp
     ${USER}/System/Health/sys_health.cpp ${USER}/BSP/CAN/bsp_can.c
     ${MOTOR}/DJImotor/dji_motor.cpp ${MOTOR}/DMmotor/dm_motor.cpp ${MOTOR}/QDrive/qd4310.c
     ${USER}/Application/PowerControl/power_control.cpp ${USER}/Application/SpinMode/spin_mode.cpp
@@ -35,14 +36,18 @@ endforeach()
 target_include_directories(system_hil SYSTEM PRIVATE ${DSP}/Include ${ROOT}/Drivers/CMSIS/Core/Include)
 # 主机有自己的进程入口。保留 CMSIS 的浮点正弦表与插值实现。
 target_compile_definitions(system_hil PRIVATE __PROGRAM_START=main ARM_DSP_CONFIG_TABLES ARM_FAST_ALLOW_TABLES ARM_TABLE_SIN_F32)
-target_compile_options(system_hil PRIVATE -Wall -Wextra -Werror=return-type -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
-target_link_options(system_hil PRIVATE -fsanitize=address,undefined -no-pie)
+target_compile_options(system_hil PRIVATE -Wall -Wextra -Werror=return-type)
+option(HIL_SANITIZE "Enable ASan and UBSan" ON)
+if(HIL_SANITIZE)
+    target_compile_options(system_hil PRIVATE -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
+    target_link_options(system_hil PRIVATE -fsanitize=address,undefined -no-pie)
+endif()
 target_link_libraries(system_hil PRIVATE Boost::json m)
 
 enable_testing()
 file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/reports")
 foreach(scenario IN ITEMS normal_boot_and_spin_cruise single_motor_disconnect_and_recovery
         power_brownout_and_compound_fault can_bus_backpressure_isolation
-        power_control_rls_and_budget_cap health_seqlock_and_stale_guard)
+        power_control_rls_and_budget_cap health_seqlock_and_stale_guard profile_and_crash_relay)
     add_test(NAME ${scenario} COMMAND system_hil "${scenario}" "${CMAKE_CURRENT_BINARY_DIR}/reports/${scenario}.json")
 endforeach()

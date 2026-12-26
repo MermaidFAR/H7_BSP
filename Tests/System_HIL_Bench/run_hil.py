@@ -1,4 +1,4 @@
-"""在主机上构建测试台，在独立进程中执行六个场景并保存实测结果。"""
+"""在主机上构建测试台，在独立进程中执行七个场景并保存实测结果。"""
 
 import argparse
 import json
@@ -45,8 +45,8 @@ def main():
                                                for o in objects if Path(o["file"]).is_relative_to(ROOT / "User_File"))
         tests = json.loads(run("ctest", "--test-dir", build, "--show-only=json-v1").stdout)["tests"]
         names = [t["name"] for t in tests]
-        if len(set(names)) != 6 or len(names) != 6:
-            raise RuntimeError("CTest 必须登记六个独立场景。")
+        if len(set(names)) != 7 or len(names) != 7:
+            raise RuntimeError("CTest 必须登记七个独立场景。")
         for name in names:
             (build / "reports" / f"{name}.json").unlink(missing_ok=True)
         result = run("ctest", "--test-dir", build, "--output-on-failure", check=False)
