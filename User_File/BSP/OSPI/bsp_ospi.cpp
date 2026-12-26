@@ -13,6 +13,7 @@
 /* Includes ------------------------------------------------------------------*/
 
 #include "bsp_ospi.h"
+#include "sys_critical.h"
 
 /* Private macros ------------------------------------------------------------*/
 
@@ -70,6 +71,43 @@ void OSPI_Init(OSPI_HandleTypeDef *hospi, OSPI_Status_Match_Callback Auto_Pollin
     manage->Rx_Callback_Function = Rx_Callback_Function;
     manage->Tx_Callback_Function = Tx_Callback_Function;
     HAL_OSPI_SetTimeout(hospi, OSPI_COMMAND_TIMEOUT);
+}
+
+/**
+ * @brief 停止本通道并重建 OCTOSPI2 和 MDMA，保留管理对象及回调
+ * @author zzm
+ * @param hospi OCTOSPI2 句柄
+ * @return 控制器和 MDMA 均就绪且命令超时已恢复时返回 true
+ */
+bool OSPI2_Recover(OSPI_HandleTypeDef *hospi)
+{
+    if (__get_IPSR() != 0U || hospi == nullptr || hospi->Instance != OCTOSPI2 ||
+        hospi->hmdma == nullptr || hospi->hmdma->Instance == nullptr)
+        return false;
+
+    MDMA_HandleTypeDef *dma = hospi->hmdma;
+    const uint32_t primask = SYS_Enter_Critical();
+    __HAL_OSPI_DISABLE_IT(hospi, HAL_OSPI_IT_TO | HAL_OSPI_IT_SM | HAL_OSPI_IT_FT |
+                                HAL_OSPI_IT_TC | HAL_OSPI_IT_TE);
+    CLEAR_BIT(hospi->Instance->CR, OCTOSPI_CR_DMAEN);
+    __HAL_MDMA_DISABLE_IT(dma, MDMA_IT_TE | MDMA_IT_CTC | MDMA_IT_BT | MDMA_IT_BRT | MDMA_IT_BFTC);
+    __HAL_MDMA_DISABLE(dma);
+    SYS_Exit_Critical(primask);
+
+    // MDMA 共用 IRQ，只停本通道。尚有在途请求时保持隔离，禁止重用缓冲区。
+    if ((dma->Instance->CCR & MDMA_CCR_EN) != 0U || __HAL_MDMA_GET_FLAG(dma, MDMA_FLAG_CRQA) != 0U)
+        return false;
+
+    // HAL_OSPI_Init 只在 RESET 状态重配。板级 MSP 同步反初始化和重建 MDMA。
+    if (HAL_OSPI_DeInit(hospi) != HAL_OK)
+        return false;
+    __HAL_RCC_OSPI2_FORCE_RESET();
+    __HAL_RCC_OSPI2_RELEASE_RESET();
+    HAL_NVIC_ClearPendingIRQ(OCTOSPI2_IRQn);
+    return HAL_OSPI_Init(hospi) == HAL_OK &&
+           HAL_OSPI_GetState(hospi) == HAL_OSPI_STATE_READY &&
+           dma->State == HAL_MDMA_STATE_READY &&
+           HAL_OSPI_SetTimeout(hospi, OSPI_COMMAND_TIMEOUT) == HAL_OK;
 }
 
 /**

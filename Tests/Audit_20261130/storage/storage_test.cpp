@@ -7,10 +7,44 @@ uint64_t test_time_us;
 uint32_t test_exception_number;
 unsigned interrupt_mask;
 static OSPI_HandleTypeDef handle;
+static MDMA_HandleTypeDef dma;
+static MDMA_Channel_TypeDef channel;
 static OSPI_RegularCmdTypeDef last_command;
+static OSPI_AutoPollingTypeDef last_poll;
 static uint32_t abort_count;
 static uint32_t poll_count;
+static uint32_t wren_count;
+static uint32_t program_count;
+static uint32_t erase_count;
+static uint32_t erase_address;
+static uint32_t reset_count;
+static uint32_t fail_instruction;
 static unsigned failures;
+
+void test_ospi_reset()
+{
+    reset_count++;
+    test_octospi = {};
+}
+void HAL_NVIC_ClearPendingIRQ(IRQn_Type) {}
+HAL_StatusTypeDef HAL_OSPI_DeInit(OSPI_HandleTypeDef *bus)
+{
+    if (interrupt_mask || (bus->hmdma->Instance->CCR & MDMA_CCR_EN) != 0U)
+        return HAL_ERROR;
+    bus->hmdma->State = HAL_MDMA_STATE_RESET;
+    bus->State = HAL_OSPI_STATE_RESET;
+    bus->Timeout = 0;
+    return HAL_OK;
+}
+HAL_StatusTypeDef HAL_OSPI_Init(OSPI_HandleTypeDef *bus)
+{
+    if (interrupt_mask || bus->State != HAL_OSPI_STATE_RESET || bus->hmdma->State != HAL_MDMA_STATE_RESET)
+        return HAL_ERROR;
+    bus->hmdma->State = HAL_MDMA_STATE_READY;
+    bus->State = HAL_OSPI_STATE_READY;
+    bus->ErrorCode = HAL_OSPI_ERROR_NONE;
+    return HAL_OK;
+}
 
 static void check(bool condition, const char *description)
 {
@@ -31,6 +65,23 @@ HAL_StatusTypeDef HAL_OSPI_SetTimeout(OSPI_HandleTypeDef *bus, uint32_t timeout)
 
 HAL_StatusTypeDef HAL_OSPI_Command(OSPI_HandleTypeDef *bus, OSPI_RegularCmdTypeDef *cmd, uint32_t)
 {
+    check(!interrupt_mask, "HAL command runs outside critical sections");
+    if (cmd->Instruction == W25Q64JV_Command_WRITE_ENABLE)
+        wren_count++;
+    if (cmd->Instruction == W25Q64JV_Command_QUAD_INPUT_PAGE_PROGRAM)
+        program_count++;
+    if (cmd->Instruction == W25Q64JV_Command_SECTOR_ERASE)
+    {
+        erase_count++;
+        erase_address = cmd->Address;
+    }
+    if (cmd->Instruction == fail_instruction)
+    {
+        fail_instruction = 0;
+        bus->State = HAL_OSPI_STATE_ERROR;
+        bus->ErrorCode = HAL_OSPI_ERROR_TRANSFER;
+        return HAL_ERROR;
+    }
     if (bus->State != HAL_OSPI_STATE_READY)
     {
         bus->ErrorCode = HAL_OSPI_ERROR_INVALID_SEQUENCE;
@@ -74,8 +125,9 @@ HAL_StatusTypeDef HAL_OSPI_Transmit_DMA(OSPI_HandleTypeDef *bus, uint8_t *data)
 HAL_StatusTypeDef HAL_OSPI_AutoPolling_IT(OSPI_HandleTypeDef *bus, OSPI_AutoPollingTypeDef *cfg)
 {
     if (bus->State != HAL_OSPI_STATE_CMD_CFG || last_command.Instruction != W25Q64JV_Command_READ_STATUS_REGISTER_1 ||
-        cfg->AutomaticStop != HAL_OSPI_AUTOMATIC_STOP_ENABLE)
+        cfg->AutomaticStop != HAL_OSPI_AUTOMATIC_STOP_ENABLE || cfg->MatchMode != HAL_OSPI_MATCH_MODE_AND)
         return HAL_ERROR;
+    last_poll = *cfg;
     poll_count++;
     bus->State = HAL_OSPI_STATE_BUSY_AUTO_POLLING;
     test_octospi.SR = OCTOSPI_SR_BUSY;
@@ -104,6 +156,7 @@ static osThreadId_t current_task = &task_a;
 osThreadId_t osThreadGetId() { return current_task; }
 osStatus_t osDelay(uint32_t ticks)
 {
+    check(!interrupt_mask, "RTOS delay runs outside critical sections");
     test_time_us += 1000 * ticks;
     if (after_delay != nullptr)
         after_delay();
@@ -133,11 +186,20 @@ static void finish_poll()
 static void init_device()
 {
     test_time_us = 1000;
+    channel = {};
+    dma.Instance = &channel;
+    dma.State = HAL_MDMA_STATE_READY;
+    handle.hmdma = &dma;
     handle.Instance = OCTOSPI2;
     handle.ErrorCode = HAL_OSPI_ERROR_NONE;
     terminal();
     abort_count = 0;
     poll_count = 0;
+    wren_count = 0;
+    program_count = 0;
+    erase_count = 0;
+    reset_count = 0;
+    fail_instruction = 0;
     OSPI_Init(&handle, on_status, on_read, on_write);
     check(BSP_W25Q64JV.Init(), "valid JEDEC ID accepted");
 }
@@ -249,6 +311,197 @@ static void write_poll_timeout(bool strict)
     }
 }
 
+// Model the AND comparison that generates a status-match interrupt.
+static bool match_status(uint8_t sr1)
+{
+    if (handle.State != HAL_OSPI_STATE_BUSY_AUTO_POLLING ||
+        (sr1 & last_poll.Mask) != (last_poll.Match & last_poll.Mask))
+        return false;
+    finish_poll();
+    return true;
+}
+
+static void reject_wren()
+{
+    service();
+    match_status(0U);
+}
+
+static void complete_abort()
+{
+    check(handle.State == HAL_OSPI_STATE_ABORT, "timed out poll is aborting");
+    terminal();
+    HAL_OSPI_AbortCpltCallback(&handle);
+    service();
+    check(last_poll.Mask == 1U && match_status(0U), "recovery checks only WIP");
+    check(BSP_W25Q64JV.Is_Ready(), "ready after WIP clears");
+}
+
+static void wren_rejection()
+{
+    init_device();
+    const uint8_t value = 0x34;
+    for (unsigned attempt = 0; attempt < 2; attempt++)
+    {
+        const uint32_t start = osKernelGetTickCount();
+        after_delay = reject_wren;
+        const bool result = attempt == 0 ? BSP_W25Q64JV.Write_Data(&value, 0, 1) : BSP_W25Q64JV.Erase_Sector(0);
+        after_delay = nullptr;
+        check(!result && osKernelGetTickCount() - start == 500U, "SR1=0 never satisfies WREN");
+        check(wren_count == attempt + 1 && !program_count && !erase_count, "no write or erase without WEL");
+        check(last_poll.Mask == 3U && last_poll.Match == 2U && !match_status(3U), "WIP blocks WREN even with WEL");
+        test_time_us += 1000U;
+        service();
+        complete_abort();
+        check(!BSP_W25Q64JV.Set_Sector_Erased(0), "recovery does not grant WREN");
+    }
+    check(!BSP_W25Q64JV.Erase_Sector(0), "caller times out before the next service tick");
+    check(match_status(2U) && !BSP_W25Q64JV.Set_Sector_Erased(0), "late WEL cannot authorize a split erase");
+    check(BSP_W25Q64JV.Set_Write_Enable(), "fresh WREN after rejected erase");
+    finish_poll();
+    current_task = &task_b;
+    check(!BSP_W25Q64JV.Set_Buffer(&value, 0, 1) && !BSP_W25Q64JV.Set_Sector_Erased(0),
+          "B cannot consume A's split-step WREN");
+    current_task = &task_a;
+    check(BSP_W25Q64JV.Set_Sector_Erased(0), "original caller retains WREN");
+    finish_poll();
+    check(!BSP_W25Q64JV.Set_Sector_Erased(0), "WREN is single-use");
+}
+
+static void compete_after_match()
+{
+    // Run B in each READY window before A returns from osDelay.
+    after_delay = nullptr;
+    current_task = &task_b;
+    check(!BSP_W25Q64JV.Set_Write_Enable(), "B cannot replace A's WREN");
+    check(!BSP_W25Q64JV.Set_Sector_Erased(0), "B cannot steal A's WREN");
+    check(!BSP_W25Q64JV.Get_Buffer(0, 1), "B cannot submit a split read");
+    check(!BSP_W25Q64JV.Erase_Sector(0), "B cannot claim an overlapping erase");
+    current_task = &task_a;
+}
+
+static uint32_t erase_start;
+
+static void finish_erase()
+{
+    service();
+    if (osKernelGetTickCount() - erase_start < 650U)
+    {
+        check(last_poll.Mask == 1U && !match_status(1U), "erase waits for WIP");
+        return;
+    }
+    check(match_status(0U), "erase completes beyond the default 500 ms wait");
+    compete_after_match();
+}
+
+static void finish_wren()
+{
+    check(match_status(2U), "WEL set and WIP clear");
+    compete_after_match();
+    erase_start = osKernelGetTickCount();
+    after_delay = finish_erase;
+}
+
+static void erase_ownership()
+{
+    init_device();
+    check(!BSP_W25Q64JV.Erase_Sector(1), "rejects misaligned sector");
+    check(!BSP_W25Q64JV.Erase_Sector(W25Q64JV_FLASH_SIZE), "rejects end of chip");
+    check(!BSP_W25Q64JV.Erase_Sector(0xfffff000U), "rejects wrapped sector end");
+    test_exception_number = 1;
+    check(!BSP_W25Q64JV.Erase_Sector(0) && !BSP_W25Q64JV.Set_Write_Enable(), "ISR cannot claim write access");
+    test_exception_number = 0;
+    check(!wren_count && !erase_count, "invalid erase never issues WREN");
+    const uint32_t address = W25Q64JV_FLASH_SIZE - W25Q64JV_SECTOR_SIZE;
+    after_delay = finish_wren;
+    check(BSP_W25Q64JV.Erase_Sector(address), "last sector erased");
+    after_delay = nullptr;
+    check(wren_count == 1 && erase_count == 1 && erase_address == address, "one WREN and one addressed erase");
+    current_task = &task_b;
+    check(BSP_W25Q64JV.Set_Write_Enable(), "B can take over after erase returns");
+    finish_poll();
+    current_task = &task_a;
+}
+
+static void finish_wren_only()
+{
+    after_delay = nullptr;
+    check(match_status(2U), "WREN confirmed before erase");
+}
+
+static void erase_timeout()
+{
+    init_device();
+    // Complete only WREN, then withhold the sector's status match.
+    after_delay = finish_wren_only;
+    const uint32_t start = osKernelGetTickCount();
+    check(!BSP_W25Q64JV.Erase_Sector(0) && osKernelGetTickCount() - start == 801U,
+          "sector erase wait is bounded at 800 ms after WREN");
+    check(erase_count == 1 && !BSP_W25Q64JV.Is_Ready(), "timeout keeps the controller isolated");
+    test_time_us += 1000U;
+    service();
+    complete_abort();
+    current_task = &task_b;
+    check(BSP_W25Q64JV.Set_Write_Enable(), "B can use device after erase timeout recovery");
+    finish_poll();
+    current_task = &task_a;
+}
+
+static void fault_during_erase()
+{
+    if (erase_count == 0)
+    {
+        check(match_status(2U), "WREN before asynchronous error");
+        return;
+    }
+    after_delay = nullptr;
+    terminal();
+    HAL_OSPI_ErrorCallback(&handle);
+    HAL_OSPI_StatusMatchCallback(&handle);
+    service();
+    check(match_status(0U), "fault overrides stale completion and forces a new WIP check");
+}
+
+static void controller_recovery()
+{
+    init_device();
+    after_delay = fault_during_erase;
+    check(!BSP_W25Q64JV.Erase_Sector(0) && BSP_W25Q64JV.Is_Ready(),
+          "successful recovery cannot turn an asynchronous erase fault into success");
+    after_delay = nullptr;
+    check(BSP_W25Q64JV.Get_Buffer(0, 1), "read begins before lost abort IRQ");
+    test_time_us += 5000001U;
+    service();
+    test_time_us += 4999999U;
+    service();
+    check(abort_count == 1 && !reset_count && !BSP_W25Q64JV.Is_Ready(), "drain before forced reset");
+    test_time_us++;
+    service();
+    check(reset_count == 1 && BSP_W25Q64JV.Is_Ready(), "lost abort IRQ triggers one OSPI2 reset");
+
+    fail_instruction = W25Q64JV_Command_SECTOR_ERASE;
+    channel.CCR = MDMA_CCR_EN | MDMA_IT_CTC;
+    after_delay = finish_wren_only;
+    check(!BSP_W25Q64JV.Erase_Sector(0) && handle.State == HAL_OSPI_STATE_ERROR, "erase reports HAL_ERROR");
+    service();
+    check(reset_count == 2 && channel.CCR == 0 && dma.State == HAL_MDMA_STATE_READY && handle.Timeout == 1,
+          "HAL_ERROR rebuilds OSPI2 and its MDMA channel and restores command timeout");
+    check(!BSP_W25Q64JV.Is_Ready() && match_status(0U), "failed erase must confirm WIP after reset");
+    check(BSP_W25Q64JV.Get_Buffer(0, 1), "read accepted after controller recovery");
+    terminal();
+    HAL_OSPI_RxCpltCallback(&handle);
+    service();
+    finish_poll();
+    check(BSP_W25Q64JV.Is_Ready(), "callbacks still routed after reset");
+
+    channel.CISR = MDMA_FLAG_CRQA;
+    fail_instruction = W25Q64JV_Command_FAST_READ_QUAD_IO;
+    check(!BSP_W25Q64JV.Get_Buffer(0, 1), "read submission failure reported");
+    service();
+    check(reset_count == 2 && !BSP_W25Q64JV.Is_Initialized() && !BSP_W25Q64JV.Is_Ready(),
+          "outstanding MDMA request prevents reset and buffer reuse");
+}
+
 static bool second_accepted;
 static uint8_t second_value;
 
@@ -305,13 +558,19 @@ int main(int argc, char **argv)
     if (argc != 1 && !(recovery || ownership))
         return 2;
     normal_io();
+    wren_rejection();
     if (!ownership || recovery)
     {
         terminal_error(recovery);
         read_timeout(recovery);
         write_poll_timeout(recovery);
+        erase_timeout();
+        controller_recovery();
     }
     if (!recovery || ownership)
+    {
         read_ownership(ownership);
+        erase_ownership();
+    }
     return failures == 0 ? 0 : 1;
 }

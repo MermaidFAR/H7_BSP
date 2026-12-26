@@ -77,6 +77,8 @@ class Class_W25Q64JV
 
     inline bool Write_Data(const void *Src, uint32_t Address, uint32_t Length);
 
+    bool Erase_Sector(uint32_t Address);
+
     void OSPI_StatusMatchCallback();
 
     void OSPI_RxCallback();
@@ -86,12 +88,14 @@ class Class_W25Q64JV
     void TIM_1ms_AutoPollingTimeout_PeriodElapsedCallback();
 
   protected:
-    bool Initialized = false;
+    volatile bool Initialized = false;
     osThreadId_t Sequence_Owner = nullptr;
 
     bool Claim_Sequence();
     void Release_Sequence();
-    bool Start_Transfer();
+    bool Start_Transfer(Enum_W25Q64JV_Command instruction, uint64_t timeout_us);
+    void Begin_Recovery(uint64_t now);
+    bool Check_Transfer_Status(HAL_StatusTypeDef status);
     bool Read_Claimed(void *Dest, uint32_t Address, uint32_t Length);
     bool Write_Claimed(const void *Src, uint32_t Address, uint32_t Length);
     void Enable_Quad_Mode_Claimed();
@@ -133,14 +137,16 @@ class Class_W25Q64JV
         .Interval = 5,
     };
 
+    static constexpr uint32_t WAIT_READY_MS = 500U;
     // 轮询超时时间（微秒）
+    static constexpr uint64_t AUTOPOLLING_SECTOR_ERASED_TIMEOUT = 800000U; // 2x tSE_max=400ms
     const uint64_t AUTOPOLLING_DEFAULT_TIMEOUT = 5000000;          // 5000ms
-    const uint64_t AUTOPOLLING_SECTOR_ERASED_TIMEOUT = 800000;     // 800ms (2x tSE_max=400ms)
     const uint64_t AUTOPOLLING_BLOCK_ERASED_32K_TIMEOUT = 1600000; // 1600ms
     const uint64_t AUTOPOLLING_BLOCK_ERASED_64K_TIMEOUT = 2000000; // 2000ms
     const uint64_t AUTOPOLLING_CHIP_ERASED_TIMEOUT = 100000000;    // 100000ms
 
-    // 写使能激活标志
+    // 分步写使能仅允许提交任务使用，状态匹配后生效。
+    osThreadId_t volatile Write_Enable_Owner = nullptr;
     volatile bool Write_Enable_Activated_Flag = false;
     // 忙标志（发出指令/收发数据后置1，StatusMatch回调中清零）
     volatile bool Busy_Flag = false;
@@ -164,38 +170,22 @@ class Class_W25Q64JV
         RECOVERY_WAIT_FLASH
     };
     volatile Enum_Recovery_State Recovery_State = RECOVERY_NONE;
-    uint32_t Last_Fault_Sequence = 0;
+    volatile uint32_t Last_Fault_Sequence = 0;
 
     bool Is_Busy() const
     {
         return Busy_Flag;
     }
 
-    bool Check_Transfer_Status(HAL_StatusTypeDef status, bool command_already_issued = false)
-    {
-        if (status == HAL_OK)
-        {
-            return true;
-        }
-        Auto_Polling_Pending = false;
-        Write_Enable_Activated_Flag = false;
-        Auto_Polling_Error_Count++;
-        if (command_already_issued)
-            Recovery_State = RECOVERY_DRAINING;
-        else
-            Busy_Flag = false;
-        return false;
-    }
-
     bool Auto_Polling_With_Timeout();
 
-    bool Wait_Ready()
+    bool Wait_Ready(uint32_t timeout_ms = WAIT_READY_MS)
     {
-        const uint32_t timeout_ticks = (uint32_t) ((500ULL * osKernelGetTickFreq() + 999ULL) / 1000ULL);
+        const uint32_t timeout_ticks = (uint32_t) (((uint64_t) timeout_ms * osKernelGetTickFreq() + 999ULL) / 1000ULL);
         const uint32_t start_tick = osKernelGetTickCount();
         while (!Is_Ready())
         {
-            if (osKernelGetTickCount() - start_tick >= timeout_ticks || osDelay(1U) != osOK)
+            if (!Initialized || osKernelGetTickCount() - start_tick >= timeout_ticks || osDelay(1U) != osOK)
             {
                 return false;
             }
@@ -219,7 +209,8 @@ extern Class_W25Q64JV BSP_W25Q64JV;
 inline bool Class_W25Q64JV::Get_Buffer(uint32_t Address, uint16_t Length)
 {
     if (Length == 0U || Length > OSPI_BUFFER_SIZE ||
-        Address >= W25Q64JV_FLASH_SIZE || Length > (W25Q64JV_FLASH_SIZE - Address) || !Start_Transfer())
+        Address >= W25Q64JV_FLASH_SIZE || Length > (W25Q64JV_FLASH_SIZE - Address) ||
+        !Start_Transfer(W25Q64JV_Command_FAST_READ_QUAD_IO, AUTOPOLLING_DEFAULT_TIMEOUT))
     {
         return false;
     }
@@ -231,26 +222,22 @@ inline bool Class_W25Q64JV::Get_Buffer(uint32_t Address, uint16_t Length)
     Command.DataMode = HAL_OSPI_DATA_4_LINES;
     Command.DummyCycles = 6;
     Command.NbData = Length;
-    Current_Instruction = W25Q64JV_Command_FAST_READ_QUAD_IO;
-    Current_Auto_Polling_Timeout = AUTOPOLLING_DEFAULT_TIMEOUT;
     return Check_Transfer_Status(OSPI_Command_Receive_Data(OSPI_Manage_Object->OSPI_Handler, &Command));
 }
 
 /**
- * @brief 发送写使能指令（06h），后续写/擦操作必须先调用
+ * @brief 提交写使能指令（06h），待 SR1 同时满足 WEL=1、WIP=0 后才允许写擦
  *
  */
 inline bool Class_W25Q64JV::Set_Write_Enable()
 {
-    if (!Start_Transfer())
+    if (!Start_Transfer(W25Q64JV_Command_WRITE_ENABLE, WAIT_READY_MS * 1000U))
     {
         return false;
     }
 
     Command = COMMAND_DEFAULT_CONFIG;
     Command.Instruction = W25Q64JV_Command_WRITE_ENABLE;
-    Current_Instruction = W25Q64JV_Command_WRITE_ENABLE;
-    Current_Auto_Polling_Timeout = AUTOPOLLING_DEFAULT_TIMEOUT;
     if (!Check_Transfer_Status(OSPI_Command(OSPI_Manage_Object->OSPI_Handler, &Command)))
     {
         return false;
@@ -264,20 +251,9 @@ inline bool Class_W25Q64JV::Set_Write_Enable()
  */
 inline bool Class_W25Q64JV::Set_Sector_Erased(uint32_t Address)
 {
-    if (!Start_Transfer())
+    if (Address >= W25Q64JV_FLASH_SIZE || (Address & (W25Q64JV_SECTOR_SIZE - 1U)) != 0U ||
+        !Start_Transfer(W25Q64JV_Command_SECTOR_ERASE, AUTOPOLLING_SECTOR_ERASED_TIMEOUT))
     {
-        return false;
-    }
-
-    if (!Write_Enable_Activated_Flag)
-    {
-        Busy_Flag = false;
-        return false;
-    }
-
-    if ((Address % W25Q64JV_SECTOR_SIZE) != 0U || Address >= W25Q64JV_FLASH_SIZE)
-    {
-        Busy_Flag = false;
         return false;
     }
 
@@ -285,8 +261,6 @@ inline bool Class_W25Q64JV::Set_Sector_Erased(uint32_t Address)
     Command.Instruction = W25Q64JV_Command_SECTOR_ERASE;
     Command.Address = Address;
     Command.AddressMode = HAL_OSPI_ADDRESS_1_LINE;
-    Current_Instruction = W25Q64JV_Command_SECTOR_ERASE;
-    Current_Auto_Polling_Timeout = AUTOPOLLING_SECTOR_ERASED_TIMEOUT;
     if (!Check_Transfer_Status(OSPI_Command(OSPI_Manage_Object->OSPI_Handler, &Command)))
     {
         return false;
@@ -300,14 +274,9 @@ inline bool Class_W25Q64JV::Set_Sector_Erased(uint32_t Address)
  */
 inline bool Class_W25Q64JV::Set_Block_Erased_32K(uint32_t Address)
 {
-    if (Address >= W25Q64JV_FLASH_SIZE || (Address % 32768U) != 0U || !Start_Transfer())
+    if (Address >= W25Q64JV_FLASH_SIZE || (Address % 32768U) != 0U ||
+        !Start_Transfer(W25Q64JV_Command_BLOCK_ERASE_32K, AUTOPOLLING_BLOCK_ERASED_32K_TIMEOUT))
     {
-        return false;
-    }
-
-    if (!Write_Enable_Activated_Flag)
-    {
-        Busy_Flag = false;
         return false;
     }
 
@@ -315,8 +284,6 @@ inline bool Class_W25Q64JV::Set_Block_Erased_32K(uint32_t Address)
     Command.Instruction = W25Q64JV_Command_BLOCK_ERASE_32K;
     Command.Address = Address;
     Command.AddressMode = HAL_OSPI_ADDRESS_1_LINE;
-    Current_Instruction = W25Q64JV_Command_BLOCK_ERASE_32K;
-    Current_Auto_Polling_Timeout = AUTOPOLLING_BLOCK_ERASED_32K_TIMEOUT;
     if (!Check_Transfer_Status(OSPI_Command(OSPI_Manage_Object->OSPI_Handler, &Command)))
     {
         return false;
@@ -330,14 +297,9 @@ inline bool Class_W25Q64JV::Set_Block_Erased_32K(uint32_t Address)
  */
 inline bool Class_W25Q64JV::Set_Block_Erased_64K(uint32_t Address)
 {
-    if (Address >= W25Q64JV_FLASH_SIZE || (Address % 65536U) != 0U || !Start_Transfer())
+    if (Address >= W25Q64JV_FLASH_SIZE || (Address % 65536U) != 0U ||
+        !Start_Transfer(W25Q64JV_Command_BLOCK_ERASE_64K, AUTOPOLLING_BLOCK_ERASED_64K_TIMEOUT))
     {
-        return false;
-    }
-
-    if (!Write_Enable_Activated_Flag)
-    {
-        Busy_Flag = false;
         return false;
     }
 
@@ -345,8 +307,6 @@ inline bool Class_W25Q64JV::Set_Block_Erased_64K(uint32_t Address)
     Command.Instruction = W25Q64JV_Command_BLOCK_ERASE_64K;
     Command.Address = Address;
     Command.AddressMode = HAL_OSPI_ADDRESS_1_LINE;
-    Current_Instruction = W25Q64JV_Command_BLOCK_ERASE_64K;
-    Current_Auto_Polling_Timeout = AUTOPOLLING_BLOCK_ERASED_64K_TIMEOUT;
     if (!Check_Transfer_Status(OSPI_Command(OSPI_Manage_Object->OSPI_Handler, &Command)))
     {
         return false;
@@ -360,14 +320,8 @@ inline bool Class_W25Q64JV::Set_Block_Erased_64K(uint32_t Address)
  */
 inline void Class_W25Q64JV::Set_Chip_Erased()
 {
-    if (!Start_Transfer())
+    if (!Start_Transfer(W25Q64JV_Command_CHIP_ERASE, AUTOPOLLING_CHIP_ERASED_TIMEOUT))
     {
-        return;
-    }
-
-    if (!Write_Enable_Activated_Flag)
-    {
-        Busy_Flag = false;
         return;
     }
 
@@ -378,8 +332,6 @@ inline void Class_W25Q64JV::Set_Chip_Erased()
         return;
     }
 
-    Current_Instruction = W25Q64JV_Command_CHIP_ERASE;
-    Current_Auto_Polling_Timeout = AUTOPOLLING_CHIP_ERASED_TIMEOUT;
     Auto_Polling_With_Timeout();
 }
 
@@ -394,21 +346,10 @@ inline void Class_W25Q64JV::Set_Chip_Erased()
 inline bool Class_W25Q64JV::Set_Buffer(const uint8_t *Buffer, uint32_t Address, uint16_t Length)
 {
     if (Buffer == nullptr || Length == 0U || Length > W25Q64JV_PAGE_SIZE ||
-        Address >= W25Q64JV_FLASH_SIZE || Length > (W25Q64JV_FLASH_SIZE - Address) || !Start_Transfer())
+        Address >= W25Q64JV_FLASH_SIZE || Length > (W25Q64JV_FLASH_SIZE - Address) ||
+        (Address % W25Q64JV_PAGE_SIZE) + Length > W25Q64JV_PAGE_SIZE ||
+        !Start_Transfer(W25Q64JV_Command_QUAD_INPUT_PAGE_PROGRAM, AUTOPOLLING_DEFAULT_TIMEOUT))
     {
-        return false;
-    }
-
-    if (!Write_Enable_Activated_Flag)
-    {
-        Busy_Flag = false;
-        return false;
-    }
-
-    // 不允许跨 Page（256B 边界）写
-    if ((Address % W25Q64JV_PAGE_SIZE) + Length > W25Q64JV_PAGE_SIZE)
-    {
-        Busy_Flag = false;
         return false;
     }
 
@@ -419,8 +360,6 @@ inline bool Class_W25Q64JV::Set_Buffer(const uint8_t *Buffer, uint32_t Address, 
     Command.DataMode = HAL_OSPI_DATA_4_LINES;
     Command.NbData = Length;
     memcpy(OSPI_Manage_Object->Tx_Buffer, Buffer, Length);
-    Current_Instruction = W25Q64JV_Command_QUAD_INPUT_PAGE_PROGRAM;
-    Current_Auto_Polling_Timeout = AUTOPOLLING_DEFAULT_TIMEOUT;
     return Check_Transfer_Status(OSPI_Command_Transmit_Data(OSPI_Manage_Object->OSPI_Handler, &Command));
 }
 

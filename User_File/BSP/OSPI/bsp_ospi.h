@@ -67,6 +67,9 @@ extern struct Struct_OSPI_Manage_Object OSPI2_Manage_Object;
 
 void OSPI_Init(OSPI_HandleTypeDef *hospi, OSPI_Status_Match_Callback Auto_Polling_Callback_Function, OSPI_Rx_Callback Rx_Callback_Function, OSPI_Tx_Callback Tx_Callback_Function);
 
+// 仅在任务态持有 Flash 事务期间调用。保留管理对象、回调和 OCTOSPIM 路由。
+bool OSPI2_Recover(OSPI_HandleTypeDef *hospi);
+
 // 返回事务提交状态；返回 HAL_OK 后由 DMA/轮询完成回调通知结束。
 HAL_StatusTypeDef OSPI_Auto_Polling(OSPI_HandleTypeDef *hospi, OSPI_AutoPollingTypeDef *Config);
 
