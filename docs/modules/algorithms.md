@@ -2,7 +2,7 @@
 
 算法以调用者提供的采样值和时间为输入。首次选型可先在图上按功能定位，然后打开对应头文件核对单位、尺寸和失败约定。下列 8 个示例使用独立的演示参数。持有状态的对象在启动时初始化一次，周期函数交给应用调度。示例中的输出须在调用成功后使用。
 
-![28 个算法按功能与实现形态分组](../../Assets/Architecture/04_algorithm_catalog_map.svg)
+![30 个算法按功能与实现形态分组](../../Assets/Architecture/04_algorithm_catalog_map.svg)
 
 ## 控制与安全滤波（9 个）
 
@@ -305,7 +305,19 @@ bool Step_Example_RLS(float x, float observed, float (&parameters)[2])
 
 [User_File/Middleware/Algorithm/Filter/Polynomial/alg_filter_polynomial.h](../../User_File/Middleware/Algorithm/Filter/Polynomial/alg_filter_polynomial.h) · [alg_filter_polynomial.cpp](../../User_File/Middleware/Algorithm/Filter/Polynomial/alg_filter_polynomial.cpp)
 
-## 轨迹规划与斜坡整形（2 个）
+## 轨迹、策略与辨识（4 个）
+
+### Policy
+
+`Class_Policy_MLP` 用两块由调用者提供的工作区完成观测标准化、逐层推理与动作映射。每块工作区至少容纳最宽一层。调用 `Infer()` 后检查返回值。`Class_Policy_GRU` 按 PyTorch GRUCell 约定单步更新，隐藏状态占 H 个 float，独立工作区至少占 3H 个 float。新序列开始时调用 `Reset()`，只有 `Step()` 成功才提交新状态。两者都要求权重在使用期间持续有效。
+
+[alg_policy.h](../../User_File/Middleware/Algorithm/Policy/alg_policy.h) · [权重导出工具](../../tools/export_policy_weights.py)
+
+### SysID
+
+`Class_SysID_Excitation` 提供 16 位 PRBS 和线性、对数升频扫频。`Init_PRBS()` 的分频值是每位保持的拍数。`Init_Chirp()` 要求起止频率满足 `0 < f0 ≤ f1 < 0.45 / dt`，单位为 Hz。初始化成功后调用 `Start()`，每拍调用一次 `Step()`。第一拍对应零时刻，到期或 `Stop()` 后输出为零。
+
+[alg_sysid_excitation.h](../../User_File/Middleware/Algorithm/SysID/alg_sysid_excitation.h) · [命令限幅与黑匣子采样](system_and_apps.md)
 
 ### Trajectory
 

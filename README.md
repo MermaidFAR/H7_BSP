@@ -45,6 +45,10 @@ cmake --build --preset Release --parallel
 - **调度分析**：使用 SEGGER SystemView 打开 [H7_BSP.SVPrj](H7_BSP.SVPrj) 查看任务抢占、中断耗时与栈水位。
 - **曲线遥测**：`EricTool_USB` / `EricTool_UART` 支持 JustFloat 绘图与 `variable:value#` 调参指令，示例见 [Transport\_Task.cpp](User_File/Task/Transport_Task.cpp)。
 
+默认 CherryUSB 提供 CDC0（EricTool）、CDC1（命令行）、WinUSB 和只读 MSC。在 CDC1 或 RTT 通道 0 输入 `help` 查看九组命令，`health` 查看 ABI v5 与 8 个 DWT 计时槽。用 `eric winusb` 或 `eric cdc` 切换遥测。配置 `-DH7_USB_USE_CHERRYUSB=OFF` 可回退到 ST 单 CDC，命令行仍可使用 RTT。
+
+停机且运动许可关闭后执行 `msc on`，通过虚拟 FAT16 卷复制健康、参数、崩溃快照和 `LOG_RAW.BIN`。主机弹出卷后执行 `msc off`。导出期间禁止运动和 SysID 激励。详见[命令与导出说明](docs/modules/system_and_apps.md)。
+
 ### 3. 最小接入示例
 
 [Control_Task.cpp](User_File/Task/Control_Task.cpp) 由 `TIM4` 以 1 kHz 节拍唤醒，RTOS 按 `H7_BSP.ioc` 配置以 `osPriorityHigh1` 创建 `ControlTask`。应用可组合健康判定、IMU 姿态和电机接口，并在安全分支接入设备适用的失能或零力矩指令。
@@ -60,7 +64,11 @@ extern "C" void Control_Task(void *argument)
     {
         osThreadFlagsWait(0x0001, osFlagsWaitAny, osWaitForever);
 
-        if (!Sys_Health_Is_Safe())
+        bool allowed = Sys_Health_Is_Safe();
+#ifdef H7_USB_USE_CHERRYUSB
+        allowed = allowed && !Sys_Virtual_FAT_Stop_Required();
+#endif
+        if (!allowed)
         {
             BSP_CAN_SetMotionAllowed(false);
             BSP_CAN_DiscardPendingSlots();
@@ -107,17 +115,22 @@ User_File/
 │   └── Algorithm/          控制、轨迹、观测、滤波、辨识与数学库
 ├── System/
 │   ├── Callback/           HAL 弱回调统一路由（TIM / EXTI / SPI / OSPI）
+│   ├── CLI/                embedded-cli (CDC1 / RTT 0)
 │   ├── Critical/           统一临界区原语（sys_critical.h）
+│   ├── Fault/              CmBacktrace 异常回溯与 RAM_D3 崩溃记录
 │   ├── Health/             20 Hz 整车健康监控与安全判定（SYS_Health）
 │   ├── IMU/                VQF 姿态与零偏估计参数配置
 │   ├── Init/               外设与器件统一初始化及错误掩码
+│   ├── Profile/            DWT 执行时间统计与超时计数
+│   ├── Storage/            FlashDB, Param, Blackbox, VirtualFAT
 │   └── Timestamp/          1 MHz 硬件微秒时间戳基准
 ├── Task/                   CMSIS-RTOS V2 任务入口（1 kHz 控制、CAN 发送、IMU 解算、健康等）
 └── Application/            应用级控制策略（SpinMode、PowerControl）
 Core/                       CubeMX 生成的启动、外设与 FreeRTOS 配置
 Drivers/                    STM32H7 HAL / CMSIS 驱动
 Middlewares/                FreeRTOS、USB Device、CMSIS-DSP
-USB_DEVICE/                 USB CDC 接口实现
+Third_Party/                FlashDB, CmBacktrace, CherryUSB, embedded-cli
+USB_DEVICE/                 ST USB CDC 接口实现
 User_Config/                自有链接脚本、FreeRTOS heap_5 补丁与探针烧录配置
 SystemView/                 SEGGER SystemView 与 RTT
 Tests/                      主机端算法、驱动边界与系统 HIL 回归测试套件
@@ -129,7 +142,7 @@ cmake/                      GNU Arm / Clang 工具链与 CubeMX 构建接入
 
 | 类别 | 已提供组件 | 源码与文档入口 |
 | :--- | :--- | :--- |
-| **外设总线 (BSP)** | FDCAN 队列发送、周期发送与接收分发、UART DMA+IDLE 双缓冲与错误恢复、SPI DMA/同步、USB CDC、OSPI、ADC | [User\_File/BSP](User_File/BSP) · [总线手册](docs/modules/bsp.md) |
+| **外设总线 (BSP)** | FDCAN 队列发送、周期发送与接收分发、UART DMA+IDLE 双缓冲与错误恢复、SPI DMA/同步、CherryUSB 复合设备或 ST CDC、OSPI、ADC | [User\_File/BSP](User_File/BSP) · [总线手册](docs/modules/bsp.md) |
 | **电机驱动** | DJI（M2006 / M3508 / GM6020）、达妙（MIT / 位置速度 / 速度 / 力位）、QDrive QD4310 | [DJI 文档](User_File/Device/Peripheral/Motor/DJImotor/dji_motor.md) · [达妙文档](User_File/Device/Peripheral/Motor/DMmotor/dm_motor.md) · [器件手册](docs/modules/devices.md) |
 | **惯性传感** | BMI088 FIFO / SPI DMA 采集、恒温加热 PWM 电压补偿、VQF 姿态与零偏估计 | [BMI088](User_File/Device/Onboard/BMI088) · [sys\_imu](User_File/System/IMU) |
 | **板载器件** | W25Q64JV 外部 Flash、24 V/5 V 电源输出与电压采样、WS2812、蜂鸣器、按键 | [Onboard](User_File/Device/Onboard) |
@@ -138,7 +151,9 @@ cmake/                      GNU Arm / Clang 工具链与 CubeMX 构建接入
 | **估计与滤波** | Kalman、EKF、VQF、Alpha-Beta 变步长滤波、RLS 递推最小二乘、FIR / IIR、One Euro、多项式拟合微分 | [Filter](User_File/Middleware/Algorithm/Filter) · [RLS](User_File/Middleware/Algorithm/RLS) |
 | **数学与辅助** | Basic、Complex、定长 Matrix、Quaternion、Slope、FSM、Queue、Pulse 周期分频 | [Algorithm](User_File/Middleware/Algorithm) |
 | **应用策略** | SpinMode（云台/底盘坐标变换与小陀螺速度前馈）、PowerControl（底盘功率限制与 RLS 辨识） | [SpinMode](User_File/Application/SpinMode) · [PowerControl](User_File/Application/PowerControl) · [系统与应用](docs/modules/system_and_apps.md) |
-| **系统与调试** | 统一初始化、临界区、回调分发、微秒时间戳、整车健康快照、EricTool（USB/UART） | [System](User_File/System) · [EricTool](User_File/Device/Peripheral/EricTool) |
+| **策略与辨识** | 30 个算法模块中，Policy 提供定长 MLP / GRU 推理，SysID 提供 PRBS 和线性或对数扫频。1 kHz 控制模板将激励参考值写入 500 Hz 黑匣子，不直接驱动电机 | [Policy](User_File/Middleware/Algorithm/Policy) · [SysID](User_File/Middleware/Algorithm/SysID) |
+| **存储与导出** | W25Q64JV 上的 FlashDB 参数、崩溃归档、黑匣子及停机只读 Virtual FAT16 | [Storage](User_File/System/Storage) · [日志解析](tools/parse_blackbox.py) |
+| **系统与调试** | 统一初始化、临界区、回调分发、微秒时间戳、整车健康快照、DWT WCET、CmBacktrace、embedded-cli、EricTool（USB/UART） | [System](User_File/System) · [EricTool](User_File/Device/Peripheral/EricTool) |
 
 ## 硬件与实时性设计
 
@@ -151,7 +166,7 @@ cmake/                      GNU Arm / Clang 工具链与 CubeMX 构建接入
 | `DTCMRAM` | `0x20000000` | 128 KiB | 普通数据、栈、部分 FreeRTOS heap；DMA1/DMA2 不可直接访问 |
 | `RAM_DMA` | `0x24000000` | 64 KiB | `.dma_buffer`（32 字节对齐）；MPU 配为共享、不可缓存，无需手工 D-Cache 维护 |
 | `RAM_D1` | `0x24010000` | 256 KiB | `.ram_d1_data` 与部分 FreeRTOS heap |
-| `RAM_D2` / `RAM_D3` | `0x30000000` / `0x38000000` | 32 / 16 KiB | 其余 SRAM，使用时需核对对应 DMA 控制器可达性 |
+| `RAM_D2` / `RAM_D3` | `0x30000000` / `0x38000000` | 32 / 16 KiB | RAM_D3 起始 4 KiB 用于 `.noinit_crash`，DMA 可达性按控制器核对 |
 
 ### 2. NVIC 抢占优先级分层
 
@@ -165,11 +180,11 @@ cmake/                      GNU Arm / Clang 工具链与 CubeMX 构建接入
 | **8** | `TIM7`、`TIM8_UP_TIM13` | 辅助定时与外设控制 |
 | **9** | `USART1/2/3/6/10`、`UART5/7`、其余 `DMA1/2` | 串口 DMA 通信与遥测 |
 | **10** | `OCTOSPI2`、`MDMA`、`DMA2_Stream5` | 外部 Flash 与 ADC 采样 |
-| **11** | `OTG_HS` | USB CDC 通信 |
+| **11** | `OTG_HS` | USB 设备通信 |
 
 ### 3. 整车健康监控与声光联动
 
-[Status\_Task.cpp](User_File/Task/Status_Task.cpp) 以 **20 Hz（50 ms）** 汇总初始化错误、IMU、Flash、电源电压（默认欠压阈值 `SYS_HEALTH_MIN_POWER_V = 18.0f`）及所有已注册电机（通过 `Sys_Health_Register_Motor()` 接入，内置 DJI / DM / QD4310 在 `Init()` 时自动注册），写入全局快照 `SYS_Health`（`ABI_Version = 4`）。读取时核对 `ABI_Size`，并确认 `Sequence` 与 `Sequence_End` 相等且为偶数。读取期间 `Sequence` 应保持不变。
+[Status\_Task.cpp](User_File/Task/Status_Task.cpp) 以 **20 Hz（50 ms）** 汇总初始化错误、IMU、Flash、电源电压（默认欠压阈值 `SYS_HEALTH_MIN_POWER_V = 18.0f`）及所有已注册电机（通过 `Sys_Health_Register_Motor()` 接入，内置 DJI / DM / QD4310 在 `Init()` 时自动注册），写入全局快照 `SYS_Health`（`ABI_Version = 5`）。读取时核对 `ABI_Size`，并确认 `Sequence` 与 `Sequence_End` 相等且为偶数。读取期间 `Sequence` 应保持不变。
 
 | 整车状态 (`Overall_State`) | WS2812 指示灯 | 蜂鸣器提示 | 常见原因 (`Reason`) |
 | :--- | :--- | :--- | :--- |
@@ -191,11 +206,11 @@ cmake/                      GNU Arm / Clang 工具链与 CubeMX 构建接入
 | [`BMI088Task`](User_File/Task/BMI088_Task.cpp) | `osPriorityHigh2`（42） | 8 KiB | 响应 SPI/FIFO 事件，处理陀螺仪样本、执行 VQF 姿态解算，更新 IMU 健康诊断与欧拉角遥测 |
 | [`ControlTask`](User_File/Task/Control_Task.cpp) | `osPriorityHigh1`（41） | 8 KiB | 由 TIM4 以 1 kHz 唤醒，检查整车安全状态并提供正常控制与失能的应用扩展口 |
 | [`CanTxTask`](User_File/Task/Can_Tx_Task.cpp) | `osPriorityHigh`（40） | 4 KiB | 处理三路 CAN 的异步队列、周期帧与总线恢复，事件唤醒并以 1 ms 超时重试 |
-| [`TransportTask`](User_File/Task/Transport_Task.cpp) | `osPriorityNormal`（24） | 8 KiB | 初始化 USB CDC，发送 EricTool 的 IMU 遥测 |
+| [`TransportTask`](User_File/Task/Transport_Task.cpp) | `osPriorityNormal`（24） | 8 KiB | 服务 CDC1 / RTT 命令，通过 EricTool 发送 IMU 遥测 |
 | [`TIM_1ms_Task`](User_File/Task/TIM_1ms_Task.cpp) | `osPriorityLow`（8） | 4 KiB | 分发后台周期回调，包括 Flash 超时、按键、UART 恢复、SPI 服务、ADC、灯效及每 128 ms 的 BMI088 温度读取与温控 |
 | [`StatusTask`](User_File/Task/Status_Task.cpp) | `osPriorityLow`（8） | 2 KiB | 以 20 Hz 汇总整车健康并驱动状态灯与蜂鸣器 |
 | [`InsTask`](User_File/Task/Ins_Task.cpp) | `osPriorityLow`（8） | 1 KiB | 预留惯性导航扩展口，当前阻塞等待应用事件 |
-| [`StorageTask`](User_File/Task/Storage_Task.cpp) | `osPriorityLow`（8） | 4 KiB | 预留存储扩展口，当前在启动后退出 |
+| [`StorageTask`](User_File/Task/Storage_Task.cpp) | `osPriorityLow`（8） | 4 KiB | 处理参数、崩溃归档、黑匣子刷写与 MSC 导出 |
 
 ## 开发约定
 
@@ -218,3 +233,5 @@ CAT_BSP 中由 MermaidFAR 持有版权的原创代码采用 [MIT 许可证](LICE
 
 - 感谢 **Kylin-6** 贡献达妙电机驱动、初版使用说明和 DJI 电机原始驱动（[PR #4](https://github.com/MermaidFAR/H7_BSP/pull/4)、[PR #5](https://github.com/MermaidFAR/H7_BSP/pull/5)）。
 - 部分驱动参考 [达妙 MC02 BSP](https://github.com/yssickjgd/damiao_mc02_bsp)，UART 实现参考 SCUT-Robotlab / 达妙 `drv_uart` 的组织方式，感谢相关开源项目与原作者。
+
+`Third_Party/` 各组件沿用上游许可。[FlashDB](Third_Party/FlashDB/LICENSE) (Apache-2.0)、[CmBacktrace](Third_Party/CmBacktrace/LICENSE) (MIT)、[CherryUSB](Third_Party/CherryUSB/LICENSE) (Apache-2.0)、[embedded-cli](Third_Party/embedded-cli/LICENSE) (MIT)。

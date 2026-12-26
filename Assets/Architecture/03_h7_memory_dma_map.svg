@@ -70,7 +70,7 @@
 <text x="340" y="636" font-size="15" fill="#0F172A" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">16 KiB</text>
 <rect x="341" y="649" width="110" height="6" rx="2" fill="#E2E8F0" stroke="none"/>
 <rect x="341" y="649" width="1.71875" height="6" rx="2" fill="#4338CA" stroke="none"/>
-<text x="478" y="636" font-size="12" fill="#0F172A" font-weight="400" text-anchor="start">未显式分配输出段</text>
+<text x="478" y="636" font-size="12" fill="#0F172A" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">.noinit_crash</text>
 <rect x="850" y="143" width="706" height="366" rx="7" fill="#FFFFFF" stroke="#CBD5E1"/>
 <text x="871" y="178" font-size="21" fill="#0F172A" font-weight="700" text-anchor="start">DMA1、DMA2 与 D-Cache</text>
 <line x1="871" y1="197" x2="1535" y2="197" stroke="#CBD5E1" stroke-width="1"/>
@@ -108,33 +108,34 @@
 <text x="65" y="897" font-size="15" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">0.00%</text>
 <text x="274.857" y="813" font-size="16" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">FLASH</text>
 <rect x="274.857" y="830" width="187.857" height="9" rx="4" fill="#E2E8F0" stroke="none"/>
-<rect x="274.857" y="830" width="18.8212" height="9" rx="4" fill="#4338CA" stroke="none"/>
-<text x="274.857" y="870" font-size="16" fill="#0F172A" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">105,056 B</text>
-<text x="274.857" y="897" font-size="15" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">10.02%</text>
+<rect x="274.857" y="830" width="27.8228" height="9" rx="4" fill="#4338CA" stroke="none"/>
+<text x="274.857" y="870" font-size="16" fill="#0F172A" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">155,300 B</text>
+<text x="274.857" y="897" font-size="15" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">14.81%</text>
 <text x="484.714" y="813" font-size="16" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">DTCMRAM</text>
 <rect x="484.714" y="830" width="187.857" height="9" rx="4" fill="#E2E8F0" stroke="none"/>
-<rect x="484.714" y="830" width="160.568" height="9" rx="4" fill="#4338CA" stroke="none"/>
-<text x="484.714" y="870" font-size="16" fill="#0F172A" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">112,032 B</text>
-<text x="484.714" y="897" font-size="15" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">85.47%</text>
+<rect x="484.714" y="830" width="152.233" height="9" rx="4" fill="#4338CA" stroke="none"/>
+<text x="484.714" y="870" font-size="16" fill="#0F172A" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">106,216 B</text>
+<text x="484.714" y="897" font-size="15" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">81.04%</text>
 <text x="694.571" y="813" font-size="16" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">RAM_DMA</text>
 <rect x="694.571" y="830" width="187.857" height="9" rx="4" fill="#E2E8F0" stroke="none"/>
-<rect x="694.571" y="830" width="64.0255" height="9" rx="4" fill="#4338CA" stroke="none"/>
-<text x="694.571" y="870" font-size="16" fill="#0F172A" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">22,336 B</text>
-<text x="694.571" y="897" font-size="15" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">34.08%</text>
+<rect x="694.571" y="830" width="81.2702" height="9" rx="4" fill="#4338CA" stroke="none"/>
+<text x="694.571" y="870" font-size="16" fill="#0F172A" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">28,352 B</text>
+<text x="694.571" y="897" font-size="15" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">43.26%</text>
 <text x="904.429" y="813" font-size="16" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">RAM_D1</text>
 <rect x="904.429" y="830" width="187.857" height="9" rx="4" fill="#E2E8F0" stroke="none"/>
-<rect x="904.429" y="830" width="11.7411" height="9" rx="4" fill="#4338CA" stroke="none"/>
-<text x="904.429" y="870" font-size="16" fill="#0F172A" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">16,384 B</text>
-<text x="904.429" y="897" font-size="15" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">6.25%</text>
+<rect x="904.429" y="830" width="72.8027" height="9" rx="4" fill="#4338CA" stroke="none"/>
+<text x="904.429" y="870" font-size="16" fill="#0F172A" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">101,592 B</text>
+<text x="904.429" y="897" font-size="15" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">38.75%</text>
 <text x="1114.29" y="813" font-size="16" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">RAM_D2</text>
 <rect x="1114.29" y="830" width="187.857" height="9" rx="4" fill="#E2E8F0" stroke="none"/>
 <text x="1114.29" y="870" font-size="16" fill="#0F172A" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">0 B</text>
 <text x="1114.29" y="897" font-size="15" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">0.00%</text>
 <text x="1324.14" y="813" font-size="16" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">RAM_D3</text>
 <rect x="1324.14" y="830" width="187.857" height="9" rx="4" fill="#E2E8F0" stroke="none"/>
-<text x="1324.14" y="870" font-size="16" fill="#0F172A" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">0 B</text>
-<text x="1324.14" y="897" font-size="15" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">0.00%</text>
+<rect x="1324.14" y="830" width="46.9643" height="9" rx="4" fill="#4338CA" stroke="none"/>
+<text x="1324.14" y="870" font-size="16" fill="#0F172A" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">4,096 B</text>
+<text x="1324.14" y="897" font-size="15" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">25.00%</text>
 <line x1="44" y1="965" x2="1556" y2="965" stroke="#CBD5E1" stroke-width="1"/>
 <text x="44" y="991" font-size="14" fill="#475569" font-weight="400" text-anchor="start">图例　红色指出 DMA 限制，青色标记专用区域；运行期任务栈水位由 SystemView / 调试器实板采集。</text>
-<text x="1556" y="991" font-size="14" fill="#475569" font-weight="400" text-anchor="end">CAT_BSP   ·   源码 d47583b99bf1   ·   61 个源码模块</text>
+<text x="1556" y="991" font-size="14" fill="#475569" font-weight="400" text-anchor="end">CAT_BSP   ·   源码 d47583b99bf1   ·   67 个源码模块</text>
 </svg>

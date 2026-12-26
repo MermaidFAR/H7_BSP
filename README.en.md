@@ -45,6 +45,10 @@ cmake --build --preset Release --parallel
 - **Scheduling analysis** — Open [H7_BSP.SVPrj](H7_BSP.SVPrj) in SEGGER SystemView to inspect task preemption, interrupt timing, and stack high-water marks.
 - **Telemetry** — `EricTool_USB` and `EricTool_UART` support JustFloat plotting and `variable:value#` commands for parameter tuning. See [Transport_Task.cpp](User_File/Task/Transport_Task.cpp) for an example.
 
+CherryUSB provides CDC0 for EricTool, CDC1 for the CLI, WinUSB and read-only MSC by default. Enter `help` on CDC1 or RTT channel 0 for all nine command families. Use `health` for ABI v5 and eight DWT timing slots, or `eric winusb` and `eric cdc` to switch telemetry. Configure with `-DH7_USB_USE_CHERRYUSB=OFF` for ST single CDC with the CLI on RTT.
+
+With motion stopped and the health interlock closed, run `msc on` to copy health, parameter and crash snapshots plus `LOG_RAW.BIN` from the virtual FAT16 volume. Eject the volume on the host before running `msc off`. Export inhibits motion and SysID excitation. See the [command reference](docs/modules/system_and_apps.md).
+
 ### 3. Minimal Control Task Example
 
 `TIM4` wakes [Control_Task.cpp](User_File/Task/Control_Task.cpp) at 1 kHz. The RTOS creates `ControlTask` at `osPriorityHigh1` as configured in `H7_BSP.ioc`. An application can use the health query, IMU attitude, and motor APIs in this task. Send the appropriate disable or zero-torque command for each actuator from the safety branch.
@@ -60,7 +64,11 @@ extern "C" void Control_Task(void *argument)
     {
         osThreadFlagsWait(0x0001, osFlagsWaitAny, osWaitForever);
 
-        if (!Sys_Health_Is_Safe())
+        bool allowed = Sys_Health_Is_Safe();
+#ifdef H7_USB_USE_CHERRYUSB
+        allowed = allowed && !Sys_Virtual_FAT_Stop_Required();
+#endif
+        if (!allowed)
         {
             BSP_CAN_SetMotionAllowed(false);
             BSP_CAN_DiscardPendingSlots();
@@ -108,17 +116,22 @@ User_File/
 │   └── Algorithm/          Control, trajectories, observers, filters, identification, and math
 ├── System/
 │   ├── Callback/           Shared HAL weak callback dispatch for TIM, EXTI, SPI, and OSPI
+│   ├── CLI/                embedded-cli (CDC1 / RTT 0)
 │   ├── Critical/           Shared critical-section primitives in sys_critical.h
+│   ├── Fault/              CmBacktrace fault capture and retained RAM_D3 records
 │   ├── Health/             20 Hz system health monitoring and safety queries in SYS_Health
 │   ├── IMU/                VQF attitude and bias estimation settings
 │   ├── Init/               Peripheral and device initialization and error flags
+│   ├── Profile/            DWT execution time and budget overruns
+│   ├── Storage/            FlashDB, Param, Blackbox, VirtualFAT
 │   └── Timestamp/          1 MHz hardware timebase for microsecond timestamps
 ├── Task/                   CMSIS-RTOS V2 tasks for 1 kHz control, CAN TX, IMU, and health
 └── Application/            SpinMode and PowerControl
 Core/                       CubeMX-generated startup, peripheral, and FreeRTOS setup
 Drivers/                    STM32H7 HAL and CMSIS drivers
 Middlewares/                FreeRTOS, USB Device, and CMSIS-DSP
-USB_DEVICE/                 USB CDC interface
+Third_Party/                FlashDB, CmBacktrace, CherryUSB, embedded-cli
+USB_DEVICE/                 ST USB CDC interface
 User_Config/                Project linker script, FreeRTOS heap_5 patches, and probe settings
 SystemView/                 SEGGER SystemView and RTT
 Tests/                      Host-side algorithm, driver boundary, and system HIL regression suites
@@ -130,7 +143,7 @@ cmake/                      GNU Arm and Clang toolchains and CubeMX build integr
 
 | Category | Components | Source and Documentation |
 | :--- | :--- | :--- |
-| **Board support** | Queued and periodic FDCAN transmit and receive dispatch, UART DMA with IDLE detection, double buffering, and error recovery, SPI DMA and synchronous transfers, USB CDC, OSPI, and ADC | [User_File/BSP](User_File/BSP) · [BSP reference](docs/modules/bsp.md) |
+| **Board support** | Queued and periodic FDCAN transmit and receive dispatch, UART DMA with IDLE detection, double buffering, and error recovery, SPI DMA and synchronous transfers, CherryUSB composite or ST CDC, OSPI, and ADC | [User_File/BSP](User_File/BSP) · [BSP reference](docs/modules/bsp.md) |
 | **Motor drivers** | DJI M2006, M3508, and GM6020. Damiao MIT, position/velocity, velocity, and force/position modes. QDrive QD4310. | [DJI guide](User_File/Device/Peripheral/Motor/DJImotor/dji_motor.md) · [Damiao guide](User_File/Device/Peripheral/Motor/DMmotor/dm_motor.md) · [Devices reference](docs/modules/devices.md) |
 | **Inertial sensing** | BMI088 FIFO and SPI DMA capture, supply-voltage compensation for the PWM heater, VQF attitude and bias estimation | [BMI088](User_File/Device/Onboard/BMI088) · [sys_imu](User_File/System/IMU) |
 | **Onboard devices** | W25Q64JV external flash, 24 V and 5 V outputs and voltage sampling, WS2812, buzzer, and keys | [Onboard](User_File/Device/Onboard) |
@@ -139,7 +152,9 @@ cmake/                      GNU Arm and Clang toolchains and CubeMX build integr
 | **Estimation and filtering** | Kalman, EKF, VQF, variable-step Alpha-Beta, recursive least squares, FIR/IIR, One Euro, and polynomial-fit differentiation | [Filter](User_File/Middleware/Algorithm/Filter) · [RLS](User_File/Middleware/Algorithm/RLS) |
 | **Math and utilities** | Basic math, complex numbers, fixed-size matrices, quaternions, slew limiting, finite-state machines, queues, and pulse frequency division | [Algorithm](User_File/Middleware/Algorithm) |
 | **Application control** | SpinMode for gimbal/chassis coordinate transforms and spin-speed feedforward. PowerControl for chassis power limiting and RLS identification. | [SpinMode](User_File/Application/SpinMode) · [PowerControl](User_File/Application/PowerControl) · [System & apps](docs/modules/system_and_apps.md) |
-| **System and debugging** | Initialization, critical sections, callback dispatch, microsecond timestamps, system health snapshots, and EricTool over USB or UART | [System](User_File/System) · [EricTool](User_File/Device/Peripheral/EricTool) |
+| **Policy and identification** | The 30 algorithm modules include fixed-buffer MLP and GRU inference, PRBS and linear or logarithmic chirps. The 1 kHz control template logs excitation references at 500 Hz without driving motors. | [Policy](User_File/Middleware/Algorithm/Policy) · [SysID](User_File/Middleware/Algorithm/SysID) |
+| **Storage and export** | FlashDB parameters, crash archive and blackbox on W25Q64JV with stop-mode read-only Virtual FAT16 export | [Storage](User_File/System/Storage) · [Log parser](tools/parse_blackbox.py) |
+| **System and debugging** | Initialization, critical sections, callback dispatch, microsecond timestamps, health snapshots, DWT WCET, CmBacktrace, embedded-cli and EricTool over USB or UART | [System](User_File/System) · [EricTool](User_File/Device/Peripheral/EricTool) |
 
 ## Hardware and Real-Time Design
 
@@ -152,7 +167,7 @@ cmake/                      GNU Arm and Clang toolchains and CubeMX build integr
 | `DTCMRAM` | `0x20000000` | 128 KiB | General data, stacks, and part of the FreeRTOS heap. DMA1 and DMA2 cannot access it directly. |
 | `RAM_DMA` | `0x24000000` | 64 KiB | `.dma_buffer` with 32-byte alignment. The MPU marks this region shareable and non-cacheable, so manual D-cache maintenance is unnecessary. |
 | `RAM_D1` | `0x24010000` | 256 KiB | `.ram_d1_data` and part of the FreeRTOS heap. |
-| `RAM_D2` / `RAM_D3` | `0x30000000` / `0x38000000` | 32 / 16 KiB | Other SRAM banks. Check which banks the DMA controller can reach before assigning buffers. |
+| `RAM_D2` / `RAM_D3` | `0x30000000` / `0x38000000` | 32 / 16 KiB | The first 4 KiB of RAM_D3 hold `.noinit_crash`. Check which banks the DMA controller can reach before assigning buffers. |
 
 ### 2. NVIC Preemption Priorities
 
@@ -166,11 +181,11 @@ Lower numbers take precedence. Each interrupt below has subpriority `0`. See [H7
 | **8** | `TIM7`, `TIM8_UP_TIM13` | Auxiliary timing and peripheral control |
 | **9** | `USART1/2/3/6/10`, `UART5/7`, remaining `DMA1/2` streams | UART DMA communication and telemetry |
 | **10** | `OCTOSPI2`, `MDMA`, `DMA2_Stream5` | External flash and ADC sampling |
-| **11** | `OTG_HS` | USB CDC communication |
+| **11** | `OTG_HS` | USB device communication |
 
 ### 3. System Health and Status Indicators
 
-[Status_Task.cpp](User_File/Task/Status_Task.cpp) collects initialization errors, IMU and flash health, supply voltage, and motor probes registered via `Sys_Health_Register_Motor()` (built-in DJI, DM, and QD4310 drivers auto-register in `Init()`) at **20 Hz (50 ms)**. The default undervoltage threshold is `SYS_HEALTH_MIN_POWER_V = 18.0f`. For a consistent `SYS_Health` snapshot (`ABI_Version = 4`), check `ABI_Size` and confirm that `Sequence` and `Sequence_End` match and are even. `Sequence` must remain unchanged across the read.
+[Status_Task.cpp](User_File/Task/Status_Task.cpp) collects initialization errors, IMU and flash health, supply voltage, and motor probes registered via `Sys_Health_Register_Motor()` (built-in DJI, DM, and QD4310 drivers auto-register in `Init()`) at **20 Hz (50 ms)**. The default undervoltage threshold is `SYS_HEALTH_MIN_POWER_V = 18.0f`. For a consistent `SYS_Health` snapshot (`ABI_Version = 5`), check `ABI_Size` and confirm that `Sequence` and `Sequence_End` match and are even. `Sequence` must remain unchanged across the read.
 
 | System State (`Overall_State`) | WS2812 LED | Buzzer | Typical Reasons (`Reason`) |
 | :--- | :--- | :--- | :--- |
@@ -192,11 +207,11 @@ FreeRTOS creates the application tasks with the priorities and stack sizes set i
 | [`BMI088Task`](User_File/Task/BMI088_Task.cpp) | `osPriorityHigh2` (42) | 8 KiB | Responds to SPI/FIFO events, processes gyro samples, runs VQF attitude estimation, and updates IMU health diagnostics and Euler telemetry |
 | [`ControlTask`](User_File/Task/Control_Task.cpp) | `osPriorityHigh1` (41) | 8 KiB | Wakes from TIM4 at 1 kHz, checks system safety, and provides hooks for application control and actuator disable |
 | [`CanTxTask`](User_File/Task/Can_Tx_Task.cpp) | `osPriorityHigh` (40) | 4 KiB | Handles asynchronous queues, periodic frames, and recovery on all three CAN buses, with event-driven wakeups and a 1 ms retry timeout |
-| [`TransportTask`](User_File/Task/Transport_Task.cpp) | `osPriorityNormal` (24) | 8 KiB | Initializes USB CDC and sends IMU telemetry through EricTool |
+| [`TransportTask`](User_File/Task/Transport_Task.cpp) | `osPriorityNormal` (24) | 8 KiB | Services CDC1 and RTT commands and sends IMU telemetry through EricTool |
 | [`TIM_1ms_Task`](User_File/Task/TIM_1ms_Task.cpp) | `osPriorityLow` (8) | 4 KiB | Dispatches background callbacks for flash timeouts, keys, UART recovery, SPI service, ADC, LEDs, and BMI088 temperature reads and heater control every 128 ms |
 | [`StatusTask`](User_File/Task/Status_Task.cpp) | `osPriorityLow` (8) | 2 KiB | Aggregates system health at 20 Hz and drives the status LED and buzzer |
 | [`InsTask`](User_File/Task/Ins_Task.cpp) | `osPriorityLow` (8) | 1 KiB | Reserved inertial navigation extension that currently blocks while waiting for application events |
-| [`StorageTask`](User_File/Task/Storage_Task.cpp) | `osPriorityLow` (8) | 4 KiB | Reserved storage extension that currently exits after startup |
+| [`StorageTask`](User_File/Task/Storage_Task.cpp) | `osPriorityLow` (8) | 4 KiB | Handles parameters, crash archiving, blackbox writes and MSC export |
 
 ## Development Conventions
 
@@ -219,3 +234,5 @@ Original CAT_BSP code copyrighted by MermaidFAR is available under the [MIT Lice
 
 - Thanks to **Kylin-6** for contributing the Damiao motor driver, the initial usage guide, and the original DJI motor driver ([PR #4](https://github.com/MermaidFAR/H7_BSP/pull/4) and [PR #5](https://github.com/MermaidFAR/H7_BSP/pull/5)).
 - Some drivers draw on the [Damiao MC02 BSP](https://github.com/yssickjgd/damiao_mc02_bsp). The UART implementation follows the organization of `drv_uart` from SCUT-Robotlab/Damiao. Thanks to the projects and their authors.
+
+Components in `Third_Party/` retain their upstream licenses. [FlashDB](Third_Party/FlashDB/LICENSE) (Apache-2.0), [CmBacktrace](Third_Party/CmBacktrace/LICENSE) (MIT), [CherryUSB](Third_Party/CherryUSB/LICENSE) (Apache-2.0), [embedded-cli](Third_Party/embedded-cli/LICENSE) (MIT).

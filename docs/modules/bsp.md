@@ -59,23 +59,26 @@ bool SPI_Recover(SPI_HandleTypeDef *hspi);
 
 **验证范围**　当前源码已将 SPI2 接到 BMI088、SPI6 接到灯珠。9 月的 FIFO 和 WS2812 回归属于主机测试，当前 BMI088 配置与异常恢复时序仍须在目标板上核实。
 
-## USB · USB CDC 为在途帧保留独立缓冲
+## USB · 双 CDC、WinUSB 与只读导出
 
-**源码位置**　[User_File/BSP/USB/bsp_usb.h](../../User_File/BSP/USB/bsp_usb.h) · [User_File/BSP/USB/bsp_usb.cpp](../../User_File/BSP/USB/bsp_usb.cpp)
+[USB 接口](../../User_File/BSP/USB/bsp_usb.h) · [CherryUSB 后端](../../User_File/BSP/USB/bsp_usb_cherry.cpp) · [ST 后端](../../User_File/BSP/USB/bsp_usb.cpp) · [FAT16](../../User_File/System/Storage/sys_virtual_fat.cpp)
 
-**管理对象与接口**　`USB0_Manage_Object` 持有 `Struct_USB_Manage_Object` 的接收回调和双缓冲。`System_Init` 先调用 `USB_Init(nullptr)` 完成管理对象清零与指针初始化，随后 `Transport_Task` 调用 `MX_USB_DEVICE_Init` 启动 USB Device；若应用需要处理主机下行，再通过 `USB_Init(callback)` 绑定回调即可。
+`Transport_Task` 调用 `USB_Device_Start()`。默认 `H7_USB_USE_CHERRYUSB=ON`，OTG_HS 使用 PA11/PA12 内置 FS PHY，12 Mbit/s，Bulk 包长上限 64 字节。开发 VID/PID 为 `CAFE:4723`，量产需换用获授权的标识。用 `cmake --preset Debug -DH7_USB_USE_CHERRYUSB=OFF` 可切回原 ST 单 CDC，复合接口此时不可用。
 
-```cpp
-void USB_Init(USB_Callback Callback_Function);
-uint8_t USB_Transmit_Data(uint8_t *Data, uint16_t Length);
-void USB_ReceiveCallback(uint8_t *Buffer, uint16_t Size);
-```
+| 接口 | 端点 | 用途 |
+| --- | --- | --- |
+| 0/1 | EP1 双向，EP2 中断 IN | CDC0 默认承载 EricTool。用 `USB_Init(callback)` 替换接收处理，`USB_Transmit_Data` 发送原始字节。 |
+| 2/3 | EP3 双向，EP4 中断 IN | CDC1 通过 `USB_CLI_Set_Rx_Callback` 接收以 CR 或 LF 结束的 [CLI 命令](system_and_apps.md)。输入 `help` 查看命令列表。 |
+| 4 | EP5 双向 | WinUSB 的 MS OS 2.0 GUID 为 `{FFAA4316-57DD-416F-8E32-B7783410F455}`。每帧以两字节小端载荷长度开头，随后为 1 至 512 字节载荷。接收回调只收到载荷。 |
+| 5 | EP6 双向 | MSC 默认报告无介质。写命令返回 DATA PROTECT。 |
 
-**缓冲区与中断**　管理对象放在 32 字节对齐的 `.dma_buffer`。发送前检查枚举状态、提交标志与 CDC 的 `TxState`，最多复制 512 字节到专用缓冲。调用方可在函数返回后复用自己的数据。USB 返回 `USBD_BUSY` 时在途帧仍占用端点。
+发送接口复制载荷，返回 `USBD_BUSY` 时应稍后重试。三个通道独立管理在途帧。接收回调在 USB 中断运行，缓冲区借用至回调返回，耗时操作交给任务执行。
 
-**回调与恢复**　CDC 接收中断传入实际缓冲地址。重新枚举可能让底层改回 `UserRxBufferHS`。驱动根据本次地址选择另一块接收缓冲，重新挂好端点才分发上层回调。未完成初始化时只恢复接收，业务不要持有交回的缓冲指针。
+**导出步骤**　确认机器人已停机。按住板载 Key 上电，或在健康联锁未放行时发送 `msc on`。任务也可调用 `USB_MSC_Set_Export_Mode(true)`。导出时控制任务关闭 CAN 运动许可并暂停采样，StorageTask 独占外部读取。主机弹出卷后发送 `msc off` 或显式关闭导出，释放读锁并恢复正常健康联锁。仅拔掉 USB 线不会主动解除停机。
 
-**验证范围**　已完成重枚举与在途缓冲的主机回归，默认任务已接入 USB 遥测；跨主机长时间热插拔重连测试待实板补充。
+**卷内容**　每次挂载固定三份文本快照。FAT16 使用 4,120 个 4 KiB 数据簇，未用空间按需返回零，实际日志分区仍为 7,936 KiB。复制 `LOG_RAW.BIN` 后运行 `python3 tools/parse_blackbox.py LOG_RAW.BIN -o flight.csv`。解析器按序号恢复跨扇区批次，时间戳为每次开机的微秒数。BB01 没有逐帧 CRC，扫描结果不能证明 FlashDB 已提交每一帧。
+
+[主机回归](../../Tests/VirtualFAT) 覆盖模拟 USB 控制器、实际 CherryUSB 类驱动和 FlashDB。实板仍需验证 Windows 绑定、热插拔与 OSPI 时序。
 
 ## OSPI · OSPI 将命令阶段和数据阶段交给不同的完成路径
 
@@ -88,13 +91,14 @@ HAL_StatusTypeDef OSPI_Command(OSPI_HandleTypeDef *hospi, OSPI_RegularCmdTypeDef
 HAL_StatusTypeDef OSPI_Command_Transmit_Data(OSPI_HandleTypeDef *hospi, OSPI_RegularCmdTypeDef *Command);
 HAL_StatusTypeDef OSPI_Command_Receive_Data(OSPI_HandleTypeDef *hospi, OSPI_RegularCmdTypeDef *Command);
 HAL_StatusTypeDef OSPI_Auto_Polling(OSPI_HandleTypeDef *hospi, OSPI_AutoPollingTypeDef *Config);
+bool OSPI2_Recover(OSPI_HandleTypeDef *hospi);
 ```
 
 **缓冲区与中断**　`OSPI1_Manage_Object` 和 `OSPI2_Manage_Object` 位于 32 字节对齐的 `.dma_buffer`，各有 512 字节发送和接收缓冲。配置中的 OCTOSPI2 绑定 MDMA。模块验证 `DataMode` 和 `NbData` 后才发起数据传输。
 
-**回调与恢复**　一个实例的一套缓冲归事务所有。Flash 的分段读写和 Quad 模式设置由发起任务独占，其他调用者须等待事务释放。命令失败直接返回其 HAL 状态，停止后续数据阶段。发生错误或超时时，1 ms 服务先恢复总线，再经状态轮询确认写擦结束，随后释放忙状态（页编程完成以器件 WIP 状态清零为准）。
+**回调与恢复**　分段读写、扇区擦除和 Quad 设置由发起任务独占。间接模式下，1 ms 服务在出错或超时后保留缓冲区并尝试中止。HAL 进入 ERROR 且硬件空闲时，或 BUSY 持续、中止中断丢失达 5 s 时，服务调用 `OSPI2_Recover` 重建 OCTOSPI2 和所属 MDMA 通道，保留回调。MDMA 请求仍在途或重建失败时，Flash 保持不可用。写擦恢复还须确认 WIP 清零。
 
-**验证范围**　2026-09-25 的 Communication、Initialization、Boundary 回归使用主机替身。记录未覆盖真实 Flash 擦写时序和目标板上的 MDMA 争用。
+**验证范围**　[存储主机回归](../../Tests/Audit_20261130/storage/storage_test.cpp) 使用 HAL 和寄存器替身。实板仍需验证擦写读回、复位后的引脚与时钟、共享 MDMA 中断及恢复耗时。
 
 ## ADC · ADC 完成标志和时间戳决定读数是否可用
 

@@ -73,7 +73,6 @@
 <text x="959" y="327" font-size="18" fill="#0F172A" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">ControlTask</text>
 <text x="1539" y="327" font-size="15" fill="#1D4ED8" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">osPriorityHigh1  ·  8 KiB</text>
 <text x="959" y="356" font-size="15" fill="#475569" font-weight="400" text-anchor="start">TIM4 标志，1000 Hz</text>
-<text x="1539" y="378" font-size="12" fill="#B45309" font-weight="600" text-anchor="end">应用预留</text>
 <rect x="520" y="397" width="373" height="88" rx="6" fill="#F0FDFA" stroke="none"/>
 <text x="535" y="424" font-size="17" fill="#0F766E" font-weight="700" text-anchor="start">发送就绪标志</text>
 <text x="535" y="449" font-size="15" fill="#0F172A" font-weight="400" text-anchor="start">提交者写入总线队列或周期槽后唤醒任务。等待</text>
@@ -85,9 +84,9 @@
 <text x="1539" y="424" font-size="15" fill="#1D4ED8" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">osPriorityHigh  ·  4 KiB</text>
 <text x="959" y="453" font-size="15" fill="#475569" font-weight="400" text-anchor="start">提交事件，1 ms 超时</text>
 <rect x="520" y="494" width="373" height="88" rx="6" fill="#F0FDFA" stroke="none"/>
-<text x="535" y="521" font-size="17" fill="#0F766E" font-weight="700" text-anchor="start">USB 遥测</text>
-<text x="535" y="546" font-size="15" fill="#0F172A" font-weight="400" text-anchor="start">任务读取欧拉角通道并尝试写入 USB；数据刷新</text>
-<text x="535" y="566" font-size="15" fill="#0F172A" font-weight="400" text-anchor="start">与发送尝试各自计时。</text>
+<text x="535" y="521" font-size="17" fill="#0F766E" font-weight="700" text-anchor="start">CLI 与遥测</text>
+<text x="535" y="546" font-size="15" fill="#0F172A" font-weight="400" text-anchor="start">CDC1 和 RTT 接收命令。EricTool 通过</text>
+<text x="535" y="566" font-size="15" fill="#0F172A" font-weight="400" text-anchor="start">CDC0 或 WinUSB 发送姿态。</text>
 <line x1="935" y1="538" x2="906" y2="538" stroke="#0F766E" stroke-width="1.5"/>
 <path d="M909 534 L901 538 L909 542 Z" fill="#0F766E"/>
 <rect x="943" y="494" width="613" height="88" rx="6" fill="#FFFFFF" stroke="#CBD5E1"/>
@@ -124,15 +123,16 @@
 <text x="959" y="841" font-size="15" fill="#475569" font-weight="400" text-anchor="start">无限等待应用线程标志</text>
 <text x="1539" y="863" font-size="12" fill="#B45309" font-weight="600" text-anchor="end">应用预留</text>
 <rect x="520" y="882" width="373" height="88" rx="6" fill="#F0FDFA" stroke="none"/>
-<text x="535" y="909" font-size="17" fill="#0F766E" font-weight="700" text-anchor="start">存储扩展入口</text>
-<text x="535" y="934" font-size="15" fill="#0F172A" font-weight="400" text-anchor="start">调度器创建线程后，当前入口直接结束。闪存超</text>
-<text x="535" y="954" font-size="15" fill="#0F172A" font-weight="400" text-anchor="start">时检查由后台服务承担。</text>
+<text x="535" y="909" font-size="17" fill="#0F766E" font-weight="700" text-anchor="start">存储与只读导出</text>
+<text x="535" y="934" font-size="15" fill="#0F172A" font-weight="400" text-anchor="start">处理参数与日志请求。停机导出期间独占读取</text>
+<text x="535" y="954" font-size="15" fill="#0F172A" font-weight="400" text-anchor="start">W25Q64JV。</text>
+<line x1="901" y1="926" x2="930" y2="926" stroke="#0F766E" stroke-width="1.5"/>
+<path d="M927 922 L935 926 L927 930 Z" fill="#0F766E"/>
 <rect x="943" y="882" width="613" height="88" rx="6" fill="#FFFFFF" stroke="#CBD5E1"/>
 <text x="959" y="909" font-size="18" fill="#0F172A" font-weight="700" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">StorageTask</text>
 <text x="1539" y="909" font-size="15" fill="#1D4ED8" font-weight="600" text-anchor="end" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">osPriorityLow  ·  4 KiB</text>
-<text x="959" y="938" font-size="15" fill="#475569" font-weight="400" text-anchor="start">启动后立即退出</text>
-<text x="1539" y="960" font-size="12" fill="#B45309" font-weight="600" text-anchor="end">应用预留</text>
+<text x="959" y="938" font-size="15" fill="#475569" font-weight="400" text-anchor="start">空闲延时 5 拍，导出延时 1 拍</text>
 <line x1="44" y1="1009" x2="1556" y2="1009" stroke="#CBD5E1" stroke-width="1"/>
 <text x="44" y="1035" font-size="14" fill="#475569" font-weight="400" text-anchor="start">图例　NVIC 数字越小，抢占优先级越高。向右表示任务接收通知，向左表示任务发布数据或调用服务。无箭头的两行是预留入口。</text>
-<text x="1556" y="1035" font-size="14" fill="#475569" font-weight="400" text-anchor="end">CAT_BSP   ·   源码 d47583b99bf1   ·   61 个源码模块</text>
+<text x="1556" y="1035" font-size="14" fill="#475569" font-weight="400" text-anchor="end">CAT_BSP   ·   源码 d47583b99bf1   ·   67 个源码模块</text>
 </svg>

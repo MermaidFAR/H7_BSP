@@ -220,6 +220,7 @@
             "HAL_StatusTypeDef OSPI_Command(OSPI_HandleTypeDef *hospi, OSPI_RegularCmdTypeDef *Command);",
             "HAL_StatusTypeDef OSPI_Command_Receive_Data(OSPI_HandleTypeDef *hospi, OSPI_RegularCmdTypeDef *Command);",
             "HAL_StatusTypeDef OSPI_Command_Transmit_Data(OSPI_HandleTypeDef *hospi, OSPI_RegularCmdTypeDef *Command);",
+            "bool OSPI2_Recover(OSPI_HandleTypeDef *hospi);",
             "void OSPI_Init(OSPI_HandleTypeDef *hospi, OSPI_Status_Match_Callback Auto_Polling_Callback_Function, OSPI_Rx_Callback Rx_Callback_Function, OSPI_Tx_Callback Tx_Callback_Function);"
           ]
         }
@@ -235,6 +236,7 @@
         "HAL_StatusTypeDef OSPI_Command(OSPI_HandleTypeDef *hospi, OSPI_RegularCmdTypeDef *Command);",
         "HAL_StatusTypeDef OSPI_Command_Receive_Data(OSPI_HandleTypeDef *hospi, OSPI_RegularCmdTypeDef *Command);",
         "HAL_StatusTypeDef OSPI_Command_Transmit_Data(OSPI_HandleTypeDef *hospi, OSPI_RegularCmdTypeDef *Command);",
+        "bool OSPI2_Recover(OSPI_HandleTypeDef *hospi);",
         "void OSPI_Init(OSPI_HandleTypeDef *hospi, OSPI_Status_Match_Callback Auto_Polling_Callback_Function, OSPI_Rx_Callback Rx_Callback_Function, OSPI_Tx_Callback Tx_Callback_Function);"
       ]
     },
@@ -334,10 +336,13 @@
       "name": "USB",
       "files": [
         "User_File/BSP/USB/bsp_usb.cpp",
-        "User_File/BSP/USB/bsp_usb.h"
+        "User_File/BSP/USB/bsp_usb.h",
+        "User_File/BSP/USB/bsp_usb_cherry.cpp",
+        "User_File/BSP/USB/usb_config.h"
       ],
       "headers": [
-        "User_File/BSP/USB/bsp_usb.h"
+        "User_File/BSP/USB/bsp_usb.h",
+        "User_File/BSP/USB/usb_config.h"
       ],
       "form": "Compiled",
       "category": "",
@@ -345,24 +350,46 @@
       "header_api": {
         "User_File/BSP/USB/bsp_usb.h": {
           "symbols": [
+            "Enum_USB_Result",
             "Struct_USB_Manage_Object",
             "USB_Callback"
           ],
           "signatures": [
+            "bool USB_Is_Configured(void);",
+            "bool USB_MSC_Is_Export_Mode(void);",
+            "bool USB_MSC_Set_Export_Mode(bool enable);",
+            "uint8_t USB_CLI_Transmit_Data(const uint8_t *data, uint16_t length);",
             "uint8_t USB_Transmit_Data(uint8_t *Data, uint16_t Length);",
+            "uint8_t USB_WinUSB_Transmit_Data(const uint8_t *data, uint16_t length);",
+            "void USB_CLI_Set_Rx_Callback(USB_Callback callback);",
+            "void USB_Device_Start(void);",
             "void USB_Init(USB_Callback Callback_Function);",
-            "void USB_ReceiveCallback(uint8_t *Buffer, uint16_t Size);"
+            "void USB_ReceiveCallback(uint8_t *Buffer, uint16_t Size);",
+            "void USB_WinUSB_Set_Rx_Callback(USB_Callback callback);"
           ]
+        },
+        "User_File/BSP/USB/usb_config.h": {
+          "symbols": [],
+          "signatures": []
         }
       },
       "symbols": [
+        "Enum_USB_Result",
         "Struct_USB_Manage_Object",
         "USB_Callback"
       ],
       "signatures": [
+        "bool USB_Is_Configured(void);",
+        "bool USB_MSC_Is_Export_Mode(void);",
+        "bool USB_MSC_Set_Export_Mode(bool enable);",
+        "uint8_t USB_CLI_Transmit_Data(const uint8_t *data, uint16_t length);",
         "uint8_t USB_Transmit_Data(uint8_t *Data, uint16_t Length);",
+        "uint8_t USB_WinUSB_Transmit_Data(const uint8_t *data, uint16_t length);",
+        "void USB_CLI_Set_Rx_Callback(USB_Callback callback);",
+        "void USB_Device_Start(void);",
         "void USB_Init(USB_Callback Callback_Function);",
-        "void USB_ReceiveCallback(uint8_t *Buffer, uint16_t Size);"
+        "void USB_ReceiveCallback(uint8_t *Buffer, uint16_t Size);",
+        "void USB_WinUSB_Set_Rx_Callback(USB_Callback callback);"
       ]
     },
     {
@@ -784,6 +811,7 @@
             "Enum_W25Q64JV_Mode"
           ],
           "signatures": [
+            "bool Erase_Sector(uint32_t Address);",
             "bool Init(Enum_W25Q64JV_Mode flash_mode = W25Q64JV_Mode_Normal);",
             "bool Is_Initialized() const",
             "bool Is_Ready()",
@@ -817,6 +845,7 @@
         "Enum_W25Q64JV_Mode"
       ],
       "signatures": [
+        "bool Erase_Sector(uint32_t Address);",
         "bool Init(Enum_W25Q64JV_Mode flash_mode = W25Q64JV_Mode_Normal);",
         "bool Is_Initialized() const",
         "bool Is_Ready()",
@@ -902,16 +931,20 @@
         "User_File/Device/Peripheral/EricTool/erictool.h": {
           "symbols": [
             "Class_EricTool_UART",
-            "Class_EricTool_USB"
+            "Class_EricTool_USB",
+            "Enum_EricTool_USB_Transport"
           ],
           "signatures": [
+            "Enum_EricTool_USB_Transport Get_Transport() const",
             "inline float Get_Variable_Value() const;",
             "inline int32_t Get_Variable_Index() const;",
             "inline void Set_Data(int Number, ...);",
             "uint8_t TIM_1ms_Write_PeriodElapsedCallback();",
+            "void EricTool_USB_Receive(uint8_t *data, uint16_t length);",
             "void Init(const UART_HandleTypeDef *huart, uint8_t rx_variable_assignment_num = 0, const char **rx_variable_assignment_list = nullptr, uint32_t frame_tail = ERICTOOL_DEFAULT_FRAME_TAIL);",
             "void Init(uint8_t rx_variable_assignment_num = 0, const char **rx_variable_assignment_list = nullptr, uint32_t frame_tail = ERICTOOL_DEFAULT_FRAME_TAIL);",
             "void Set_Data(const volatile float *const *Channels, uint8_t Count);",
+            "void Set_Transport(Enum_EricTool_USB_Transport transport);",
             "void UART_RxCpltCallback(const uint8_t *Rx_Data, uint16_t Length);",
             "void USB_RxCallback(const uint8_t *Rx_Data, uint16_t Length);"
           ]
@@ -919,16 +952,20 @@
       },
       "symbols": [
         "Class_EricTool_UART",
-        "Class_EricTool_USB"
+        "Class_EricTool_USB",
+        "Enum_EricTool_USB_Transport"
       ],
       "signatures": [
+        "Enum_EricTool_USB_Transport Get_Transport() const",
         "inline float Get_Variable_Value() const;",
         "inline int32_t Get_Variable_Index() const;",
         "inline void Set_Data(int Number, ...);",
         "uint8_t TIM_1ms_Write_PeriodElapsedCallback();",
+        "void EricTool_USB_Receive(uint8_t *data, uint16_t length);",
         "void Init(const UART_HandleTypeDef *huart, uint8_t rx_variable_assignment_num = 0, const char **rx_variable_assignment_list = nullptr, uint32_t frame_tail = ERICTOOL_DEFAULT_FRAME_TAIL);",
         "void Init(uint8_t rx_variable_assignment_num = 0, const char **rx_variable_assignment_list = nullptr, uint32_t frame_tail = ERICTOOL_DEFAULT_FRAME_TAIL);",
         "void Set_Data(const volatile float *const *Channels, uint8_t Count);",
+        "void Set_Transport(Enum_EricTool_USB_Transport transport);",
         "void UART_RxCpltCallback(const uint8_t *Rx_Data, uint16_t Length);",
         "void USB_RxCallback(const uint8_t *Rx_Data, uint16_t Length);"
       ]
@@ -2283,6 +2320,71 @@
       ]
     },
     {
+      "id": "Middleware/Algorithm/Policy",
+      "layer": "Middleware/Algorithm",
+      "name": "Policy",
+      "files": [
+        "User_File/Middleware/Algorithm/Policy/alg_policy.cpp",
+        "User_File/Middleware/Algorithm/Policy/alg_policy.h"
+      ],
+      "headers": [
+        "User_File/Middleware/Algorithm/Policy/alg_policy.h"
+      ],
+      "form": "Compiled",
+      "category": "轨迹、策略与辨识",
+      "doc": "docs/modules/algorithms.md",
+      "header_api": {
+        "User_File/Middleware/Algorithm/Policy/alg_policy.h": {
+          "symbols": [
+            "Class_Policy_GRU",
+            "Class_Policy_MLP",
+            "Enum_Policy_Activation",
+            "Struct_Policy_Action_Desc",
+            "Struct_Policy_GRU_Config",
+            "Struct_Policy_Layer_Desc",
+            "Struct_Policy_MLP_Config",
+            "Struct_Policy_Norm_Desc"
+          ],
+          "signatures": [
+            "bool Infer(const float *obs, uint16_t obs_dim, float *action, uint16_t action_dim) const;",
+            "bool Init(const Struct_Policy_GRU_Config &config, float *hidden_state, float *scratch, uint16_t scratch_capacity);",
+            "bool Init(const Struct_Policy_MLP_Config &config, float *scratch_a, float *scratch_b, uint16_t scratch_capacity);",
+            "bool Reset(const float *initial_hidden = nullptr);",
+            "bool Step(const float *input, uint16_t input_dim, float *hidden_out = nullptr);",
+            "inline bool Is_Initialized() const;",
+            "inline const float *Get_Hidden_State() const;",
+            "inline uint16_t Get_Hidden_Dim() const;",
+            "inline uint16_t Get_Input_Dim() const;",
+            "inline uint16_t Get_Output_Dim() const;",
+            "inline uint8_t Get_Layer_Count() const;"
+          ]
+        }
+      },
+      "symbols": [
+        "Class_Policy_GRU",
+        "Class_Policy_MLP",
+        "Enum_Policy_Activation",
+        "Struct_Policy_Action_Desc",
+        "Struct_Policy_GRU_Config",
+        "Struct_Policy_Layer_Desc",
+        "Struct_Policy_MLP_Config",
+        "Struct_Policy_Norm_Desc"
+      ],
+      "signatures": [
+        "bool Infer(const float *obs, uint16_t obs_dim, float *action, uint16_t action_dim) const;",
+        "bool Init(const Struct_Policy_GRU_Config &config, float *hidden_state, float *scratch, uint16_t scratch_capacity);",
+        "bool Init(const Struct_Policy_MLP_Config &config, float *scratch_a, float *scratch_b, uint16_t scratch_capacity);",
+        "bool Reset(const float *initial_hidden = nullptr);",
+        "bool Step(const float *input, uint16_t input_dim, float *hidden_out = nullptr);",
+        "inline bool Is_Initialized() const;",
+        "inline const float *Get_Hidden_State() const;",
+        "inline uint16_t Get_Hidden_Dim() const;",
+        "inline uint16_t Get_Input_Dim() const;",
+        "inline uint16_t Get_Output_Dim() const;",
+        "inline uint8_t Get_Layer_Count() const;"
+      ]
+    },
+    {
       "id": "Middleware/Algorithm/Pulse",
       "layer": "Middleware/Algorithm",
       "name": "Pulse",
@@ -2647,7 +2749,7 @@
         "User_File/Middleware/Algorithm/Slope/alg_slope.h"
       ],
       "form": "Compiled",
-      "category": "轨迹规划与斜坡整形",
+      "category": "轨迹、策略与辨识",
       "doc": "docs/modules/algorithms.md",
       "header_api": {
         "User_File/Middleware/Algorithm/Slope/alg_slope.h": {
@@ -2681,6 +2783,61 @@
       ]
     },
     {
+      "id": "Middleware/Algorithm/SysID",
+      "layer": "Middleware/Algorithm",
+      "name": "SysID",
+      "files": [
+        "User_File/Middleware/Algorithm/SysID/alg_sysid_excitation.cpp",
+        "User_File/Middleware/Algorithm/SysID/alg_sysid_excitation.h"
+      ],
+      "headers": [
+        "User_File/Middleware/Algorithm/SysID/alg_sysid_excitation.h"
+      ],
+      "form": "Compiled",
+      "category": "轨迹、策略与辨识",
+      "doc": "docs/modules/algorithms.md",
+      "header_api": {
+        "User_File/Middleware/Algorithm/SysID/alg_sysid_excitation.h": {
+          "symbols": [
+            "Class_SysID_Excitation",
+            "Enum_SysID_Excitation_Mode",
+            "Enum_SysID_Excitation_State"
+          ],
+          "signatures": [
+            "bool Init_Chirp(float amplitude, float freq_start_hz, float freq_end_hz, float duration_s, bool log_sweep = false, float d_t = 0.001f);",
+            "bool Init_PRBS(float amplitude, uint16_t bit_divider, float duration_s, float d_t = 0.001f, uint16_t lfsr_seed = 0xACE1U);",
+            "bool Start();",
+            "float Step();",
+            "inline Enum_SysID_Excitation_Mode Get_Mode() const;",
+            "inline Enum_SysID_Excitation_State Get_State() const;",
+            "inline bool Is_Running() const;",
+            "inline float Get_Elapsed_Time() const;",
+            "inline float Get_Out() const;",
+            "inline float Get_Progress() const;",
+            "void Stop();"
+          ]
+        }
+      },
+      "symbols": [
+        "Class_SysID_Excitation",
+        "Enum_SysID_Excitation_Mode",
+        "Enum_SysID_Excitation_State"
+      ],
+      "signatures": [
+        "bool Init_Chirp(float amplitude, float freq_start_hz, float freq_end_hz, float duration_s, bool log_sweep = false, float d_t = 0.001f);",
+        "bool Init_PRBS(float amplitude, uint16_t bit_divider, float duration_s, float d_t = 0.001f, uint16_t lfsr_seed = 0xACE1U);",
+        "bool Start();",
+        "float Step();",
+        "inline Enum_SysID_Excitation_Mode Get_Mode() const;",
+        "inline Enum_SysID_Excitation_State Get_State() const;",
+        "inline bool Is_Running() const;",
+        "inline float Get_Elapsed_Time() const;",
+        "inline float Get_Out() const;",
+        "inline float Get_Progress() const;",
+        "void Stop();"
+      ]
+    },
+    {
       "id": "Middleware/Algorithm/Trajectory",
       "layer": "Middleware/Algorithm",
       "name": "Trajectory",
@@ -2692,7 +2849,7 @@
         "User_File/Middleware/Algorithm/Trajectory/alg_trajectory.h"
       ],
       "form": "Compiled",
-      "category": "轨迹规划与斜坡整形",
+      "category": "轨迹、策略与辨识",
       "doc": "docs/modules/algorithms.md",
       "header_api": {
         "User_File/Middleware/Algorithm/Trajectory/alg_trajectory.h": {
@@ -2727,6 +2884,51 @@
         "inline float Get_Acceleration() const;",
         "inline float Get_Position() const;",
         "inline float Get_Velocity() const;"
+      ]
+    },
+    {
+      "id": "System/CLI",
+      "layer": "System",
+      "name": "CLI",
+      "files": [
+        "User_File/System/CLI/sys_cli.cpp",
+        "User_File/System/CLI/sys_cli.h"
+      ],
+      "headers": [
+        "User_File/System/CLI/sys_cli.h"
+      ],
+      "form": "Compiled",
+      "category": "",
+      "doc": "docs/modules/system_and_apps.md",
+      "header_api": {
+        "User_File/System/CLI/sys_cli.h": {
+          "symbols": [
+            "Sys_CLI_Read_Callback",
+            "Sys_CLI_Write_Callback"
+          ],
+          "signatures": [
+            "bool Sys_CLI_Init(Sys_CLI_Write_Callback custom_writer = nullptr, Sys_CLI_Read_Callback reader = nullptr);",
+            "bool Sys_CLI_Init(Sys_CLI_Write_Callback custom_writer, Sys_CLI_Read_Callback reader);",
+            "float Sys_CLI_Step_SysID_1kHz(bool safe_to_run, bool *active_out);",
+            "inline void Sys_CLI_Feed_Rx(uint8_t *data, uint16_t length)",
+            "void Sys_CLI_Feed_Rx(const uint8_t *data, uint16_t length);",
+            "void Sys_CLI_Feed_Rx_ISR(const uint8_t *data, uint16_t length);",
+            "void Sys_CLI_Process(void);"
+          ]
+        }
+      },
+      "symbols": [
+        "Sys_CLI_Read_Callback",
+        "Sys_CLI_Write_Callback"
+      ],
+      "signatures": [
+        "bool Sys_CLI_Init(Sys_CLI_Write_Callback custom_writer = nullptr, Sys_CLI_Read_Callback reader = nullptr);",
+        "bool Sys_CLI_Init(Sys_CLI_Write_Callback custom_writer, Sys_CLI_Read_Callback reader);",
+        "float Sys_CLI_Step_SysID_1kHz(bool safe_to_run, bool *active_out);",
+        "inline void Sys_CLI_Feed_Rx(uint8_t *data, uint16_t length)",
+        "void Sys_CLI_Feed_Rx(const uint8_t *data, uint16_t length);",
+        "void Sys_CLI_Feed_Rx_ISR(const uint8_t *data, uint16_t length);",
+        "void Sys_CLI_Process(void);"
       ]
     },
     {
@@ -2790,6 +2992,58 @@
       "signatures": [
         "static inline uint32_t SYS_Enter_Critical(void)",
         "static inline void SYS_Exit_Critical(uint32_t primask)"
+      ]
+    },
+    {
+      "id": "System/Fault",
+      "layer": "System",
+      "name": "Fault",
+      "files": [
+        "User_File/System/Fault/cmb_cfg.h",
+        "User_File/System/Fault/sys_fault.cpp",
+        "User_File/System/Fault/sys_fault.h",
+        "User_File/System/Fault/sys_fault_freertos.c"
+      ],
+      "headers": [
+        "User_File/System/Fault/cmb_cfg.h",
+        "User_File/System/Fault/sys_fault.h"
+      ],
+      "form": "Compiled",
+      "category": "",
+      "doc": "docs/modules/system_and_apps.md",
+      "header_api": {
+        "User_File/System/Fault/cmb_cfg.h": {
+          "symbols": [],
+          "signatures": []
+        },
+        "User_File/System/Fault/sys_fault.h": {
+          "symbols": [
+            "Struct_Sys_Crash_Record"
+          ],
+          "signatures": [
+            "bool Sys_Fault_Has_Pending_Record(void);",
+            "bool Sys_Fault_Read_Pending(Struct_Sys_Crash_Record *out);",
+            "uint32_t Sys_Fault_Compute_CRC32(const void *data, size_t length);",
+            "uint8_t Sys_Fault_Get_Boot_Crash_Count(void);",
+            "void Sys_Fault_Append_Line(const char *fmt, ...);",
+            "void Sys_Fault_Clear_Pending(void);",
+            "void Sys_Fault_Handle_Exception(uint32_t fault_lr, uint32_t fault_sp, uint32_t fault_type);",
+            "void Sys_Fault_Init(void);"
+          ]
+        }
+      },
+      "symbols": [
+        "Struct_Sys_Crash_Record"
+      ],
+      "signatures": [
+        "bool Sys_Fault_Has_Pending_Record(void);",
+        "bool Sys_Fault_Read_Pending(Struct_Sys_Crash_Record *out);",
+        "uint32_t Sys_Fault_Compute_CRC32(const void *data, size_t length);",
+        "uint8_t Sys_Fault_Get_Boot_Crash_Count(void);",
+        "void Sys_Fault_Append_Line(const char *fmt, ...);",
+        "void Sys_Fault_Clear_Pending(void);",
+        "void Sys_Fault_Handle_Exception(uint32_t fault_lr, uint32_t fault_sp, uint32_t fault_type);",
+        "void Sys_Fault_Init(void);"
       ]
     },
     {
@@ -2907,6 +3161,234 @@
       "signatures": [
         "unsigned int System_Get_Init_Errors(void);",
         "void System_Init(void);"
+      ]
+    },
+    {
+      "id": "System/Profile",
+      "layer": "System",
+      "name": "Profile",
+      "files": [
+        "User_File/System/Profile/sys_profile.cpp",
+        "User_File/System/Profile/sys_profile.h"
+      ],
+      "headers": [
+        "User_File/System/Profile/sys_profile.h"
+      ],
+      "form": "Compiled",
+      "category": "",
+      "doc": "docs/modules/system_and_apps.md",
+      "header_api": {
+        "User_File/System/Profile/sys_profile.h": {
+          "symbols": [
+            "Enum_Sys_Profile_Slot",
+            "Struct_Sys_Profile_Stat"
+          ],
+          "signatures": [
+            "bool Sys_Profile_Get_Stat(Enum_Sys_Profile_Slot slot, Struct_Sys_Profile_Stat *out);",
+            "const char *Sys_Profile_Slot_Name(Enum_Sys_Profile_Slot slot);",
+            "uint32_t Sys_Profile_Begin(void);",
+            "void Sys_Profile_End(Enum_Sys_Profile_Slot slot, uint32_t start_cycles, uint32_t budget_us);",
+            "void Sys_Profile_Get_All(Struct_Sys_Profile_Stat out[SYS_PROFILE_MAX_SLOTS]);",
+            "void Sys_Profile_Init(void);",
+            "void Sys_Profile_Reset(Enum_Sys_Profile_Slot slot);",
+            "void Sys_Profile_Reset_All(void);"
+          ]
+        }
+      },
+      "symbols": [
+        "Enum_Sys_Profile_Slot",
+        "Struct_Sys_Profile_Stat"
+      ],
+      "signatures": [
+        "bool Sys_Profile_Get_Stat(Enum_Sys_Profile_Slot slot, Struct_Sys_Profile_Stat *out);",
+        "const char *Sys_Profile_Slot_Name(Enum_Sys_Profile_Slot slot);",
+        "uint32_t Sys_Profile_Begin(void);",
+        "void Sys_Profile_End(Enum_Sys_Profile_Slot slot, uint32_t start_cycles, uint32_t budget_us);",
+        "void Sys_Profile_Get_All(Struct_Sys_Profile_Stat out[SYS_PROFILE_MAX_SLOTS]);",
+        "void Sys_Profile_Init(void);",
+        "void Sys_Profile_Reset(Enum_Sys_Profile_Slot slot);",
+        "void Sys_Profile_Reset_All(void);"
+      ]
+    },
+    {
+      "id": "System/Storage",
+      "layer": "System",
+      "name": "Storage",
+      "files": [
+        "User_File/System/Storage/fal_cfg.h",
+        "User_File/System/Storage/fal_w25q64jv_port.cpp",
+        "User_File/System/Storage/fdb_cfg.h",
+        "User_File/System/Storage/storage_internal.h",
+        "User_File/System/Storage/sys_blackbox.cpp",
+        "User_File/System/Storage/sys_blackbox.h",
+        "User_File/System/Storage/sys_param.cpp",
+        "User_File/System/Storage/sys_param.h",
+        "User_File/System/Storage/sys_storage.cpp",
+        "User_File/System/Storage/sys_storage.h",
+        "User_File/System/Storage/sys_virtual_fat.cpp",
+        "User_File/System/Storage/sys_virtual_fat.h"
+      ],
+      "headers": [
+        "User_File/System/Storage/fal_cfg.h",
+        "User_File/System/Storage/fdb_cfg.h",
+        "User_File/System/Storage/storage_internal.h",
+        "User_File/System/Storage/sys_blackbox.h",
+        "User_File/System/Storage/sys_param.h",
+        "User_File/System/Storage/sys_storage.h",
+        "User_File/System/Storage/sys_virtual_fat.h"
+      ],
+      "form": "Compiled",
+      "category": "",
+      "doc": "docs/modules/system_and_apps.md",
+      "header_api": {
+        "User_File/System/Storage/fal_cfg.h": {
+          "symbols": [],
+          "signatures": []
+        },
+        "User_File/System/Storage/fdb_cfg.h": {
+          "symbols": [],
+          "signatures": []
+        },
+        "User_File/System/Storage/storage_internal.h": {
+          "symbols": [],
+          "signatures": [
+            "bool Blackbox_Anchor_Locked(uint64_t timestamp_us);",
+            "bool Blackbox_Clear_Locked(void);",
+            "bool Blackbox_Flush_Locked(void);",
+            "bool Blackbox_Mount_Locked(void);",
+            "bool Param_Mount_Locked(void);",
+            "bool Param_Reset_Locked(void);",
+            "bool Param_Save_Locked(const char *key);",
+            "bool Storage_Flash_Ready(void);",
+            "bool Storage_IO_Ok(void);",
+            "bool Storage_Try_Lock(void);",
+            "void Storage_Reset_IO(void);",
+            "void Storage_Unlock(void);"
+          ]
+        },
+        "User_File/System/Storage/sys_blackbox.h": {
+          "symbols": [
+            "Enum_Sys_Blackbox_Flag",
+            "Struct_Sys_Blackbox_Frame",
+            "Struct_Sys_Blackbox_Stats"
+          ],
+          "signatures": [
+            "bool Sys_Blackbox_Clear(void);",
+            "bool Sys_Blackbox_Is_Frozen(void);",
+            "bool Sys_Blackbox_Push(const Struct_Sys_Blackbox_Frame *frame);",
+            "void Sys_Blackbox_Get_Stats(Struct_Sys_Blackbox_Stats *out);",
+            "void Sys_Blackbox_Set_Enabled(bool enabled);",
+            "void Sys_Blackbox_Set_Frozen(bool frozen);"
+          ]
+        },
+        "User_File/System/Storage/sys_param.h": {
+          "symbols": [
+            "Enum_Sys_Param_Type",
+            "Struct_Sys_Param_Desc"
+          ],
+          "signatures": [
+            "bool Sys_Param_Get_By_Name(const char *key, float *out);",
+            "bool Sys_Param_Load_All(void);",
+            "bool Sys_Param_Register(const Struct_Sys_Param_Desc *descs, uint16_t count);",
+            "bool Sys_Param_Reset_Defaults(void);",
+            "bool Sys_Param_Save_All(void);",
+            "bool Sys_Param_Save_Key(const char *key);",
+            "bool Sys_Param_Set_By_Name(const char *key, float value);",
+            "const Struct_Sys_Param_Desc *Sys_Param_Get_Desc(uint16_t index);",
+            "size_t Sys_Param_Format_All(char *buf, size_t buf_size);",
+            "uint16_t Sys_Param_Get_Count(void);",
+            "void Sys_Param_Format_Number(char *text, size_t size, double value);"
+          ]
+        },
+        "User_File/System/Storage/sys_storage.h": {
+          "symbols": [
+            "Enum_Sys_Storage_Request"
+          ],
+          "signatures": [
+            "bool Sys_Storage_Acquire_External_Read(uint32_t timeout_ms);",
+            "bool Sys_Storage_Init(void);",
+            "bool Sys_Storage_Is_Ready(void);",
+            "bool Sys_Storage_Poll(bool *success);",
+            "bool Sys_Storage_Read_Latest_Crash(Struct_Sys_Crash_Record *out);",
+            "bool Sys_Storage_Read_Partition_Bytes(const char *part_name, uint32_t offset, void *dst, uint32_t length);",
+            "bool Sys_Storage_Read_Raw_Partition(const char *part_name, uint32_t offset, void *dst, uint32_t length);",
+            "bool Sys_Storage_Request(Enum_Sys_Storage_Request request);",
+            "bool Sys_Storage_Service(void);",
+            "uint32_t Sys_Storage_Get_Crash_Archive_Count(void);",
+            "void Sys_Storage_Release_External_Read(void);"
+          ]
+        },
+        "User_File/System/Storage/sys_virtual_fat.h": {
+          "symbols": [],
+          "signatures": [
+            "bool Sys_Virtual_FAT_Is_Ready(void);",
+            "bool Sys_Virtual_FAT_Read_Sector(uint32_t lba, uint8_t *buf, uint32_t sector_count);",
+            "bool Sys_Virtual_FAT_Set_Export_Mode(bool enable);",
+            "bool Sys_Virtual_FAT_Stop_Required(void);",
+            "bool Sys_Virtual_FAT_Write_Sector(uint32_t lba, const uint8_t *buf, uint32_t sector_count);",
+            "void Sys_Virtual_FAT_Boot_Export(void);",
+            "void Sys_Virtual_FAT_Get_Capacity(uint32_t *block_count, uint16_t *block_size);",
+            "void Sys_Virtual_FAT_Service(void);"
+          ]
+        }
+      },
+      "symbols": [
+        "Enum_Sys_Blackbox_Flag",
+        "Enum_Sys_Param_Type",
+        "Enum_Sys_Storage_Request",
+        "Struct_Sys_Blackbox_Frame",
+        "Struct_Sys_Blackbox_Stats",
+        "Struct_Sys_Param_Desc"
+      ],
+      "signatures": [
+        "bool Blackbox_Anchor_Locked(uint64_t timestamp_us);",
+        "bool Blackbox_Clear_Locked(void);",
+        "bool Blackbox_Flush_Locked(void);",
+        "bool Blackbox_Mount_Locked(void);",
+        "bool Param_Mount_Locked(void);",
+        "bool Param_Reset_Locked(void);",
+        "bool Param_Save_Locked(const char *key);",
+        "bool Storage_Flash_Ready(void);",
+        "bool Storage_IO_Ok(void);",
+        "bool Storage_Try_Lock(void);",
+        "bool Sys_Blackbox_Clear(void);",
+        "bool Sys_Blackbox_Is_Frozen(void);",
+        "bool Sys_Blackbox_Push(const Struct_Sys_Blackbox_Frame *frame);",
+        "bool Sys_Param_Get_By_Name(const char *key, float *out);",
+        "bool Sys_Param_Load_All(void);",
+        "bool Sys_Param_Register(const Struct_Sys_Param_Desc *descs, uint16_t count);",
+        "bool Sys_Param_Reset_Defaults(void);",
+        "bool Sys_Param_Save_All(void);",
+        "bool Sys_Param_Save_Key(const char *key);",
+        "bool Sys_Param_Set_By_Name(const char *key, float value);",
+        "bool Sys_Storage_Acquire_External_Read(uint32_t timeout_ms);",
+        "bool Sys_Storage_Init(void);",
+        "bool Sys_Storage_Is_Ready(void);",
+        "bool Sys_Storage_Poll(bool *success);",
+        "bool Sys_Storage_Read_Latest_Crash(Struct_Sys_Crash_Record *out);",
+        "bool Sys_Storage_Read_Partition_Bytes(const char *part_name, uint32_t offset, void *dst, uint32_t length);",
+        "bool Sys_Storage_Read_Raw_Partition(const char *part_name, uint32_t offset, void *dst, uint32_t length);",
+        "bool Sys_Storage_Request(Enum_Sys_Storage_Request request);",
+        "bool Sys_Storage_Service(void);",
+        "bool Sys_Virtual_FAT_Is_Ready(void);",
+        "bool Sys_Virtual_FAT_Read_Sector(uint32_t lba, uint8_t *buf, uint32_t sector_count);",
+        "bool Sys_Virtual_FAT_Set_Export_Mode(bool enable);",
+        "bool Sys_Virtual_FAT_Stop_Required(void);",
+        "bool Sys_Virtual_FAT_Write_Sector(uint32_t lba, const uint8_t *buf, uint32_t sector_count);",
+        "const Struct_Sys_Param_Desc *Sys_Param_Get_Desc(uint16_t index);",
+        "size_t Sys_Param_Format_All(char *buf, size_t buf_size);",
+        "uint16_t Sys_Param_Get_Count(void);",
+        "uint32_t Sys_Storage_Get_Crash_Archive_Count(void);",
+        "void Storage_Reset_IO(void);",
+        "void Storage_Unlock(void);",
+        "void Sys_Blackbox_Get_Stats(Struct_Sys_Blackbox_Stats *out);",
+        "void Sys_Blackbox_Set_Enabled(bool enabled);",
+        "void Sys_Blackbox_Set_Frozen(bool frozen);",
+        "void Sys_Param_Format_Number(char *text, size_t size, double value);",
+        "void Sys_Storage_Release_External_Read(void);",
+        "void Sys_Virtual_FAT_Boot_Export(void);",
+        "void Sys_Virtual_FAT_Get_Capacity(uint32_t *block_count, uint16_t *block_size);",
+        "void Sys_Virtual_FAT_Service(void);"
       ]
     },
     {
@@ -3233,6 +3715,17 @@
     },
     {
       "source": "BSP/OSPI",
+      "target": "System/Critical",
+      "evidence": [
+        {
+          "file": "User_File/BSP/OSPI/bsp_ospi.cpp",
+          "line": 16,
+          "include": "sys_critical.h"
+        }
+      ]
+    },
+    {
+      "source": "BSP/OSPI",
       "target": "System/Timestamp",
       "evidence": [
         {
@@ -3294,6 +3787,22 @@
           "file": "User_File/BSP/USB/bsp_usb.cpp",
           "line": 11,
           "include": "sys_critical.h"
+        },
+        {
+          "file": "User_File/BSP/USB/bsp_usb_cherry.cpp",
+          "line": 4,
+          "include": "sys_critical.h"
+        }
+      ]
+    },
+    {
+      "source": "BSP/USB",
+      "target": "System/Storage",
+      "evidence": [
+        {
+          "file": "User_File/BSP/USB/bsp_usb_cherry.cpp",
+          "line": 5,
+          "include": "sys_virtual_fat.h"
         }
       ]
     },
@@ -3965,6 +4474,17 @@
       ]
     },
     {
+      "source": "Middleware/Algorithm/Policy",
+      "target": "Middleware/Algorithm/Basic",
+      "evidence": [
+        {
+          "file": "User_File/Middleware/Algorithm/Policy/alg_policy.h",
+          "line": 12,
+          "include": "alg_basic.h"
+        }
+      ]
+    },
+    {
       "source": "Middleware/Algorithm/QP",
       "target": "Middleware/Algorithm/Matrix",
       "evidence": [
@@ -4020,6 +4540,17 @@
       ]
     },
     {
+      "source": "Middleware/Algorithm/SysID",
+      "target": "Middleware/Algorithm/Basic",
+      "evidence": [
+        {
+          "file": "User_File/Middleware/Algorithm/SysID/alg_sysid_excitation.h",
+          "line": 12,
+          "include": "alg_basic.h"
+        }
+      ]
+    },
+    {
       "source": "Middleware/Algorithm/Trajectory",
       "target": "Middleware/Algorithm/Basic",
       "evidence": [
@@ -4027,6 +4558,87 @@
           "file": "User_File/Middleware/Algorithm/Trajectory/alg_trajectory.h",
           "line": 12,
           "include": "alg_basic.h"
+        }
+      ]
+    },
+    {
+      "source": "System/CLI",
+      "target": "Device/Onboard/BMI088",
+      "evidence": [
+        {
+          "file": "User_File/System/CLI/sys_cli.cpp",
+          "line": 4,
+          "include": "bsp_bmi088.h"
+        }
+      ]
+    },
+    {
+      "source": "System/CLI",
+      "target": "Device/Peripheral/EricTool",
+      "evidence": [
+        {
+          "file": "User_File/System/CLI/sys_cli.cpp",
+          "line": 6,
+          "include": "erictool.h"
+        }
+      ]
+    },
+    {
+      "source": "System/CLI",
+      "target": "Middleware/Algorithm/SysID",
+      "evidence": [
+        {
+          "file": "User_File/System/CLI/sys_cli.cpp",
+          "line": 3,
+          "include": "alg_sysid_excitation.h"
+        }
+      ]
+    },
+    {
+      "source": "System/CLI",
+      "target": "System/Critical",
+      "evidence": [
+        {
+          "file": "User_File/System/CLI/sys_cli.cpp",
+          "line": 8,
+          "include": "sys_critical.h"
+        }
+      ]
+    },
+    {
+      "source": "System/CLI",
+      "target": "System/Health",
+      "evidence": [
+        {
+          "file": "User_File/System/CLI/sys_cli.cpp",
+          "line": 9,
+          "include": "sys_health.h"
+        }
+      ]
+    },
+    {
+      "source": "System/CLI",
+      "target": "System/Storage",
+      "evidence": [
+        {
+          "file": "User_File/System/CLI/sys_cli.cpp",
+          "line": 7,
+          "include": "sys_blackbox.h"
+        },
+        {
+          "file": "User_File/System/CLI/sys_cli.cpp",
+          "line": 10,
+          "include": "sys_param.h"
+        },
+        {
+          "file": "User_File/System/CLI/sys_cli.cpp",
+          "line": 11,
+          "include": "sys_storage.h"
+        },
+        {
+          "file": "User_File/System/CLI/sys_cli.cpp",
+          "line": 13,
+          "include": "sys_virtual_fat.h"
         }
       ]
     },
@@ -4059,6 +4671,17 @@
         {
           "file": "User_File/System/Callback/callback.cpp",
           "line": 21,
+          "include": "sys_timestamp.h"
+        }
+      ]
+    },
+    {
+      "source": "System/Fault",
+      "target": "System/Timestamp",
+      "evidence": [
+        {
+          "file": "User_File/System/Fault/sys_fault.cpp",
+          "line": 3,
           "include": "sys_timestamp.h"
         }
       ]
@@ -4109,6 +4732,17 @@
     },
     {
       "source": "System/Health",
+      "target": "System/Fault",
+      "evidence": [
+        {
+          "file": "User_File/System/Health/sys_health.cpp",
+          "line": 8,
+          "include": "sys_fault.h"
+        }
+      ]
+    },
+    {
+      "source": "System/Health",
       "target": "System/Init",
       "evidence": [
         {
@@ -4120,11 +4754,22 @@
     },
     {
       "source": "System/Health",
+      "target": "System/Profile",
+      "evidence": [
+        {
+          "file": "User_File/System/Health/sys_health.h",
+          "line": 6,
+          "include": "sys_profile.h"
+        }
+      ]
+    },
+    {
+      "source": "System/Health",
       "target": "System/Timestamp",
       "evidence": [
         {
           "file": "User_File/System/Health/sys_health.cpp",
-          "line": 8,
+          "line": 9,
           "include": "sys_timestamp.h"
         }
       ]
@@ -4256,7 +4901,7 @@
       "evidence": [
         {
           "file": "User_File/System/Init/sys_init.cpp",
-          "line": 22,
+          "line": 25,
           "include": "bsp_w25q64jv.h"
         }
       ]
@@ -4267,7 +4912,7 @@
       "evidence": [
         {
           "file": "User_File/System/Init/sys_init.cpp",
-          "line": 23,
+          "line": 26,
           "include": "bsp_ws2812.h"
         }
       ]
@@ -4278,7 +4923,7 @@
       "evidence": [
         {
           "file": "User_File/System/Init/sys_init.cpp",
-          "line": 25,
+          "line": 28,
           "include": "erictool.h"
         }
       ]
@@ -4289,8 +4934,19 @@
       "evidence": [
         {
           "file": "User_File/System/Init/sys_init.cpp",
-          "line": 24,
+          "line": 27,
           "include": "callback.h"
+        }
+      ]
+    },
+    {
+      "source": "System/Init",
+      "target": "System/Fault",
+      "evidence": [
+        {
+          "file": "User_File/System/Init/sys_init.cpp",
+          "line": 30,
+          "include": "sys_fault.h"
         }
       ]
     },
@@ -4300,8 +4956,30 @@
       "evidence": [
         {
           "file": "User_File/System/Init/sys_init.cpp",
-          "line": 26,
+          "line": 29,
           "include": "sys_imu.h"
+        }
+      ]
+    },
+    {
+      "source": "System/Init",
+      "target": "System/Profile",
+      "evidence": [
+        {
+          "file": "User_File/System/Init/sys_init.cpp",
+          "line": 31,
+          "include": "sys_profile.h"
+        }
+      ]
+    },
+    {
+      "source": "System/Init",
+      "target": "System/Storage",
+      "evidence": [
+        {
+          "file": "User_File/System/Init/sys_init.cpp",
+          "line": 23,
+          "include": "sys_virtual_fat.h"
         }
       ]
     },
@@ -4311,7 +4989,106 @@
       "evidence": [
         {
           "file": "User_File/System/Init/sys_init.cpp",
-          "line": 27,
+          "line": 32,
+          "include": "sys_timestamp.h"
+        }
+      ]
+    },
+    {
+      "source": "System/Profile",
+      "target": "System/Critical",
+      "evidence": [
+        {
+          "file": "User_File/System/Profile/sys_profile.cpp",
+          "line": 3,
+          "include": "sys_critical.h"
+        }
+      ]
+    },
+    {
+      "source": "System/Profile",
+      "target": "System/Timestamp",
+      "evidence": [
+        {
+          "file": "User_File/System/Profile/sys_profile.cpp",
+          "line": 6,
+          "include": "sys_timestamp.h"
+        }
+      ]
+    },
+    {
+      "source": "System/Storage",
+      "target": "BSP/CAN",
+      "evidence": [
+        {
+          "file": "User_File/System/Storage/sys_virtual_fat.cpp",
+          "line": 9,
+          "include": "bsp_can.h"
+        }
+      ]
+    },
+    {
+      "source": "System/Storage",
+      "target": "Device/Onboard/W25Q64JV",
+      "evidence": [
+        {
+          "file": "User_File/System/Storage/fal_w25q64jv_port.cpp",
+          "line": 2,
+          "include": "bsp_w25q64jv.h"
+        }
+      ]
+    },
+    {
+      "source": "System/Storage",
+      "target": "System/Critical",
+      "evidence": [
+        {
+          "file": "User_File/System/Storage/sys_param.cpp",
+          "line": 4,
+          "include": "sys_critical.h"
+        }
+      ]
+    },
+    {
+      "source": "System/Storage",
+      "target": "System/Fault",
+      "evidence": [
+        {
+          "file": "User_File/System/Storage/sys_storage.h",
+          "line": 4,
+          "include": "sys_fault.h"
+        }
+      ]
+    },
+    {
+      "source": "System/Storage",
+      "target": "System/Health",
+      "evidence": [
+        {
+          "file": "User_File/System/Storage/sys_virtual_fat.cpp",
+          "line": 4,
+          "include": "sys_health.h"
+        }
+      ]
+    },
+    {
+      "source": "System/Storage",
+      "target": "System/Profile",
+      "evidence": [
+        {
+          "file": "User_File/System/Storage/sys_blackbox.cpp",
+          "line": 4,
+          "include": "sys_profile.h"
+        }
+      ]
+    },
+    {
+      "source": "System/Storage",
+      "target": "System/Timestamp",
+      "evidence": [
+        {
+          "file": "User_File/System/Storage/sys_blackbox.cpp",
+          "line": 5,
           "include": "sys_timestamp.h"
         }
       ]
@@ -4335,6 +5112,17 @@
           "file": "User_File/Task/BMI088_Task.cpp",
           "line": 14,
           "include": "bsp_bmi088.h"
+        }
+      ]
+    },
+    {
+      "source": "Task/BMI088_Task",
+      "target": "System/Profile",
+      "evidence": [
+        {
+          "file": "User_File/Task/BMI088_Task.cpp",
+          "line": 16,
+          "include": "sys_profile.h"
         }
       ]
     },
@@ -4377,8 +5165,19 @@
       "evidence": [
         {
           "file": "User_File/Task/Control_Task.cpp",
-          "line": 1,
+          "line": 2,
           "include": "bsp_can.h"
+        }
+      ]
+    },
+    {
+      "source": "Task/Control_Task",
+      "target": "System/CLI",
+      "evidence": [
+        {
+          "file": "User_File/Task/Control_Task.cpp",
+          "line": 4,
+          "include": "sys_cli.h"
         }
       ]
     },
@@ -4388,8 +5187,46 @@
       "evidence": [
         {
           "file": "User_File/Task/Control_Task.cpp",
-          "line": 2,
+          "line": 7,
           "include": "sys_health.h"
+        }
+      ]
+    },
+    {
+      "source": "Task/Control_Task",
+      "target": "System/Profile",
+      "evidence": [
+        {
+          "file": "User_File/Task/Control_Task.cpp",
+          "line": 3,
+          "include": "sys_profile.h"
+        }
+      ]
+    },
+    {
+      "source": "Task/Control_Task",
+      "target": "System/Storage",
+      "evidence": [
+        {
+          "file": "User_File/Task/Control_Task.cpp",
+          "line": 5,
+          "include": "sys_blackbox.h"
+        },
+        {
+          "file": "User_File/Task/Control_Task.cpp",
+          "line": 9,
+          "include": "sys_virtual_fat.h"
+        }
+      ]
+    },
+    {
+      "source": "Task/Control_Task",
+      "target": "System/Timestamp",
+      "evidence": [
+        {
+          "file": "User_File/Task/Control_Task.cpp",
+          "line": 6,
+          "include": "sys_timestamp.h"
         }
       ]
     },
@@ -4399,7 +5236,7 @@
       "evidence": [
         {
           "file": "User_File/Task/Control_Task.cpp",
-          "line": 3,
+          "line": 11,
           "include": "user_task.h"
         }
       ]
@@ -4445,6 +5282,60 @@
           "file": "User_File/Task/Status_Task.cpp",
           "line": 7,
           "include": "sys_health.h"
+        }
+      ]
+    },
+    {
+      "source": "Task/Storage_Task",
+      "target": "Device/Onboard/BMI088",
+      "evidence": [
+        {
+          "file": "User_File/Task/Storage_Task.cpp",
+          "line": 2,
+          "include": "bsp_bmi088.h"
+        }
+      ]
+    },
+    {
+      "source": "Task/Storage_Task",
+      "target": "Device/Onboard/W25Q64JV",
+      "evidence": [
+        {
+          "file": "User_File/Task/Storage_Task.cpp",
+          "line": 3,
+          "include": "bsp_w25q64jv.h"
+        }
+      ]
+    },
+    {
+      "source": "Task/Storage_Task",
+      "target": "System/Storage",
+      "evidence": [
+        {
+          "file": "User_File/Task/Storage_Task.cpp",
+          "line": 4,
+          "include": "sys_param.h"
+        },
+        {
+          "file": "User_File/Task/Storage_Task.cpp",
+          "line": 5,
+          "include": "sys_storage.h"
+        },
+        {
+          "file": "User_File/Task/Storage_Task.cpp",
+          "line": 7,
+          "include": "sys_virtual_fat.h"
+        }
+      ]
+    },
+    {
+      "source": "Task/Storage_Task",
+      "target": "Task/user_task",
+      "evidence": [
+        {
+          "file": "User_File/Task/Storage_Task.cpp",
+          "line": 10,
+          "include": "user_task.h"
         }
       ]
     },
@@ -4538,6 +5429,17 @@
     },
     {
       "source": "Task/Transport_Task",
+      "target": "BSP/USB",
+      "evidence": [
+        {
+          "file": "User_File/Task/Transport_Task.cpp",
+          "line": 13,
+          "include": "bsp_usb.h"
+        }
+      ]
+    },
+    {
+      "source": "Task/Transport_Task",
       "target": "Device/Onboard/BMI088",
       "evidence": [
         {
@@ -4555,6 +5457,33 @@
           "file": "User_File/Task/Transport_Task.cpp",
           "line": 12,
           "include": "erictool.h"
+        }
+      ]
+    },
+    {
+      "source": "Task/Transport_Task",
+      "target": "System/CLI",
+      "evidence": [
+        {
+          "file": "User_File/Task/Transport_Task.cpp",
+          "line": 16,
+          "include": "sys_cli.h"
+        }
+      ]
+    },
+    {
+      "source": "Task/Transport_Task",
+      "target": "System/Storage",
+      "evidence": [
+        {
+          "file": "User_File/Task/Transport_Task.cpp",
+          "line": 17,
+          "include": "sys_param.h"
+        },
+        {
+          "file": "User_File/Task/Transport_Task.cpp",
+          "line": 18,
+          "include": "sys_storage.h"
         }
       ]
     },
@@ -4607,8 +5536,8 @@
       "stack_bytes": 8192,
       "file": "User_File/Task/Control_Task.cpp",
       "trigger": "TIM4 标志，1000 Hz",
-      "duty": "执行运动门控，预留控制计算。",
-      "reserved": true,
+      "duty": "门控运动、步进激励并采样。",
+      "reserved": false,
       "wait_calls": [
         "osThreadFlagsWait(0x0001, osFlagsWaitAny, osWaitForever)"
       ]
@@ -4648,11 +5577,14 @@
       "stack_expression": "1024 * 4",
       "stack_bytes": 4096,
       "file": "User_File/Task/Storage_Task.cpp",
-      "trigger": "启动后立即退出",
-      "duty": "预留存储入口。",
-      "reserved": true,
+      "trigger": "空闲延时 5 拍，导出延时 1 拍",
+      "duty": "刷写日志并管理导出。",
+      "reserved": false,
       "wait_calls": [
-        "osThreadExit()"
+        "osDelay(5U)",
+        "osThreadExit()",
+        "osDelay(1U)",
+        "osDelay(5U)"
       ]
     },
     {
@@ -4677,7 +5609,7 @@
       "stack_bytes": 8192,
       "file": "User_File/Task/Transport_Task.cpp",
       "trigger": "每轮延时 1 ms",
-      "duty": "经 USB CDC 发送姿态遥测。",
+      "duty": "处理命令并发送姿态遥测。",
       "reserved": false,
       "wait_calls": [
         "osDelay(1)"
@@ -5159,7 +6091,9 @@
       "permissions": "xrw",
       "origin": "0x38000000",
       "length": 16384,
-      "sections": []
+      "sections": [
+        ".noinit_crash"
+      ]
     },
     {
       "name": "ITCMRAM",
@@ -5305,6 +6239,14 @@
       "alignments": [
         8
       ]
+    },
+    ".noinit_crash": {
+      "region": "RAM_D3",
+      "load_region": null,
+      "noload": true,
+      "alignments": [
+        32
+      ]
     }
   },
   "heap": {
@@ -5339,45 +6281,45 @@
       "map_available": true,
       "regions": {
         "DTCMRAM": {
-          "used": 112032,
-          "percent": 85.4736,
+          "used": 106216,
+          "percent": 81.0364,
           "sections": [
             {
               "section": ".data",
               "address": "0x20000000",
-              "bytes": 1816
+              "bytes": 1708
             },
             {
               "section": ".bss",
-              "address": "0x20000718",
-              "bytes": 102024
+              "address": "0x200006B0",
+              "bytes": 96308
             },
             {
               "section": "._user_heap_stack",
-              "address": "0x200195A0",
-              "bytes": 8192
+              "address": "0x20017EE4",
+              "bytes": 8196
             }
           ]
         },
         "RAM_DMA": {
-          "used": 22336,
-          "percent": 34.082,
+          "used": 28352,
+          "percent": 43.2617,
           "sections": [
             {
               "section": ".dma_buffer",
               "address": "0x24000000",
-              "bytes": 22336
+              "bytes": 28352
             }
           ]
         },
         "RAM_D1": {
-          "used": 16384,
-          "percent": 6.25,
+          "used": 101592,
+          "percent": 38.7543,
           "sections": [
             {
               "section": ".ram_d1_data",
               "address": "0x24010000",
-              "bytes": 16384
+              "bytes": 101592
             }
           ]
         },
@@ -5387,9 +6329,15 @@
           "sections": []
         },
         "RAM_D3": {
-          "used": 0,
-          "percent": 0.0,
-          "sections": []
+          "used": 4096,
+          "percent": 25.0,
+          "sections": [
+            {
+              "section": ".noinit_crash",
+              "address": "0x38000000",
+              "bytes": 4096
+            }
+          ]
         },
         "ITCMRAM": {
           "used": 0,
@@ -5397,8 +6345,8 @@
           "sections": []
         },
         "FLASH": {
-          "used": 105056,
-          "percent": 10.0189,
+          "used": 155300,
+          "percent": 14.8106,
           "sections": [
             {
               "section": ".isr_vector",
@@ -5408,32 +6356,32 @@
             {
               "section": ".text",
               "address": "0x080002D0",
-              "bytes": 100216
+              "bytes": 139088
             },
             {
               "section": ".rodata",
-              "address": "0x08018A48",
-              "bytes": 2272
+              "address": "0x08022220",
+              "bytes": 13752
             },
             {
               "section": ".ARM",
-              "address": "0x08019328",
+              "address": "0x080257D8",
               "bytes": 8
             },
             {
               "section": ".init_array",
-              "address": "0x08019330",
+              "address": "0x080257E0",
               "bytes": 20
             },
             {
               "section": ".fini_array",
-              "address": "0x08019344",
+              "address": "0x080257F4",
               "bytes": 4
             },
             {
               "section": ".data (LMA)",
-              "address": "0x08019348",
-              "bytes": 1816
+              "address": "0x080257F8",
+              "bytes": 1708
             }
           ]
         }
@@ -5444,45 +6392,45 @@
       "map_available": true,
       "regions": {
         "DTCMRAM": {
-          "used": 112040,
-          "percent": 85.4797,
+          "used": 106224,
+          "percent": 81.0425,
           "sections": [
             {
               "section": ".data",
               "address": "0x20000000",
-              "bytes": 1816
+              "bytes": 1708
             },
             {
               "section": ".bss",
-              "address": "0x20000718",
-              "bytes": 102032
+              "address": "0x200006B0",
+              "bytes": 96320
             },
             {
               "section": "._user_heap_stack",
-              "address": "0x200195A8",
+              "address": "0x20017EF0",
               "bytes": 8192
             }
           ]
         },
         "RAM_DMA": {
-          "used": 22336,
-          "percent": 34.082,
+          "used": 28352,
+          "percent": 43.2617,
           "sections": [
             {
               "section": ".dma_buffer",
               "address": "0x24000000",
-              "bytes": 22336
+              "bytes": 28352
             }
           ]
         },
         "RAM_D1": {
-          "used": 16384,
-          "percent": 6.25,
+          "used": 101592,
+          "percent": 38.7543,
           "sections": [
             {
               "section": ".ram_d1_data",
               "address": "0x24010000",
-              "bytes": 16384
+              "bytes": 101592
             }
           ]
         },
@@ -5492,9 +6440,15 @@
           "sections": []
         },
         "RAM_D3": {
-          "used": 0,
-          "percent": 0.0,
-          "sections": []
+          "used": 4096,
+          "percent": 25.0,
+          "sections": [
+            {
+              "section": ".noinit_crash",
+              "address": "0x38000000",
+              "bytes": 4096
+            }
+          ]
         },
         "ITCMRAM": {
           "used": 0,
@@ -5502,8 +6456,8 @@
           "sections": []
         },
         "FLASH": {
-          "used": 121816,
-          "percent": 11.6173,
+          "used": 180376,
+          "percent": 17.202,
           "sections": [
             {
               "section": ".isr_vector",
@@ -5513,32 +6467,32 @@
             {
               "section": ".text",
               "address": "0x080002D0",
-              "bytes": 116968
+              "bytes": 163720
             },
             {
               "section": ".rodata",
-              "address": "0x0801CBB8",
-              "bytes": 2280
+              "address": "0x08028258",
+              "bytes": 14196
             },
             {
               "section": ".ARM",
-              "address": "0x0801D4A0",
+              "address": "0x0802B9CC",
               "bytes": 8
             },
             {
               "section": ".init_array",
-              "address": "0x0801D4A8",
+              "address": "0x0802B9D4",
               "bytes": 20
             },
             {
               "section": ".fini_array",
-              "address": "0x0801D4BC",
+              "address": "0x0802B9E8",
               "bytes": 4
             },
             {
               "section": ".data (LMA)",
-              "address": "0x0801D4C0",
-              "bytes": 1816
+              "address": "0x0802B9EC",
+              "bytes": 1708
             }
           ]
         }

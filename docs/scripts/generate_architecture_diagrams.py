@@ -31,7 +31,7 @@ DOC_PATHS = {
 CATEGORY_RULES = {
     "控制与安全滤波": r"PID|ADRC|ESO|DOB|SMC|LQR|MPC|CBF|Fuzzy",
     "状态估计与信号滤波": r"Filter/[^/]+|RLS",
-    "轨迹规划与斜坡整形": r"Trajectory|Slope",
+    "轨迹、策略与辨识": r"Trajectory|Slope|Policy|SysID",
     "数学内核与通用容器": r"Matrix|Quaternion|Complex|Basic|FSM|Queue|Pulse|QP",
 }
 
@@ -214,11 +214,11 @@ def rtos_tasks() -> tuple[list[dict], dict]:
         "BMI088_Service_Transfer": ("SPI 线程标志", "续传 FIFO，解算并发布姿态。", False),
         "BSP_CAN_SendAsync": ("提交事件，{ms:g} ms 超时",
                              "恢复总线并发送异步与周期帧。", False),
-        "BSP_CAN_DiscardPendingSlots": (f"TIM4 标志，{control_hz:g} Hz", "执行运动门控，预留控制计算。", True),
+        "BSP_CAN_DiscardPendingSlots": (f"TIM4 标志，{control_hz:g} Hz", "门控运动、步进激励并采样。", False),
         "Sys_Health_Update": (f"{period} ms 绝对周期", "更新健康快照与声光提示。", False),
         "Pulse_Dispatch": ("{ms:g} ms 绝对周期", "分发多速率外设回调。", False),
-        "EricTool_USB.Set_Data": ("每轮延时 {ms:g} ms", "经 USB CDC 发送姿态遥测。", False),
-        "osThreadExit": ("启动后立即退出", "预留存储入口。", True),
+        "Sys_CLI_Process": ("每轮延时 {ms:g} ms", "处理命令并发送姿态遥测。", False),
+        "Sys_Storage_Service": ("空闲延时 5 拍，导出延时 1 拍", "刷写日志并管理导出。", False),
     }
     tasks = []
     for entry, attr in re.findall(r"osThreadNew\(\s*(\w+)\s*,\s*[^,]+,\s*&(\w+)\s*\)", source):
@@ -293,7 +293,7 @@ def memory_layout() -> tuple[list[dict], dict, dict, dict]:
                          "length": size, "sections": []}
     placements = {}
     for section, options, body, region, load in re.findall(
-        r"(?m)^\s*(\.[\w.]+)\s*(\([^)]*\))?\s*:[^{]*\{([^{}]*)\}\s*>\s*(\w+)"
+        r"(?m)^\s*(\.[\w.]+)\s*(?:ORIGIN\(\w+\)\s*)?(\([^)]*\))?\s*:[^{]*\{([^{}]*)\}\s*>\s*(\w+)"
         r"(?:\s+AT\s*>\s*(\w+))?", linker
     ):
         regions[region]["sections"].append(section)
@@ -495,14 +495,15 @@ class SvgPlate:
 MODULE_ROLES = {
     "PowerControl": "底盘功率分配", "SpinMode": "旋转坐标变换", "user_task": "任务声明",
     "BMI088_Task": "解算姿态", "Can_Tx_Task": "发送总线帧", "Control_Task": "控制接入口",
-    "Ins_Task": "惯导预留", "Status_Task": "汇总健康", "Storage_Task": "存储预留",
-    "TIM_1ms_Task": "分发周期回调", "Transport_Task": "遥测输出", "BMI088": "惯性测量",
+    "Ins_Task": "惯导预留", "Status_Task": "汇总健康", "Storage_Task": "存储与导出",
+    "TIM_1ms_Task": "分发周期回调", "Transport_Task": "命令与遥测", "BMI088": "惯性测量",
     "Buzzer": "蜂鸣提示", "Key": "按键消抖", "Power": "供电与采样",
     "W25Q64JV": "外部闪存", "WS2812": "状态灯", "EricTool": "上位机链路",
     "DJImotor": "电机驱动", "DMmotor": "电机驱动", "QDrive": "QD4310 驱动",
     "Callback": "回调路由", "Critical": "中断保护", "Health": "健康快照", "IMU": "姿态参数",
     "Init": "上电初始化", "Timestamp": "微秒时基", "ADC": "采样",
-    "CAN": "帧调度", "OSPI": "闪存事务", "SPI": "设备传输", "UART": "串口收发", "USB": "CDC 收发",
+    "CAN": "帧调度", "OSPI": "闪存事务", "SPI": "设备传输", "UART": "串口收发", "USB": "复合设备",
+    "CLI": "调试命令", "Profile": "执行时间", "Fault": "异常回溯", "Storage": "参数与日志",
 }
 
 
@@ -514,8 +515,8 @@ def svg_layers(data: dict) -> str:
         (140, 178, ["Application", "Task"], "任务与应用", BLUE),
         (330, 169, ["Device"], "板载与外接器件", TEAL),
         (511, 197, ["Middleware/Algorithm"], "控制与估计算法", INDIGO),
-        (720, 122, ["System"], "系统服务", AMBER),
-        (854, 122, ["BSP"], "板级总线", "#334155"),
+        (720, 150, ["System"], "系统服务", AMBER),
+        (882, 95, ["BSP"], "板级总线", "#334155"),
     )
     for y, h, layers, title, ink in bands:
         group = [m for m in modules if m["layer"] in layers]
@@ -536,7 +537,7 @@ def svg_layers(data: dict) -> str:
         else:
             for i, m in enumerate(group):
                 x = 64 + 250 * (i % 4)
-                cy = y + 69 + 33 * (i // 4)
+                cy = y + 58 + 25 * (i // 4) if layers == ["BSP"] else y + 69 + 33 * (i // 4)
                 label = f'{m["name"]} · {len(m["files"])}'
                 p.text(x, cy, label, 14, NAVY, 600, True)
                 dx = svg_width(label, 14, True) + 9
@@ -590,11 +591,11 @@ def svg_rtos(data: dict) -> str:
         "BMI088Task": ("SPI2 与 EXTI", f"约 {gyro_khz:g} kHz 的陀螺仪样本进入环形队列。线程标志通知任务续传或清空积压样本。"),
         "ControlTask": ("TIM4 控制节拍", f"{control_khz:g} kHz 定时器回调设置线程标志。任务拿到节拍后检查运动许可。"),
         "CanTxTask": ("发送就绪标志", "提交者写入总线队列或周期槽后唤醒任务。等待超时也会重试。"),
-        "TransportTask": ("USB 遥测", "任务读取欧拉角通道并尝试写入 USB；数据刷新与发送尝试各自计时。"),
+        "TransportTask": ("CLI 与遥测", "CDC1 和 RTT 接收命令。EricTool 通过 CDC0 或 WinUSB 发送姿态。"),
         "TIM_1ms_Task": ("后台服务", "任务按内核节拍调度固定回调表，也为串口接收错误安排恢复。"),
         "StatusTask": ("Seqlock 快照", "健康任务写入快照。外部读者复查首尾序号，发现跨次更新就重读。"),
         "InsTask": ("惯导扩展事件", "任务等待应用设置线程标志。框架的姿态解算由 BMI088Task 完成。"),
-        "StorageTask": ("存储扩展入口", "调度器创建线程后，当前入口直接结束。闪存超时检查由后台服务承担。"),
+        "StorageTask": ("存储与只读导出", "处理参数与日志请求。停机导出期间独占读取 W25Q64JV。"),
     }
     ranks = {name: i for i, name in enumerate(channels)}
     tasks = sorted(data["tasks"], key=lambda t: ranks.get(t["name"], len(ranks)))
@@ -641,7 +642,7 @@ def svg_rtos(data: dict) -> str:
             p.text(535, y + 52 + 20 * i, line, 15, NAVY)
         if task["name"] in {"TransportTask", "TIM_1ms_Task", "StatusTask"}:
             p.arrow(935, 901, y + h / 2, TEAL)
-        elif task["name"] not in {"InsTask", "StorageTask"}:
+        elif task["name"] != "InsTask":
             p.arrow(901, 935, y + h / 2, TEAL)
         p.rect(943, y, 613, h, SURFACE, 6, RULE)
         p.text(959, y + 27, task["name"], 18, NAVY, 700, True)

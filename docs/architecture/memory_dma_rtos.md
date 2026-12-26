@@ -14,11 +14,11 @@
 | RAM_DMA | `0x24000000` | 64 KiB | `rw` | `.dma_buffer` 及其输入子段专供需要一致访问的缓冲和管理对象。 |
 | RAM_D1 | `0x24010000` | 256 KiB | `xrw` | `.ram_d1_data` 收纳普通 AXI SRAM 数据，本工程在此保留一部分内核堆。 |
 | RAM_D2 | `0x30000000` | 32 KiB | `xrw` | 脚本声明该区域，当前没有输出段显式放入。 |
-| RAM_D3 | `0x38000000` | 16 KiB | `xrw` | 脚本声明该区域，当前没有输出段显式放入。 |
+| RAM_D3 | `0x38000000` | 16 KiB | `xrw` | 起始 4 KiB 为 `.noinit_crash`，复位时不清零。 |
 | ITCMRAM | `0x00000000` | 64 KiB | `xrw` | 当前链接脚本没有在此放置代码或数据。 |
 | FLASH | `0x08000000` | 1024 KiB | `rx` | 保存中断向量、代码、只读数据、展开信息与初始化数组，也保存 `.data`、`.tdata` 的加载镜像。 |
 
-启动代码先配置 MPU，再开启指令缓存与数据缓存。Region 0 从 `0x24000000` 起覆盖 64 KiB，配置为可共享、不可缓存、不可缓冲且禁止取指。启动汇编 [startup_stm32h723xx.s](../../startup_stm32h723xx.s) 在进入 `__libc_init_array` 与 `main` 之前清零 `.bss`、`.dma_buffer` 和 `.ram_d1_data`，保证所有 `NOLOAD` 管理对象在冷上电时处于确定初态。链接脚本末尾的第一条 `ASSERT` 固定此窗口的地址与长度，第二条要求 RAM_D1 的起始地址不早于窗口末端。调整 MPU 配置时仍要核对实际启动代码和 `.ioc`；链接器只检查自己的表达式。[链接脚本](../../User_Config/Linker/h7_memory.ld) · [MPU 启动配置](../../Core/Src/main.c) · [CubeMX 配置](../../H7_BSP.ioc)
+启动代码先配置 MPU，再开启指令缓存与数据缓存。Region 0 从 `0x24000000` 起覆盖 64 KiB，配置为可共享、不可缓存、不可缓冲且禁止取指。启动汇编 [startup_stm32h723xx.s](../../startup_stm32h723xx.s) 在进入 `__libc_init_array` 与 `main` 之前清零 `.bss`、`.dma_buffer` 和 `.ram_d1_data`，保留 `.noinit_crash` 供启动时校验。链接脚本末尾的第一条 `ASSERT` 固定此窗口的地址与长度，第二条要求 RAM_D1 的起始地址不早于窗口末端。调整 MPU 配置时仍要核对实际启动代码和 `.ioc`；链接器只检查自己的表达式。[链接脚本](../../User_Config/Linker/h7_memory.ld) · [MPU 启动配置](../../Core/Src/main.c) · [CubeMX 配置](../../H7_BSP.ioc)
 
 ## 给外设提交缓冲前核对地址、缓存与所有权
 
@@ -42,11 +42,11 @@
 | BMI088Task | `BMI088_Task` | `osPriorityHigh2` | 8192 | 无限等待掩码 `0x0003` 的任一线程标志。收到续传请求后服务 SPI，把陀螺仪队列解算到空，再发布本批健康信息和姿态遥测。任务按事件运行。 |
 | ControlTask | `Control_Task` | `osPriorityHigh1` | 8192 | TIM4 每毫秒置位控制标志。任务检查整车健康，关闭运动时丢弃待发周期槽，安全时打开门控。具体控制计算和设备失能动作等待应用实现。 |
 | CanTxTask | `Can_Tx_Task` | `osPriorityHigh` | 4096 | 处理总线恢复、异步队列和周期槽，随后等待 `BSP_CAN_TX_READY_FLAG`。若一个内核节拍仍未收到事件，就重新检查，覆盖 FIFO 忙等情况。 |
-| TransportTask | `Transport_Task` | `osPriorityNormal` | 8192 | 初始化 USB CDC，绑定三个欧拉角通道。每次尝试发送后延时一个内核节拍，传输耗时与 USB 忙状态会影响实际吞吐量。 |
+| TransportTask | `Transport_Task` | `osPriorityNormal` | 8192 | 初始化 USB，处理 CLI 并绑定三个欧拉角通道。每次尝试发送后延时一个内核节拍，传输耗时与 USB 忙状态会影响实际吞吐量。 |
 | TIM_1ms_Task | `TIM1msTask` | `osPriorityLow` | 4096 | 用绝对节拍每毫秒分发一轮固定回调，具体外设按 1、10、50 或 128 毫秒间隔处理。遇到超期时从当前节拍重排下一次截止点，避免突发连发。 |
 | StatusTask | `Status_Task` | `osPriorityLow` | 2048 | 按 50 毫秒绝对周期汇总健康并更新声光反馈。遇到超期会从当前时间重新安排下一次截止点。 |
 | InsTask | `Ins_Task` | `osPriorityLow` | 1024 | 无限等待应用标志，保留惯导扩展入口。当前姿态解算由 BMI088Task 承担。 |
-| StorageTask | `Storage_Task` | `osPriorityLow` | 4096 | 入口调用 `osThreadExit()`，没有后台存储循环。W25Q64JV 的超时检查由毫秒任务维护。 |
+| StorageTask | `Storage_Task` | `osPriorityLow` | 4096 | 管理 FlashDB、崩溃归档、黑匣子刷写与停机导出。W25Q64JV 的超时检查由毫秒任务维护。 |
 
 ## NVIC 决定谁能打断谁
 
@@ -60,7 +60,7 @@
 | 8 | TIM7、TIM8_UP_TIM13 | 为辅助定时器保留中断层级。 |
 | 9 | DMA1_Stream2 至 DMA1_Stream7，DMA2_Stream0 至 DMA2_Stream4，DMA2_Stream6、DMA2_Stream7，UART5、UART7、USART1、USART2、USART3、USART6、USART10 | 这里集中处理串口和其余列出的 DMA 数据流。 |
 | 10 | DMA2_Stream5、MDMA、OCTOSPI2 | 这一层覆盖 ADC 的 DMA 数据流和外部存储通道。 |
-| 11 | OTG_HS | USB Device 中断服务 CDC 数据交换。 |
+| 11 | OTG_HS | 服务所选 USB 设备栈。 |
 
 `configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY` 为 5。需要从中断通知任务时，应选择 CMSIS 允许在 ISR 调用的函数，使用允许的优先级和超时参数。优先级数值小于 5 的外设中断不能调用内核服务。这个数值和线程的 `osPriorityHigh` 属于两个独立的调度体系。[FreeRTOS 配置](../../Core/Inc/FreeRTOSConfig.h) · [移植层中断断言](../../User_Config/FreeRTOS_Patch/port_patched.c)
 
@@ -68,16 +68,16 @@
 
 ## 如何解读当前两份链接结果
 
-下表来自工作树现有的 Release 和 Debug 映射。每个区从起点统计到最高已分配端点，包含段间对齐空间。初始化数据的加载镜像占用 Flash，运行副本占用 RAM；`NOLOAD` 段只计运行空间。调试符号没有被当作 ITCM 内容。链接结果记录当时的构建，源码再次变化后需用对应 preset 重建再更新图表。[机器可读统计](../../Assets/Architecture/architecture_manifest.json)
+下表来自默认 CherryUSB 配置的 Release 和 Debug 映射。每个区从起点统计到最高已分配端点，包含段间对齐空间。初始化数据的加载镜像占用 Flash，运行副本占用 RAM；`NOLOAD` 段只计运行空间。调试符号没有被当作 ITCM 内容。链接结果记录当时的构建，源码再次变化后需用对应 preset 重建再更新图表。[机器可读统计](../../Assets/Architecture/architecture_manifest.json)
 
 | 区域 | Release 静态占用 | Debug 静态占用 |
 | --- | ---: | ---: |
-| FLASH | 105056 B（10.02%） | 121816 B（11.62%） |
-| DTCMRAM | 112032 B（85.47%） | 112040 B（85.48%） |
-| RAM_DMA | 22336 B（34.08%） | 22336 B（34.08%） |
-| RAM_D1 | 16384 B（6.25%） | 16384 B（6.25%） |
-| RAM_D2 | 0 B（0%） | 0 B（0%） |
-| RAM_D3 | 0 B（0%） | 0 B（0%） |
-| ITCMRAM | 0 B（0%） | 0 B（0%） |
+| FLASH | 155300 B（14.81%） | 180376 B（17.20%） |
+| DTCMRAM | 106216 B（81.04%） | 106224 B（81.04%） |
+| RAM_DMA | 28352 B（43.26%） | 28352 B（43.26%） |
+| RAM_D1 | 101592 B（38.75%） | 101592 B（38.75%） |
+| RAM_D2 | 0 B（0.00%） | 0 B（0.00%） |
+| RAM_D3 | 4096 B（25.00%） | 4096 B（25.00%） |
+| ITCMRAM | 0 B（0.00%） | 0 B（0.00%） |
 
 要判断某个任务的栈是否够用，在实板覆盖通信繁忙、错误恢复与正常运行场景，再查看 CMSIS 的 `osThreadGetStackSpace`。当前适配层将内核的历史最小剩余栈量换算成字节。可配合 SystemView 观察任务晚点，并在调试器中查看对应栈水位；从这张静态表无法反推出这些运行时裕量。[栈空间换算实现](../../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2/cmsis_os2.c) · [调度与工程分层](overview.md)
