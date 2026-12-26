@@ -1,0 +1,5 @@
+Upstream: https://github.com/armink/CmBacktrace
+Version: v1.5.0
+Commit: 3be35d99673805f258de5c2f156fac94eb896da4 (2026-05-21)
+License: MIT
+Trimmed to: cm_backtrace core, gcc/cmb_fault.S, en-US & zh-CN UTF-8 language headers (cmb_cfg.h provided by User_File/System/Fault/)

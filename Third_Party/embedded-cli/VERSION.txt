@@ -1,0 +1,4 @@
+Upstream: https://github.com/funbiscuit/embedded-cli
+Commit: 8e796cbf2263f055d43b6ad99b9ddc8feece4cfd (2026-03-11)
+License: MIT
+Trimmed to: lib/include/embedded_cli.h, lib/src/embedded_cli.c

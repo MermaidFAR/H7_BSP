@@ -1,0 +1,4 @@
+Upstream: https://github.com/armink/FlashDB
+Commit: 6c722f169f27f99f96670ee00c27b2f59b1505e2 (2026-11-16)
+License: Apache-2.0
+Trimmed to: inc, src (KVDB/TSDB/read_cache/utils), port/fal (core)

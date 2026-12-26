@@ -1,0 +1,5 @@
+Upstream: https://github.com/cherry-embedded/CherryUSB
+Version: v1.7.0
+Commit: b8558218b2b6477665c8c618917f16d0ad9d7dda (2026-12-25)
+License: Apache-2.0
+Trimmed to: common, core (usbd), class/cdc (acm), class/msc (usbd), port/dwc2 (ST), osal/usb_osal_freertos.c
