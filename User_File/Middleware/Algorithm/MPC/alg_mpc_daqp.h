@@ -1,5 +1,6 @@
 /**
  * @file alg_mpc_daqp.h
+ * @author zzm
  * @brief 短时域凝聚线性 MPC，基于定长双精度对偶有效集求解器 Class_QP_DAQP。
  */
 
@@ -106,7 +107,7 @@ class Class_MPC_DAQP
     static constexpr size_t MAX_STACK_INIT_WORKSPACE_BYTES = 2048;
     static constexpr bool ALLOW_STACK_INIT = sizeof(Struct_Init_Workspace) <= MAX_STACK_INIT_WORKSPACE_BYTES;
 
-    /** @brief 使用外部工作区初始化凝聚 MPC（重配失败不破坏旧配置）。 @author zzm */
+    /** @brief 使用外部工作区初始化凝聚 MPC（重配失败不破坏旧配置）。 */
     bool Init(const State_Matrix &a, const Input_Model &b, const State_Matrix &q,
               const Input_Matrix &r, const State_Matrix &terminal_weight,
               const Input &u_min, const Input &u_max, Struct_Init_Workspace &workspace,
@@ -235,7 +236,6 @@ class Class_MPC_DAQP
     /**
      * @brief 为 x_1..x_N 设置状态盒约束（mask 位 i 启用第 i 分量，mask=0 关闭状态盒）。
      * @note 相同 mask 仅刷新上下界，不重新凝聚行向量、不清空热启动。
-     * @author zzm
      */
     bool Set_State_Bounds(const State &lower, const State &upper, uint32_t mask = ALL_STATES)
     {
@@ -349,7 +349,6 @@ class Class_MPC_DAQP
      * @brief 在指定槽位设置或替换阶段耦合线性约束 lower <= c_x^T x_step + c_u^T u_step <= upper。
      * @param slot 槽位下标（0..Max_Inequalities-1），不得覆写当前启用的状态盒槽。
      * @param step 阶段下标（0..Horizon-1）；step=0 时仅含 u_0 系数，x_0 作为在线偏置处理。
-     * @author zzm
      */
     bool Set_Stage_Constraint(int slot, int step, const State &c_x, const Input &c_u,
                               float lower, float upper)
@@ -409,7 +408,6 @@ class Class_MPC_DAQP
 
     /**
      * @brief 在指定槽位设置或替换终端线性约束 lower <= c_f^T x_Horizon <= upper。
-     * @author zzm
      */
     bool Set_Terminal_Constraint(int slot, const State &c_f, float lower, float upper)
     {
@@ -536,7 +534,7 @@ class Class_MPC_DAQP
         Last_Iterations = 0;
     }
 
-    /** @brief 求解当前控制周期的凝聚 QP；找到满足全部硬约束的最优序列返回 true。 @author zzm */
+    /** @brief 求解当前控制周期的凝聚 QP；找到满足全部硬约束的最优序列返回 true。 */
     bool TIM_Calculate_PeriodElapsedCallback()
     {
         Converged = false;

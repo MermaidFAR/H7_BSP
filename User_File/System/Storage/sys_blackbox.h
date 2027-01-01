@@ -1,6 +1,12 @@
-/** @file sys_blackbox.h @author zzm @brief 单生产者、单消费者飞行记录。 */
+/**
+ * @file    sys_blackbox.h
+ * @author  zzm
+ * @brief   单生产者、单消费者飞行记录
+ */
+
 #ifndef SYS_BLACKBOX_H
 #define SYS_BLACKBOX_H
+
 #include <stdint.h>
 
 #define SYS_BLACKBOX_MAGIC 0x42423031U

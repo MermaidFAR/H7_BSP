@@ -1,4 +1,9 @@
-/** @file Storage_Task.cpp @author zzm @brief 低优先级存储任务。 */
+/**
+ * @file    Storage_Task.cpp
+ * @author  zzm
+ * @brief   低优先级存储任务
+ */
+
 #include "bsp_bmi088.h"
 #include "bsp_w25q64jv.h"
 #include "sys_param.h"

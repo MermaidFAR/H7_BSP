@@ -1,4 +1,9 @@
-/** @file cmb_cfg.h @author zzm @brief STM32H723 与 FreeRTOS 的 CmBacktrace 配置。 */
+/**
+ * @file    cmb_cfg.h
+ * @author  zzm
+ * @brief   STM32H723 与 FreeRTOS 的 CmBacktrace 配置
+ */
+
 #ifndef CMB_CFG_H
 #define CMB_CFG_H
 

@@ -1,4 +1,9 @@
-/** @file sys_blackbox.cpp @author zzm @brief SPSC 发布协议和批量 TSDB 持久化。 */
+/**
+ * @file    sys_blackbox.cpp
+ * @author  zzm
+ * @brief   SPSC 发布协议和批量 TSDB 持久化
+ */
+
 #include "sys_blackbox.h"
 #include "storage_internal.h"
 #include "sys_profile.h"

@@ -75,7 +75,7 @@ enum Enum_EricTool_USB_Transport
     ERICTOOL_USB_TRANSPORT_WINUSB
 };
 
-/** @brief CDC0 字节流按 # 分帧，交给全局 EricTool_USB。 @author zzm */
+/** @brief CDC0 字节流按 # 分帧，交给全局 EricTool_USB。 */
 void EricTool_USB_Receive(uint8_t *data, uint16_t length);
 
 /**
@@ -86,7 +86,7 @@ void EricTool_USB_Receive(uint8_t *data, uint16_t length);
 class Class_EricTool_USB
 {
   public:
-    /** @brief 仅切换遥测输出，CDC0 命令接收和 WinUSB 命令回调独立。 @author zzm */
+    /** @brief 仅切换遥测输出，CDC0 命令接收和 WinUSB 命令回调独立。 */
     void Set_Transport(Enum_EricTool_USB_Transport transport);
     Enum_EricTool_USB_Transport Get_Transport() const
     {

@@ -1,4 +1,8 @@
-/** @file alg_eso.cpp */
+/**
+ * @file    alg_eso.cpp
+ * @author  zzm
+ * @brief   一阶与二阶线性扩张状态观测器实现
+ */
 
 #include "alg_eso.h"
 #include <math.h>

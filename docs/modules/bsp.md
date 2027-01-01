@@ -61,24 +61,22 @@ bool SPI_Recover(SPI_HandleTypeDef *hspi);
 
 ## USB · 双 CDC、WinUSB 与只读导出
 
-[USB 接口](../../User_File/BSP/USB/bsp_usb.h) · [CherryUSB 后端](../../User_File/BSP/USB/bsp_usb_cherry.cpp) · [ST 后端](../../User_File/BSP/USB/bsp_usb.cpp) · [FAT16](../../User_File/System/Storage/sys_virtual_fat.cpp)
+**源码位置**　[User_File/BSP/USB/bsp_usb.h](../../User_File/BSP/USB/bsp_usb.h) · [bsp_usb_cherry.cpp](../../User_File/BSP/USB/bsp_usb_cherry.cpp) · [bsp_usb.cpp](../../User_File/BSP/USB/bsp_usb.cpp) · [sys_virtual_fat.cpp](../../User_File/System/Storage/sys_virtual_fat.cpp)
 
-`Transport_Task` 调用 `USB_Device_Start()`。默认 `H7_USB_USE_CHERRYUSB=ON`，OTG_HS 使用 PA11/PA12 内置 FS PHY，12 Mbit/s，Bulk 包长上限 64 字节。开发 VID/PID 为 `CAFE:4723`，量产需换用获授权的标识。用 `cmake --preset Debug -DH7_USB_USE_CHERRYUSB=OFF` 可切回原 ST 单 CDC，复合接口此时不可用。
+**管理对象与接口**　`Transport_Task` 调用 `USB_Device_Start()` 启动所选协议栈。默认 `H7_USB_USE_CHERRYUSB=ON`，OTG_HS 使用 PA11/PA12 内置 FS PHY（12 Mbit/s，Bulk 包长上限 64 字节，开发 VID/PID 为 `CAFE:4723`，量产请更换为授权标识）。构建时传入 `-DH7_USB_USE_CHERRYUSB=OFF` 可切回原 ST 单 CDC，此时复合接口停用、CLI 仍经 RTT 工作。
 
 | 接口 | 端点 | 用途 |
 | --- | --- | --- |
 | 0/1 | EP1 双向，EP2 中断 IN | CDC0 默认承载 EricTool。用 `USB_Init(callback)` 替换接收处理，`USB_Transmit_Data` 发送原始字节。 |
-| 2/3 | EP3 双向，EP4 中断 IN | CDC1 通过 `USB_CLI_Set_Rx_Callback` 接收以 CR 或 LF 结束的 [CLI 命令](system_and_apps.md)。输入 `help` 查看命令列表。 |
-| 4 | EP5 双向 | WinUSB 的 MS OS 2.0 GUID 为 `{FFAA4316-57DD-416F-8E32-B7783410F455}`。每帧以两字节小端载荷长度开头，随后为 1 至 512 字节载荷。接收回调只收到载荷。 |
-| 5 | EP6 双向 | MSC 默认报告无介质。写命令返回 DATA PROTECT。 |
+| 2/3 | EP3 双向，EP4 中断 IN | CDC1 通过 `USB_CLI_Set_Rx_Callback` 接收以 CR 或 LF 结束的 [CLI 命令](system_and_apps.md)，输入 `help` 查看命令列表。 |
+| 4 | EP5 双向 | WinUSB（MS OS 2.0 GUID `{FFAA4316-57DD-416F-8E32-B7783410F455}`），每帧含 2 字节小端长度头及 1 至 512 字节载荷；接收回调直接获得去头载荷。 |
+| 5 | EP6 双向 | 只读 MSC，默认报告无介质，写命令返回 `DATA PROTECT`。 |
 
-发送接口复制载荷，返回 `USBD_BUSY` 时应稍后重试。三个通道独立管理在途帧。接收回调在 USB 中断运行，缓冲区借用至回调返回，耗时操作交给任务执行。
+**缓冲区与中断**　发送接口内部复制载荷，忙时返回 `USBD_BUSY`，三个通道各自管理在途帧。接收回调在 USB 中断上下文运行，缓冲区仅在回调返回前有效，耗时解析交由任务执行。
 
-**导出步骤**　确认机器人已停机。按住板载 Key 上电，或在健康联锁未放行时发送 `msc on`。任务也可调用 `USB_MSC_Set_Export_Mode(true)`。导出时控制任务关闭 CAN 运动许可并暂停采样，StorageTask 独占外部读取。主机弹出卷后发送 `msc off` 或显式关闭导出，释放读锁并恢复正常健康联锁。仅拔掉 USB 线不会主动解除停机。
+**停机导出与卷内容**　确认机器人停机后，按住板载 Key 上电，或在运动许可关闭时发送 `msc on`（任务亦可调用 `USB_MSC_Set_Export_Mode(true)`）。导出期间控制任务关闭 CAN 运动许可并暂停采样，StorageTask 独占外部 Flash 读锁；主机弹出卷后执行 `msc off` 释放读锁并恢复正常联锁（仅拔线不会自动退出导出态）。虚拟 FAT16 卷固定生成 `HEALTH.TXT`、`PARAMS.TXT`、`CRASH.TXT` 与 `LOG_RAW.BIN`（共 4,120 个 4 KiB 簇，实际日志分区 7,936 KiB，未用区按需补零）。复制 `LOG_RAW.BIN` 后运行 `python3 tools/parse_blackbox.py LOG_RAW.BIN -o flight.csv`：BB01 帧格式不含逐帧 CRC，解析器按帧头与序号从原始分区字节恢复跨扇区记录，时间戳为每次开机的微秒数。
 
-**卷内容**　每次挂载固定三份文本快照。FAT16 使用 4,120 个 4 KiB 数据簇，未用空间按需返回零，实际日志分区仍为 7,936 KiB。复制 `LOG_RAW.BIN` 后运行 `python3 tools/parse_blackbox.py LOG_RAW.BIN -o flight.csv`。解析器按序号恢复跨扇区批次，时间戳为每次开机的微秒数。BB01 没有逐帧 CRC，扫描结果不能证明 FlashDB 已提交每一帧。
-
-[主机回归](../../Tests/VirtualFAT) 覆盖模拟 USB 控制器、实际 CherryUSB 类驱动和 FlashDB。实板仍需验证 Windows 绑定、热插拔与 OSPI 时序。
+**验证范围**　[VirtualFAT 主机回归](../../Tests/VirtualFAT) 覆盖模拟 USB 控制器、真实 CherryUSB 类驱动与 FlashDB 读写；Windows 驱动绑定、热插拔与 OSPI 实板时序按目标板复核。
 
 ## OSPI · OSPI 将命令阶段和数据阶段交给不同的完成路径
 
@@ -98,7 +96,7 @@ bool OSPI2_Recover(OSPI_HandleTypeDef *hospi);
 
 **回调与恢复**　分段读写、扇区擦除和 Quad 设置由发起任务独占。间接模式下，1 ms 服务在出错或超时后保留缓冲区并尝试中止。HAL 进入 ERROR 且硬件空闲时，或 BUSY 持续、中止中断丢失达 5 s 时，服务调用 `OSPI2_Recover` 重建 OCTOSPI2 和所属 MDMA 通道，保留回调。MDMA 请求仍在途或重建失败时，Flash 保持不可用。写擦恢复还须确认 WIP 清零。
 
-**验证范围**　[存储主机回归](../../Tests/Audit_20261130/storage/storage_test.cpp) 使用 HAL 和寄存器替身。实板仍需验证擦写读回、复位后的引脚与时钟、共享 MDMA 中断及恢复耗时。
+**验证范围**　[OSPI/Flash 状态机主机回归](../../Tests/Boundary_Regression/storage/storage_test.cpp) 使用 HAL 和寄存器替身；擦写读回、复位后引脚时钟、共享 MDMA 中断及恢复耗时在目标板上复核。
 
 ## ADC · ADC 完成标志和时间戳决定读数是否可用
 

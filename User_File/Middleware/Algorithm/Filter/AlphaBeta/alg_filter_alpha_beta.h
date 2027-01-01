@@ -1,5 +1,6 @@
 /**
  * @file alg_filter_alpha_beta.h
+ * @author zzm
  * @brief 固定周期和变步长标量 Alpha-Beta 滤波器
  */
 

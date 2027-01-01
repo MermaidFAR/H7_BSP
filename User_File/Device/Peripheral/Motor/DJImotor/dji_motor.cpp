@@ -273,7 +273,7 @@ bool Class_DJIMotor::Init(const Struct_DJIMotor_Init_Config &config)
     return true;
 }
 
-/** @brief 供健康模块轮询单台实例；不触发超时处理、不修改使能或指令。 @author zzm */
+/** @brief 供健康模块轮询单台实例；不触发超时处理、不修改使能或指令。 */
 bool Class_DJIMotor::Health_Probe(void *context, Struct_Sys_Health_Motor_Sample *sample)
 {
     const Class_DJIMotor *motor = (const Class_DJIMotor *) context;

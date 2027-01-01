@@ -1,4 +1,9 @@
-/** @file fal_cfg.h @author zzm @brief 末尾 64 KiB 保留。 */
+/**
+ * @file    fal_cfg.h
+ * @author  zzm
+ * @brief   末尾 64 KiB 保留
+ */
+
 #ifndef FAL_CFG_H
 #define FAL_CFG_H
 #define FAL_PRINTF(...) ((void) 0)

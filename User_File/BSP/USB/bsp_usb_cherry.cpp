@@ -1,4 +1,9 @@
-/** @file bsp_usb_cherry.cpp @author zzm @brief DM-MC02 双 CDC、WinUSB 与只读 MSC。 */
+/**
+ * @file    bsp_usb_cherry.cpp
+ * @author  zzm
+ * @brief   DM-MC02 双 CDC、WinUSB 与只读 MSC
+ */
+
 #include "bsp_usb.h"
 #include "main.h"
 #include "sys_critical.h"

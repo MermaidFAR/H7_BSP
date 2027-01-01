@@ -1,3 +1,9 @@
+/**
+ * @file    power_control.h
+ * @author  zzm
+ * @brief   底盘功率分配限制与 RLS 在线功率模型接口
+ */
+
 #ifndef POWER_CONTROL_H
 #define POWER_CONTROL_H
 

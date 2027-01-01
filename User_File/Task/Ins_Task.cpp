@@ -1,4 +1,9 @@
-/** @file Ins_Task.cpp @brief 预留惯性导航任务入口 */
+/**
+ * @file    Ins_Task.cpp
+ * @author  zzm
+ * @brief   预留惯性导航任务入口
+ */
+
 #include "user_task.h"
 
 extern "C" void Ins_Task(void *argument)

@@ -1,5 +1,6 @@
 /**
  * @file alg_cbf.h
+ * @author zzm
  * @brief 定长控制屏障函数安全滤波器，包含标量解析投影与多约束软松弛 QP。
  */
 
@@ -263,7 +264,7 @@ class Class_CBF_QP
         return true;
     }
 
-    /** @brief 清空约束行，供调用方重建依赖当前状态的屏障约束。 @author zzm */
+    /** @brief 清空约束行，供调用方重建依赖当前状态的屏障约束。 */
     void Clear_Constraints()
     {
         Count = 0;

@@ -1,4 +1,9 @@
-/** @file sys_fault_trampoline.S @author zzm @brief 保留 EXC_RETURN 和异常栈帧，切到独立故障栈。 */
+/**
+ * @file    sys_fault_trampoline.S
+ * @author  zzm
+ * @brief   保留 EXC_RETURN 和异常栈帧，切到独立故障栈
+ */
+
 .syntax unified
 .thumb
 

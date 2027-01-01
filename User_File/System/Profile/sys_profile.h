@@ -1,4 +1,9 @@
-/** @file sys_profile.h @author zzm @brief 任务执行时间统计，包含抢占时间。 */
+/**
+ * @file    sys_profile.h
+ * @author  zzm
+ * @brief   任务执行时间统计，包含抢占时间
+ */
+
 #ifndef SYS_PROFILE_H
 #define SYS_PROFILE_H
 

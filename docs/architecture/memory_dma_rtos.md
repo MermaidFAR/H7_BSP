@@ -80,4 +80,4 @@
 | RAM_D3 | 4096 B（25.00%） | 4096 B（25.00%） |
 | ITCMRAM | 0 B（0.00%） | 0 B（0.00%） |
 
-要判断某个任务的栈是否够用，在实板覆盖通信繁忙、错误恢复与正常运行场景，再查看 CMSIS 的 `osThreadGetStackSpace`。当前适配层将内核的历史最小剩余栈量换算成字节。可配合 SystemView 观察任务晚点，并在调试器中查看对应栈水位；从这张静态表无法反推出这些运行时裕量。[栈空间换算实现](../../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2/cmsis_os2.c) · [调度与工程分层](overview.md)
+要判断各任务的运行时栈裕量，须在实板覆盖通信繁忙、错误恢复与正常运行场景，调用 CMSIS 的 `osThreadGetStackSpace`（当前适配层按字节返回历史最小剩余栈量），并配合 SystemView 与调试器观测任务晚点与栈水位。[栈空间换算实现](../../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2/cmsis_os2.c) · [调度与工程分层](overview.md)

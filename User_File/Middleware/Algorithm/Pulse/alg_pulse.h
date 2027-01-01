@@ -1,6 +1,7 @@
 /**
  * @file    alg_pulse.h
- * @brief   Pulse algorithm module template
+ * @author  zzm
+ * @brief   周期分频回调调度器接口
  */
 
 #ifndef ALG_PULSE_H

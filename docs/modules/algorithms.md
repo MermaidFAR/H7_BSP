@@ -309,15 +309,19 @@ bool Step_Example_RLS(float x, float observed, float (&parameters)[2])
 
 ### Policy
 
-`Class_Policy_MLP` 用两块由调用者提供的工作区完成观测标准化、逐层推理与动作映射。每块工作区至少容纳最宽一层。调用 `Infer()` 后检查返回值。`Class_Policy_GRU` 按 PyTorch GRUCell 约定单步更新，隐藏状态占 H 个 float，独立工作区至少占 3H 个 float。新序列开始时调用 `Reset()`，只有 `Step()` 成功才提交新状态。两者都要求权重在使用期间持续有效。
+`Class_Policy_MLP` 使用两块由调用方提供的工作区完成观测标准化、逐层推理与动作映射，每块工作区至少容纳最宽一层；调用 `Infer()` 后须检查返回值。`Class_Policy_GRU` 按 PyTorch GRUCell 约定单步更新，隐藏状态占 `H` 个 `float`，独立工作区至少占 `3 * H` 个 `float`；新序列开始时调用 `Reset()`，仅整步有效时提交新状态。两者均要求权重数组在运行期只读有效。
 
-[alg_policy.h](../../User_File/Middleware/Algorithm/Policy/alg_policy.h) · [权重导出工具](../../tools/export_policy_weights.py)
+该模块有独立编译单元。主类为 `Class_Policy_MLP` 与 `Class_Policy_GRU`。代表接口为 `bool Infer(const float *obs, uint16_t obs_dim, float *action, uint16_t action_dim) const` 与 `bool Step(const float *input, uint16_t input_dim, float *hidden_out = nullptr)`。
+
+[User_File/Middleware/Algorithm/Policy/alg_policy.h](../../User_File/Middleware/Algorithm/Policy/alg_policy.h) · [alg_policy.cpp](../../User_File/Middleware/Algorithm/Policy/alg_policy.cpp) · [权重导出工具](../../tools/export_policy_weights.py)
 
 ### SysID
 
-`Class_SysID_Excitation` 提供 16 位 PRBS 和线性、对数升频扫频。`Init_PRBS()` 的分频值是每位保持的拍数。`Init_Chirp()` 要求起止频率满足 `0 < f0 ≤ f1 < 0.45 / dt`，单位为 Hz。初始化成功后调用 `Start()`，每拍调用一次 `Step()`。第一拍对应零时刻，到期或 `Stop()` 后输出为零。
+`Class_SysID_Excitation` 提供 16 位 Galois PRBS 序列及线性、对数升频扫频。`Init_PRBS()` 的分频参数决定每位保持的拍数；`Init_Chirp()` 要求起止频率满足 `0 < f0 ≤ f1 < 0.45 / dt`（单位 Hz）。初始化成功后调用 `Start()` 并每拍执行 `Step()`，首拍对应零时刻，到期或 `Stop()` 后输出归零。
 
-[alg_sysid_excitation.h](../../User_File/Middleware/Algorithm/SysID/alg_sysid_excitation.h) · [命令限幅与黑匣子采样](system_and_apps.md)
+该模块有独立编译单元。主类为 `Class_SysID_Excitation`。代表接口为 `float Step()`。
+
+[User_File/Middleware/Algorithm/SysID/alg_sysid_excitation.h](../../User_File/Middleware/Algorithm/SysID/alg_sysid_excitation.h) · [alg_sysid_excitation.cpp](../../User_File/Middleware/Algorithm/SysID/alg_sysid_excitation.cpp) · [命令限幅与黑匣子采样](system_and_apps.md)
 
 ### Trajectory
 

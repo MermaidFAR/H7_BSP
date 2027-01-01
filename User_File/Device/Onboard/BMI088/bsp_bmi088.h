@@ -103,7 +103,6 @@ class Class_BMI088
      * @param calibration 加速度计仿射阵、零偏及陀螺仪固定零偏
      * @return true 参数有效并已写入；false 初始化已完成或参数无效
      * @note 必须在 Init() 之前调用；与温控加热开关独立，默认单位阵/零偏。
-     * @author zzm
      */
     bool Set_Calibration(const Struct_BMI088_Calibration &calibration);
     /**
@@ -111,7 +110,6 @@ class Class_BMI088
      * @param rotation_matrix 3x3 右手正交旋转矩阵（R^T * R = I 且 det(R) = +1）
      * @return true 参数有效并已写入；false 初始化已完成或不是有效右手旋转矩阵
      * @note 必须在 Init() 之前调用，将同时作用于校准后的加速度计与陀螺仪输入。
-     * @author zzm
      */
     bool Set_Mount_Rotation(const Class_Matrix_f32<3, 3> &rotation_matrix);
     bool Init();
@@ -135,7 +133,6 @@ class Class_BMI088
     /**
      * @brief 仲裁加速度计、陀螺仪和温度的 SPI 请求。
      * @param allow_recovery 任务可传 true 执行超时和错误恢复。中断使用默认值，由任务接续恢复。
-     * @author zzm
      */
     void BMI088_Service_Transfer(bool allow_recovery = false);
 

@@ -1,3 +1,9 @@
+/**
+ * @file    power_control.cpp
+ * @author  zzm
+ * @brief   底盘功率分配限制与 RLS 在线功率模型实现
+ */
+
 #include "power_control.h"
 #include "alg_basic.h"
 

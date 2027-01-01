@@ -139,7 +139,7 @@ void USB_ReceiveCallback(uint8_t *Buffer, uint16_t Size)
     }
 }
 
-/** @brief 原 ST 单 CDC 后端。 @author zzm */
+/** @brief 原 ST 单 CDC 后端。 */
 void USB_Device_Start(void)
 {
     extern void MX_USB_DEVICE_Init(void);

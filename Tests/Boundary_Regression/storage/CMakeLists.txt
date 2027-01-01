@@ -17,3 +17,5 @@ target_include_directories(ospi_w25q64jv_state_machine SYSTEM PRIVATE
     ${BSP_ROOT}/Drivers/CMSIS/Include)
 target_compile_options(ospi_w25q64jv_state_machine PRIVATE -fpermissive -Wno-int-to-pointer-cast)
 add_test(NAME ospi_w25q64jv_state_machine COMMAND ospi_w25q64jv_state_machine)
+add_test(NAME ospi_w25q64jv_strict_recovery COMMAND ospi_w25q64jv_state_machine --strict-recovery)
+add_test(NAME ospi_w25q64jv_strict_ownership COMMAND ospi_w25q64jv_state_machine --strict-ownership)

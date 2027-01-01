@@ -21,7 +21,7 @@ GENERATOR = DOCS / "scripts/generate_architecture_diagrams.py"
 PAGES = ("index.md", "architecture/overview.md", "architecture/memory_dma_rtos.md",
          "modules/bsp.md", "modules/devices.md", "modules/algorithms.md",
          "modules/system_and_apps.md", "guides/getting_started_and_porting.md")
-DOC_FILES = (*PAGES, "README_LINKS_SNIPPET.md", "mkdocs_nav_snippet.yml",
+DOC_FILES = (*PAGES, "mkdocs_nav_snippet.yml",
              "scripts/generate_architecture_diagrams.py", "scripts/verify_docs.py")
 SVG_FILES = ("01_layered_module_dependency.svg", "02_rtos_isr_dataflow.svg",
              "03_h7_memory_dma_map.svg", "04_algorithm_catalog_map.svg")
@@ -64,18 +64,13 @@ def check_links() -> None:
         require((DOCS / file).is_file(), f"缺少 docs/{file}")
     syntax = re.compile(r"\]\(\s*(?:<([^>\n]+)>|((?:\\.|[^\s()]|\([^()\n]*\))+))"
                         r"(?:\s+[\"'][^\n]*?[\"'])?\s*\)")
-    for path in MD:
+    for path in (*MD, ROOT / "README.md", ROOT / "README.en.md"):
         content = read(path)
-        # README 的两段可复制示例内的链接按粘贴后的根目录解析。
-        pieces = [(path.parent, FENCES.sub("", content))]
-        if path.name == "README_LINKS_SNIPPET.md":
-            pieces.extend((ROOT, m[3]) for m in FENCES.finditer(content)
-                          if m[2].strip().lower() in {"md", "markdown"})
-        for base, fragment in pieces:
-            for m in syntax.finditer(fragment):
-                check_target(base, m[1] or m[2], path)
-            for raw in re.findall(r"^\s{0,3}\[[^\]]+\]:\s*(<[^>]+>|\S+)", fragment, re.M):
-                check_target(base, raw, path)
+        fragment = FENCES.sub("", content)
+        for m in syntax.finditer(fragment):
+            check_target(path.parent, m[1] or m[2], path)
+        for raw in re.findall(r"^\s{0,3}\[[^\]]+\]:\s*(<[^>]+>|\S+)", fragment, re.M):
+            check_target(path.parent, raw, path)
     nav = DOCS / "mkdocs_nav_snippet.yml"
     nav_targets = []
     for entry in re.findall(r"^\s*-[ \t]+([^\n]+)$", read(nav), re.M):

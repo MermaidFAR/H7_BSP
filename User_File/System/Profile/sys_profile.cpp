@@ -1,4 +1,9 @@
-/** @file sys_profile.cpp @author zzm @brief DWT 周期采样与定点滑动平均。 */
+/**
+ * @file    sys_profile.cpp
+ * @author  zzm
+ * @brief   DWT 周期采样与定点滑动平均
+ */
+
 #include "sys_profile.h"
 #include "sys_critical.h"
 #include <string.h>

@@ -1,4 +1,9 @@
-/** @file sys_health.h @author zzm @brief 健康状态与调试快照接口 */
+/**
+ * @file    sys_health.h
+ * @author  zzm
+ * @brief   健康状态与调试快照接口
+ */
+
 #ifndef SYS_HEALTH_H
 #define SYS_HEALTH_H
 
@@ -101,7 +106,6 @@ typedef struct Struct_Sys_Health_Motor
 /**
  * @brief 整车健康快照。
  * @note 异步读取时核对 ABI 与首尾序号，并在读完后复查 Sequence，接受序号一致的偶数版本。
- * @author zzm
  */
 typedef struct Struct_Sys_Health
 {
@@ -131,16 +135,16 @@ typedef struct Struct_Sys_Health
 extern volatile Struct_Sys_Health SYS_Health;
 extern volatile uint8_t SYS_Health_Buzzer_Mute;
 
-/** @brief 启动时初始化；Init/Update 仅限健康任务调用，不影响已注册的电机探针。 @author zzm */
+/** @brief 启动时初始化；Init/Update 仅限健康任务调用，不影响已注册的电机探针。 */
 void Sys_Health_Init(void);
 void Sys_Health_Update(void);
-/** @brief 注册电机健康探针；参数无效、槽满或重复注册返回 false。 @author zzm */
+/** @brief 注册电机健康探针；参数无效、槽满或重复注册返回 false。 */
 bool Sys_Health_Register_Motor(Sys_Health_Motor_Probe_t probe, void *context);
-/** @brief 注销电机健康探针；未找到匹配项返回 false。 @author zzm */
+/** @brief 注销电机健康探针；未找到匹配项返回 false。 */
 bool Sys_Health_Unregister_Motor(Sys_Health_Motor_Probe_t probe, void *context);
-/** @brief 任务上下文获取一致副本；包含短暂关中断复制。 @author zzm */
+/** @brief 任务上下文获取一致副本；包含短暂关中断复制。 */
 bool Sys_Health_GetSnapshot(Struct_Sys_Health *snapshot);
-/** @brief 读取运动许可，快照超时或更新时间异常时返回 false。 @author zzm */
+/** @brief 读取运动许可，快照超时或更新时间异常时返回 false。 */
 bool Sys_Health_Is_Safe(void);
 Enum_Sys_Health_State Sys_Health_Get_Overall_State(void);
 void Sys_Health_Set_Buzzer_Mute(bool mute);

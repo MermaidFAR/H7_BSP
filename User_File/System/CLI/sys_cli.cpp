@@ -1,4 +1,9 @@
-/** @file sys_cli.cpp @author zzm @brief TransportTask 内的静态命令行。 */
+/**
+ * @file    sys_cli.cpp
+ * @author  zzm
+ * @brief   TransportTask 内的静态命令行
+ */
+
 #include "sys_cli.h"
 #include "alg_sysid_excitation.h"
 #include "bsp_bmi088.h"

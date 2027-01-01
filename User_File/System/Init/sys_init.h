@@ -1,4 +1,8 @@
-
+/**
+ * @file    sys_init.h
+ * @author  zzm
+ * @brief   板级外设与器件统一初始化及错误掩码接口
+ */
 
 #ifndef SYS_INIT_H
 #define SYS_INIT_H
@@ -16,9 +20,9 @@ extern "C"
         SYSTEM_INIT_ERROR_ADC1 = 1 << 2,
     };
 
-    /** @brief 在 RTOS 内核初始化前配置板载驱动并放行应用回调。 @author zzm */
+    /** @brief 在 RTOS 内核初始化前配置板载驱动并放行应用回调。 */
     void System_Init(void);
-    /** @brief 返回板载设备初始化失败的位掩码，供健康任务诊断。 @author zzm */
+    /** @brief 返回板载设备初始化失败的位掩码，供健康任务诊断。 */
     unsigned int System_Get_Init_Errors(void);
 
 #ifdef __cplusplus

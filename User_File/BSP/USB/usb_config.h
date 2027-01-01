@@ -1,4 +1,9 @@
-/** @file usb_config.h @author zzm @brief H723 内置 FS PHY，PIO，StorageTask 轮询 MSC。 */
+/**
+ * @file    usb_config.h
+ * @author  zzm
+ * @brief   H723 内置 FS PHY，PIO，StorageTask 轮询 MSC
+ */
+
 #ifndef USB_CONFIG_H
 #define USB_CONFIG_H
 

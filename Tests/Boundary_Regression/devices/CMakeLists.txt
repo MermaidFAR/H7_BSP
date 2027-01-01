@@ -20,6 +20,8 @@ target_include_directories(motor_protocol_boundary PRIVATE
     ${MOTOR}/DJImotor ${MOTOR}/QDrive ${MOTOR}/DMmotor
     ${ALGORITHM}/PID ${ALGORITHM}/Filter/IIR ${ALGORITHM}/Basic)
 add_test(NAME motor_protocol_boundary COMMAND motor_protocol_boundary)
+add_test(NAME motor_dm_initial_mode_strict COMMAND motor_protocol_boundary --strict-402)
+add_test(NAME motor_dji_outer_loop_strict COMMAND motor_protocol_boundary --strict-403)
 
 add_executable(dob_adrc_eso_boundary
     dob_adrc_eso_boundary.cpp

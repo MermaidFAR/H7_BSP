@@ -1,5 +1,6 @@
 /**
  * @file alg_rls.h
+ * @author zzm
  * @brief 定长递推最小二乘辨识
  */
 
@@ -11,7 +12,7 @@
 
 #define RLS_MAX_DIMENSION 6
 
-/** @brief 对线性模型 y = φᵀθ 作定长递推最小二乘估计。 @author zzm */
+/** @brief 对线性模型 y = φᵀθ 作定长递推最小二乘估计。 */
 class Class_RLS
 {
   public:
@@ -21,7 +22,6 @@ class Class_RLS
      * @param forgetting_factor 取值 (0, 1]，越小越重视近期样本。
      * @param initial_covariance 初始协方差的正对角值。
      * @param initial_parameters 初始参数数组，长度为 dimension。传 NULL 时从零开始。
-     * @author zzm
      */
     bool Init(uint8_t dimension, float forgetting_factor, float initial_covariance,
               const float *initial_parameters = NULL);
@@ -30,7 +30,6 @@ class Class_RLS
      * @param features 特征数组，长度为初始化时的 dimension。
      * @param measurement 对应的标量观测值。
      * @return true 已接纳该样本。false 时保留上次成功更新的状态。
-     * @author zzm
      *
      * 令 \f$ \phi=\mathrm{features},\ y=\mathrm{measurement},\ 0<\lambda\le1 \f$。均匀遗忘使用当前协方差 P。
      * \f[

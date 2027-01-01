@@ -2,7 +2,8 @@
 """Recover little-endian BB01 frames from a raw CAT_BSP FlashDB partition.
 
 Example: python3 tools/parse_blackbox.py LOG_RAW.BIN -o flight.csv
-Frames have no CRC. This is a salvage scan, not proof of TSDB commit status.
+Scans raw sector bytes by BB01 frame header (no per-frame CRC) and orders
+recovered records by sequence number across wrapped FlashDB sectors.
 """
 import argparse
 import csv

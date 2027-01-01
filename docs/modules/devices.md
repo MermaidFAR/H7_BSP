@@ -43,7 +43,7 @@
 
 `Class_W25Q64JV` 绑定 OSPI2。`Enum_W25Q64JV_Command` 将读、写、擦除及状态寄存器访问的操作码集中定义。默认初始化为 `W25Q64JV_Mode_Normal`，以阻塞方式最多五次确认三字节 JEDEC ID，再允许读写。源码还提供内存映射模式，当前启动采用普通模式。[器件声明](../../User_File/Device/Onboard/W25Q64JV/bsp_w25q64jv.h) · [初始化](../../User_File/Device/Onboard/W25Q64JV/bsp_w25q64jv.cpp) · [寄存器命令](../../User_File/Device/Onboard/W25Q64JV/bsp_w25q64jv_register.h)
 
-`inline bool Read_Data(void *Dest, uint32_t Address, uint32_t Length);` 按 OSPI 缓冲容量分段读取。`inline bool Write_Data(const void *Src, uint32_t Address, uint32_t Length);` 按 256 字节页边界拆分并逐页写使能。应用负责事先安排扇区擦除。只能在允许阻塞的任务里调用。写到中途返回失败时，先前的页可能已落盘。1 ms 后台服务负责自动轮询超时。`Storage_Task` 当前进入后直接调用 `osThreadExit`，没有自动保存参数或日志的业务。[后台分发表](../../User_File/Task/TIM_1ms_Task.cpp) · [存储任务](../../User_File/Task/Storage_Task.cpp)
+`inline bool Read_Data(void *Dest, uint32_t Address, uint32_t Length);` 按 OSPI 缓冲容量分段读取。`inline bool Write_Data(const void *Src, uint32_t Address, uint32_t Length);` 按 256 字节页边界拆分并逐页写使能。应用负责事先安排扇区擦除。只能在允许阻塞的任务里调用。写到中途返回失败时，先前的页可能已落盘。1 ms 后台服务负责自动轮询超时。整机存储业务由 `Storage_Task` 统一承载，负责挂载 FlashDB、管理参数表、归档崩溃记录、刷写 500 Hz 黑匣子以及响应停机 MSC 导出。[后台分发表](../../User_File/Task/TIM_1ms_Task.cpp) · [存储任务](../../User_File/Task/Storage_Task.cpp) · [存储与导出说明](system_and_apps.md)
 
 `bool Erase_Sector(uint32_t Address);` 在普通模式下阻塞擦除一个 4 KiB 扇区。地址须小于 `W25Q64JV_FLASH_SIZE` 且按 4096 字节对齐。任务独占写使能（最多等待 500 ms）和擦除（最多等待 800 ms）两个阶段。返回 `false` 时擦除可能仍在进行，后台恢复完成前设备保持忙。重建失败后 `Is_Initialized()` 和 `Is_Ready()` 均返回 `false`。
 

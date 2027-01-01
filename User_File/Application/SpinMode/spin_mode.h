@@ -1,3 +1,9 @@
+/**
+ * @file    spin_mode.h
+ * @author  zzm
+ * @brief   云台/底盘坐标变换与小陀螺角速度前馈接口
+ */
+
 #ifndef SPIN_MODE_H
 #define SPIN_MODE_H
 
@@ -42,7 +48,6 @@ typedef struct
 } SpinConfig_t;
 
 /**
- * @author zzm
  * @brief 云台系运动指令到车体系速度及相对速度前馈的计算接口。
  * @note 先 Init 再计算；调用方在同一上下文更新有限输入并读取结果。
  *       X 向前、Y 向左、逆时针为正；角度 rad，角速度 rad/s，平移速度 m/s。

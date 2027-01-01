@@ -43,7 +43,7 @@ python3 docs/scripts/verify_docs.py
 
 只验证已有图集时，直接运行第二条命令即可。校验在内存中重算并对比文件。本地缺少某个配置的 map 时，只核对随仓库发布的该份静态占用记录；重新构建对应固件后可逐项对账。
 
-维护项目首页时可使用[中英文入口片段](README_LINKS_SNIPPET.md)。接入文档站时可从[MkDocs 导航片段](mkdocs_nav_snippet.yml)选取导航，并保留图集和源码链接所需的相对位置。
+接入文档站时可从 [MkDocs 导航片段](mkdocs_nav_snippet.yml) 选取导航，并保留图集和源码链接所需的相对位置。
 
 
 ### 接入 MkDocs 时保留资源位置

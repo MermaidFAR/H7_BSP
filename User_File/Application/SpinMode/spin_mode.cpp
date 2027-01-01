@@ -1,3 +1,9 @@
+/**
+ * @file    spin_mode.cpp
+ * @author  zzm
+ * @brief   云台/底盘坐标变换与小陀螺角速度前馈实现
+ */
+
 #include "spin_mode.h"
 #include "alg_matrix.h"
 

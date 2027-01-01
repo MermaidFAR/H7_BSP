@@ -1,4 +1,9 @@
-/** @file sys_virtual_fat.cpp @author zzm @brief FAT16 超级软盘，文本快照与直读 TSDB。 */
+/**
+ * @file    sys_virtual_fat.cpp
+ * @author  zzm
+ * @brief   FAT16 超级软盘，文本快照与直读 TSDB
+ */
+
 #include "sys_virtual_fat.h"
 #include "sys_storage.h"
 #include "sys_health.h"

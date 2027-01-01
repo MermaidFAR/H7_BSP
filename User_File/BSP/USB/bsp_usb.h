@@ -1,8 +1,8 @@
 /**
- * @file bsp_usb.h
- * @brief BSP: USB CDC virtual COM transport
- * @version 0.1
- * @date 2026-06-03
+ * @file    bsp_usb.h
+ * @brief   板级支持包：USB 通信接口（默认 CherryUSB 复合设备，兼容 ST 单 CDC）
+ * @version 0.2
+ * @date    2026-12-26
  */
 
 #ifndef BSP_USB_H
@@ -37,7 +37,7 @@ extern "C"
 
     /* Exported types ------------------------------------------------------------*/
 
-    /** @brief 接收回调运行在 USB 中断上下文，数据缓冲区借用至本次回调返回。 @author zzm */
+    /** @brief 接收回调运行在 USB 中断上下文，数据缓冲区借用至本次回调返回。 */
     typedef void (*USB_Callback)(uint8_t *Buffer, uint16_t Length);
 
     struct Struct_USB_Manage_Object
@@ -61,7 +61,7 @@ extern "C"
 
     /* Exported function declarations --------------------------------------------*/
 
-    /** @brief TransportTask 启动一次。复合接口在 ST 兼容模式下不可用。 @author zzm */
+    /** @brief TransportTask 启动一次。复合接口在 ST 兼容模式下不可用。 */
     void USB_Device_Start(void);
     bool USB_Is_Configured(void);
     void USB_CLI_Set_Rx_Callback(USB_Callback callback);

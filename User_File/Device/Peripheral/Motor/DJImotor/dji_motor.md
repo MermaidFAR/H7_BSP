@@ -6,35 +6,22 @@ FDCAN 回调注册和周期发送接口，不使用动态内存。
 原始驱动由 [Kylin-6](https://github.com/Kylin-6) 在
 [PR #5](https://github.com/MermaidFAR/H7_BSP/pull/5) 贡献，后续适配由 zzm 维护。
 
-## 函数命名与文件组织
+## 主要接口
 
-保留 `Class_DJIMotor`、`Class_DJIMotor_Group` 和配置结构体；内部实现使用 C 风格的
-指针、显式类型转换和文件级静态函数。参考
-[麻神 MC02 BSP](https://github.com/yssickjgd/damiao_mc02_bsp) 的类型前缀、下划线命名、
-文件分区及协议与调度分层，继续使用本工程的 CAN 注册器、发送槽、PID 与系统时间服务。
+驱动提供单电机类 `Class_DJIMotor` 与同帧分组类 `Class_DJIMotor_Group`，均复用本工程的 FDCAN 回调注册器、周期发送槽、`Class_PID` 与 `SYS_Timestamp` 服务。
 
-| 职责           | 函数名                   |
-| -------------- | ------------------------ |
-| PID 参数初始化 | `PID_Init`               |
-| 目标设置       | `SetRef`                 |
-| 外环选择       | `Set_Outer_Loop`         |
-| 反馈源选择     | `Set_Feedback_Source`    |
-| CAN 接收入口   | `CAN_RxCpltCallback`     |
-| 反馈超时检查   | `Check_Feedback_Timeout` |
-| 清除本电机命令 | `Clear_Command`          |
+| 职责           | 接口                      |
+| -------------- | ------------------------- |
+| 初始化         | `Init(config)`            |
+| PID 参数初始化 | `PID_Init`                |
+| 目标设置       | `SetRef` / `SetRef_Degree` |
+| 外环选择       | `Set_Outer_Loop`          |
+| 反馈源选择     | `Set_Feedback_Source`     |
+| CAN 接收入口   | `CAN_RxCpltCallback`      |
+| 反馈超时检查   | `Check_Feedback_Timeout`  |
+| 清除本电机命令 | `Clear_Command`           |
 
-`Init()` 接收配置结构体的只读引用，例如 `motor.Init(config)`；接口声明采用
-`Init(const Struct_DJIMotor_Init_Config &config)` 和 `SetRef(float ref)`，参数名简洁，
-普通参数名不增加双下划线前缀，普通成员函数在实现文件中定义，声明不加 `inline`。反馈指针按用途
-保留 `const`；普通标量直接传值。`constexpr` 用于有类型且受作用域约束的常量，
-`nullptr` 用于空指针，整数常量不加 `U` 后缀。
-
-头文件按 Exported 分区放公开类型和类声明，成员函数实现放在 `.cpp`；实现文件按 Includes、Private macros、
-Private types、Private variables、Private function declarations、Function prototypes 分区。
-文件头记录文件职责、原贡献者和本次维护信息，不复制参考库的作者或虚构历史。
-
-`Control()`、`Update()` 与 `Send()` 仍沿用下文约定：单电机及 Group 的无参数 `Control()`
-只计算；Group 的 `Control(ref...)` 计算后发布。本轮没有改变这些重载的行为。
+单电机及 Group 的无参 `Control()` 仅执行 PID 计算并写入共享帧槽；Group 的带参 `Control(ref...)` 在计算后立即发布整帧，也可通过 `Update()` + `Send()` 拆分为两步。
 
 ## 协议配置
 
@@ -97,8 +84,7 @@ if (motor.Init(config))
 
 ## 反馈量和单位
 
-反馈集中在 `Struct_DJIMotor_Feedback feedback` 中，例如 `motor.feedback.output_speed`。
-原有 `motor.output_speed` 等访问需要增加 `.feedback`。
+反馈统一保存在 `Struct_DJIMotor_Feedback feedback` 中，通过 `motor.feedback.<字段>` 读取。
 
 驱动默认采用弧度制：位置环参考值和外部角度反馈为 `rad`，速度环参考值和外部速度
 反馈为 `rad/s`。电流环和开环参考值仍是对应协议控制量，不进行角度单位换算。
@@ -123,7 +109,7 @@ gimbal.Control_Degree(yaw_deg, pitch_deg); // 位置环：deg；速度环：deg/
 - `feedback.rotor_speed_degree_per_second`：转子侧速度，单位 °/s。
 - `feedback.output_angle_degree`、`feedback.output_total_angle_degree`：输出侧角度，单位 °。
 - `feedback.output_speed_degree_per_second`：输出侧速度，单位 °/s。
-- `feedback.current_raw`：协议返回的原始实际转矩电流值，不声明为安培。
+- `feedback.current_raw`：协议返回的原始转矩电流刻度值（需按具体电调手册换算安培）。
 - `feedback.temperature`：M3508 和 GM6020 的电机温度；C610 对应字节为空，因此保持 0。
 - `online`：最近一次接收或超时检查得到的在线状态。
 - `last_feedback_timestamp_us`：最近反馈的 64 位系统微秒时间戳；任务中读取时使用
@@ -249,16 +235,15 @@ chassis.Control(v1, v2, v3, v4);         // 只发布底盘的物理帧
 重复发布同一物理帧，也不会夹带另一个模块的旧 slot。
 
 `Send()` 使用非阻塞的 `CAN_Tx_Perform()` 更新 BSP 周期槽并立即返回。实际 HAL FDCAN
-提交由 `Can_Tx_Task` 执行；硬件 Tx FIFO 满时 BSP 不等待、不 busy-wait，并保留未确认版本，
-在后续发送任务周期重试。因此 Group 的返回值能反映周期槽提交结果，不能同步反映稍后发生
-的硬件 FIFO 状态。
+提交由 `Can_Tx_Task` 执行；硬件 Tx FIFO 满时 BSP 保留未确认版本，在后续发送周期自动重试。
+Group 的返回值反映软件周期槽提交结果，硬件总线的最终发送状态由 `Can_Tx_Task` 异步维护。
 
 Group 的 `Enable()` 依次使能所有成员，`Disable()` 批量清零后一次发布。Group 不拥有
 电机，因此成员电机对象的生命周期必须长于 Group；推荐都使用静态或全局对象。
 
 ## PID 调试
 
-在 EmberProbe 中展开 `motor.current_pid`、`motor.speed_pid` 或 `motor.angle_pid`，
-可直接读取各环的目标、反馈、积分及输出，也可修改 `K_P`、`K_I` 和 `K_D`。
+在 Ozone / GDB 中展开 `motor.current_pid`、`motor.speed_pid` 或 `motor.angle_pid`，
+可直接读取各环的目标、反馈、积分及输出，也可在线修改 `K_P`、`K_I` 和 `K_D`。
 代码中通过现有 Setter 调参，例如 `motor.speed_pid.Set_K_P(2.0f)`。
 各环的输出表示该环最近一次计算结果，最终 CAN 指令还受后级控制环和协议限幅影响。

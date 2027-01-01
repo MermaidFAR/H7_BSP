@@ -1,4 +1,9 @@
-/** @file sys_storage.cpp @author zzm @brief Flash 仲裁、异步请求与崩溃归档。 */
+/**
+ * @file    sys_storage.cpp
+ * @author  zzm
+ * @brief   Flash 仲裁、异步请求与崩溃归档
+ */
+
 #include "sys_storage.h"
 #include "cmsis_os2.h"
 #include "storage_internal.h"

@@ -1,6 +1,12 @@
-/** @file storage_internal.h @author zzm @brief 仅供存储层使用，Locked 函数要求调用方持有总线。 */
+/**
+ * @file    storage_internal.h
+ * @author  zzm
+ * @brief   仅供存储层使用，Locked 函数要求调用方持有总线
+ */
+
 #ifndef STORAGE_INTERNAL_H
 #define STORAGE_INTERNAL_H
+
 extern "C"
 {
 #include "flashdb.h"

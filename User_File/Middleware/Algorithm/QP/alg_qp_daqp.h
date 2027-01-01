@@ -1,5 +1,6 @@
 /**
  * @file alg_qp_daqp.h
+ * @author zzm
  * @brief 定长严格凸二次规划对偶有效集求解器（DAQP，内部双精度核心）。
  */
 
@@ -102,7 +103,7 @@ class Class_QP_DAQP
     static constexpr size_t MAX_STACK_INIT_WORKSPACE_BYTES = 2048;
     static constexpr bool ALLOW_STACK_INIT = sizeof(Struct_Init_Workspace) <= MAX_STACK_INIT_WORKSPACE_BYTES;
 
-    /** @brief 使用外部工作区和 float 矩阵初始化严格凸 Hessian（无大栈缓冲，重配失败不破坏旧配置）。 @author zzm */
+    /** @brief 使用外部工作区和 float 矩阵初始化严格凸 Hessian（无大栈缓冲，重配失败不破坏旧配置）。 */
     bool Init(const Hessian_Matrix &hessian, Struct_Init_Workspace &workspace,
               uint32_t max_iterations = 64, double primal_tolerance = 1.0e-7,
               double dual_tolerance = 1.0e-9, bool warm_start = true)
@@ -111,7 +112,7 @@ class Class_QP_DAQP
                                    max_iterations, primal_tolerance, dual_tolerance, warm_start);
     }
 
-    /** @brief 使用外部工作区和行主序 double Hessian 初始化（保留完整双精度，重配失败不破坏旧配置）。 @author zzm */
+    /** @brief 使用外部工作区和行主序 double Hessian 初始化（保留完整双精度，重配失败不破坏旧配置）。 */
     bool Init_From_Double(const double *hessian_row_major, Struct_Init_Workspace &workspace,
                           uint32_t max_iterations = 64, double primal_tolerance = 1.0e-7,
                           double dual_tolerance = 1.0e-9, bool warm_start = true)
@@ -120,7 +121,7 @@ class Class_QP_DAQP
                                    max_iterations, primal_tolerance, dual_tolerance, warm_start);
     }
 
-    /** @brief 便捷 float Hessian 初始化（仅当工作区 <= 2048 B 时启用，Var_Dim >= 23 强制外部工作区）。 @author zzm */
+    /** @brief 便捷 float Hessian 初始化（仅当工作区 <= 2048 B 时启用，Var_Dim >= 23 强制外部工作区）。 */
     template <bool Enable = ALLOW_STACK_INIT, typename Stack_Init_Guard<Enable && ALLOW_STACK_INIT>::Type = 0>
     bool Init(const Hessian_Matrix &hessian, uint32_t max_iterations = 64,
               double primal_tolerance = 1.0e-7, double dual_tolerance = 1.0e-9,
@@ -130,7 +131,7 @@ class Class_QP_DAQP
         return Init(hessian, workspace, max_iterations, primal_tolerance, dual_tolerance, warm_start);
     }
 
-    /** @brief 便捷行主序 double Hessian 初始化（仅当工作区 <= 2048 B 时启用，Var_Dim >= 23 强制外部工作区）。 @author zzm */
+    /** @brief 便捷行主序 double Hessian 初始化（仅当工作区 <= 2048 B 时启用，Var_Dim >= 23 强制外部工作区）。 */
     template <bool Enable = ALLOW_STACK_INIT, typename Stack_Init_Guard<Enable && ALLOW_STACK_INIT>::Type = 0>
     bool Init_From_Double(const double *hessian_row_major, uint32_t max_iterations = 64,
                           double primal_tolerance = 1.0e-7, double dual_tolerance = 1.0e-9,
@@ -316,7 +317,7 @@ class Class_QP_DAQP
         Has_Warm_Start = false;
     }
 
-    /** @brief 使用 float 线性梯度求解 QP；对最终发布的 float 输出同步执行原坐标硬约束认证。 @author zzm */
+    /** @brief 使用 float 线性梯度求解 QP；对最终发布的 float 输出同步执行原坐标硬约束认证。 */
     bool Solve(const Vector &gradient)
     {
         double g_double[Var_Dim] = {};
@@ -327,7 +328,7 @@ class Class_QP_DAQP
         return Solve_Internal(g_double, true);
     }
 
-    /** @brief 使用 double 线性梯度求解 QP；收敛到最优返回 true。 @author zzm */
+    /** @brief 使用 double 线性梯度求解 QP；收敛到最优返回 true。 */
     bool Solve_Double(const double *gradient)
     {
         return Solve_Internal(gradient, false);

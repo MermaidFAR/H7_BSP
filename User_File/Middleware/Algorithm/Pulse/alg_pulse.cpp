@@ -1,3 +1,9 @@
+/**
+ * @file    alg_pulse.cpp
+ * @author  zzm
+ * @brief   周期分频回调调度器实现
+ */
+
 #include "alg_pulse.h"
 
 void Pulse_Dispatch(const PulseEntry_t *entries, size_t entry_count, uint32_t tick_ms)

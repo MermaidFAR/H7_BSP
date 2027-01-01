@@ -1,4 +1,8 @@
-/** @file alg_adrc.cpp */
+/**
+ * @file    alg_adrc.cpp
+ * @author  zzm
+ * @brief   二阶线性自抗扰控制与跟踪微分器实现
+ */
 
 #include "alg_adrc.h"
 

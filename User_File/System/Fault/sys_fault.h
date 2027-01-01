@@ -1,4 +1,9 @@
-/** @file sys_fault.h @author zzm @brief 跨系统复位的崩溃记录与归档接口。 */
+/**
+ * @file    sys_fault.h
+ * @author  zzm
+ * @brief   跨系统复位的崩溃记录与归档接口
+ */
+
 #ifndef SYS_FAULT_H
 #define SYS_FAULT_H
 

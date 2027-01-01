@@ -75,7 +75,6 @@ void OSPI_Init(OSPI_HandleTypeDef *hospi, OSPI_Status_Match_Callback Auto_Pollin
 
 /**
  * @brief 停止本通道并重建 OCTOSPI2 和 MDMA，保留管理对象及回调
- * @author zzm
  * @param hospi OCTOSPI2 句柄
  * @return 控制器和 MDMA 均就绪且命令超时已恢复时返回 true
  */

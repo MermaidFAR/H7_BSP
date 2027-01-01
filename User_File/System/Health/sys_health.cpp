@@ -1,4 +1,9 @@
-/** @file sys_health.cpp @author zzm @brief 低频设备健康采集与状态发布 */
+/**
+ * @file    sys_health.cpp
+ * @author  zzm
+ * @brief   低频设备健康采集与状态发布
+ */
+
 #include "sys_health.h"
 #include "bsp_bmi088.h"
 #include "bsp_power.h"

@@ -1,5 +1,6 @@
 /**
  * @file alg_mpc.h
+ * @author zzm
  * @brief 定长线性与二阶锥 MPC，采用缓存 Riccati 递推与盒/球/摩擦锥 ADMM。
  */
 
@@ -154,7 +155,7 @@ class Class_MPC
     static constexpr size_t MAX_STACK_INIT_WORKSPACE_BYTES = 2048;
     static constexpr bool ALLOW_STACK_INIT = sizeof(Struct_Init_Workspace) <= MAX_STACK_INIT_WORKSPACE_BYTES;
 
-    /** @brief 使用外部工作区初始化 MPC，避免大尺寸模板在调用栈上分配缓存。 @author zzm */
+    /** @brief 使用外部工作区初始化 MPC，避免大尺寸模板在调用栈上分配缓存。 */
     bool Init(const State_Matrix &a, const Input_Model &b, const State_Matrix &q,
               const Input_Matrix &r, const State_Matrix &terminal_weight,
               const Input &lower, const Input &upper, Struct_Init_Workspace &workspace,
@@ -256,7 +257,6 @@ class Class_MPC
     /**
      * @brief 为输入子向量设置欧氏球约束 ||u_mask||_2 <= radius。
      * @note 无需重新分解 Riccati 缓存；若当前输入盒与该球交集为空则拒绝并保留旧配置。
-     * @author zzm
      */
     bool Set_Input_Ball(uint32_t mask, float radius)
     {
@@ -284,7 +284,6 @@ class Class_MPC
      * @param normal_index 法向分量下标，范围 0..Control_Dim-1。
      * @param mu 摩擦系数（或锥张角正切），要求有限且 >= 0。
      * @note 无需重新分解 Riccati 缓存；若当前输入盒与该锥交集为空则拒绝并保留旧配置。
-     * @author zzm
      */
     bool Set_Input_Friction_Cone(uint32_t tangent_mask, int normal_index, float mu)
     {
@@ -371,7 +370,7 @@ class Class_MPC
         return true;
     }
 
-    /** @brief 读取最近成功求解并认证的计划输入，step 取 0..Horizon-1（step=0 与 Get_Out 一致）。 @author zzm */
+    /** @brief 读取最近成功求解并认证的计划输入，step 取 0..Horizon-1（step=0 与 Get_Out 一致）。 */
     bool Get_Predicted_Input(int step, Input &input) const
     {
         if (!Prediction_Valid || step < 0 || step >= Horizon)
@@ -382,7 +381,7 @@ class Class_MPC
         return true;
     }
 
-    /** @brief 求解当前控制周期的输入，找到满足全部启用硬约束的预测序列时返回 true。 @author zzm */
+    /** @brief 求解当前控制周期的输入，找到满足全部启用硬约束的预测序列时返回 true。 */
     bool TIM_Calculate_PeriodElapsedCallback()
     {
         Converged = false;

@@ -1,6 +1,12 @@
-/** @file sys_param.h @author zzm @brief 零堆参数表。 */
+/**
+ * @file    sys_param.h
+ * @author  zzm
+ * @brief   零堆参数表
+ */
+
 #ifndef SYS_PARAM_H
 #define SYS_PARAM_H
+
 #include <stddef.h>
 #include <stdint.h>
 
@@ -26,13 +32,15 @@ struct Struct_Sys_Param_Desc
     const void *Default_Ptr;
 };
 
-/** @brief 启动时注册，值和显式默认值须长期有效。未指定默认值时快照注册初值，共用 4 KiB。 */
+/** @brief 启动时注册参数表；数值与显式默认值指针须长期有效，未给默认值时快照当前初值（共用 4 KiB）。 */
 bool Sys_Param_Register(const Struct_Sys_Param_Desc *descs, uint16_t count);
-// 同步持久化仅供任务上下文使用，CLI 使用 Sys_Storage_Request。
+
+/** @brief 同步 KVDB 持久化接口（仅限任务上下文；CLI 请经 Sys_Storage_Request 异步提交）。 */
 bool Sys_Param_Load_All(void);
 bool Sys_Param_Save_All(void);
 bool Sys_Param_Save_Key(const char *key);
 bool Sys_Param_Reset_Defaults(void);
+
 bool Sys_Param_Set_By_Name(const char *key, float value);
 bool Sys_Param_Get_By_Name(const char *key, float *out);
 uint16_t Sys_Param_Get_Count(void);

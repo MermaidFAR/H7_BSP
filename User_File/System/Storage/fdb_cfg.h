@@ -1,4 +1,9 @@
-/** @file fdb_cfg.h @author zzm @brief W25Q64JV NOR 配置。 */
+/**
+ * @file    fdb_cfg.h
+ * @author  zzm
+ * @brief   W25Q64JV NOR 配置
+ */
+
 #ifndef FDB_CFG_H
 #define FDB_CFG_H
 #define FDB_USING_KVDB

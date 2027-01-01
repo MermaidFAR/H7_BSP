@@ -1,5 +1,6 @@
 /**
  * @file alg_lqr.h
+ * @author zzm
  * @brief 定长全状态反馈，控制律为 u = K * (x_ref - x_now)。
  */
 

@@ -1,4 +1,9 @@
-/** @file Control_Task.cpp @author zzm @brief 一毫秒控制循环。 */
+/**
+ * @file    Control_Task.cpp
+ * @author  zzm
+ * @brief   一毫秒控制循环
+ */
+
 #include "bsp_can.h"
 #include "sys_profile.h"
 #include "sys_cli.h"

@@ -1,3 +1,9 @@
+/**
+ * @file    user_task.h
+ * @author  zzm
+ * @brief   FreeRTOS 用户任务入口声明
+ */
+
 #ifndef USER_TASK_H
 #define USER_TASK_H
 

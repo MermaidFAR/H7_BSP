@@ -1,4 +1,9 @@
-/** @file sys_fault.cpp @author zzm @brief RAM_D3 崩溃中继，异常路径不访问外部存储。 */
+/**
+ * @file    sys_fault.cpp
+ * @author  zzm
+ * @brief   RAM_D3 崩溃中继，异常路径不访问外部存储
+ */
+
 #include "sys_fault.h"
 #include "sys_timestamp.h"
 #include <stdarg.h>

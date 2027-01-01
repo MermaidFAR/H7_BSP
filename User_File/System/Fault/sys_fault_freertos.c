@@ -1,4 +1,9 @@
-/** @file sys_fault_freertos.c @author zzm @brief 异常上下文只读 FreeRTOS 任务栈边界。 */
+/**
+ * @file    sys_fault_freertos.c
+ * @author  zzm
+ * @brief   异常上下文只读 FreeRTOS 任务栈边界
+ */
+
 #include "cm_backtrace.h"
 #include "task.h"
 #include <stddef.h>

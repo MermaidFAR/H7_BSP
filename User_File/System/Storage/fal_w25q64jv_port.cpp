@@ -1,4 +1,9 @@
-/** @file fal_w25q64jv_port.cpp @author zzm @brief FAL 只负责边界和扇区拆分，传输由 BSP 管理。 */
+/**
+ * @file    fal_w25q64jv_port.cpp
+ * @author  zzm
+ * @brief   FAL 只负责边界和扇区拆分，传输由 BSP 管理
+ */
+
 #include "bsp_w25q64jv.h"
 #include "storage_internal.h"
 #include <string.h>

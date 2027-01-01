@@ -1,7 +1,7 @@
 /**
- * @file alg_sysid_excitation.h
- * @author zzm
- * @brief 系统辨识用伪随机二进制序列和正弦扫频
+ * @file    alg_sysid_excitation.h
+ * @author  zzm
+ * @brief   系统辨识用伪随机二进制序列（PRBS）与正弦扫频激励
  */
 
 #ifndef ALG_SYSID_EXCITATION_H
@@ -31,41 +31,40 @@ enum Enum_SysID_Excitation_State
 };
 
 /**
- * @author zzm
- * @brief 固定采样周期的辨识激励源, 初始化成功进入空闲态, 失败保留原配置
- * @details 时间单位为秒, 频率单位为Hz。按Step调用次数计时, 调用方需保证周期并处理调度中断。
+ * @brief 固定采样周期的系统辨识激励源；初始化成功进入空闲态，失败保留原配置
+ * @details 时间单位为 s，频率单位为 Hz。按 Step() 调用次数计时，调用方须保持固定周期。
  */
 class Class_SysID_Excitation
 {
   public:
-    /** @author zzm @brief 16位Galois序列, 每位保持bit_divider拍, 周期65535位。 */
+    /** @brief 配置 16 位 Galois PRBS 序列，每位保持 bit_divider 拍（周期 65535 位）。 */
     bool Init_PRBS(float amplitude, uint16_t bit_divider, float duration_s,
                    float d_t = 0.001f, uint16_t lfsr_seed = 0xACE1U);
 
-    /** @author zzm @brief 线性或对数升频, 截止频率严格小于采样频率的0.45倍。 */
+    /** @brief 配置线性或对数升频扫频，截止频率严格小于采样频率的 0.45 倍。 */
     bool Init_Chirp(float amplitude, float freq_start_hz, float freq_end_hz,
                     float duration_s, bool log_sweep = false, float d_t = 0.001f);
 
-    /** @author zzm @brief 从初始种子或零相位重新启动。 */
+    /** @brief 从初始种子或零相位重新启动激励。 */
     bool Start();
 
-    /** @author zzm @brief 立即清零输出并进入空闲态。 */
+    /** @brief 立即清零输出并回到空闲态。 */
     void Stop();
 
-    /** @author zzm @brief 首拍为t=0, 在[0, duration_s)输出, 到期及非运行时返回零。 */
+    /** @brief 推进一拍；首拍对应 t = 0，在 [0, duration_s) 内输出，到期或空闲时返回 0。 */
     float Step();
 
-    /** @author zzm @brief 激励类型。 */
+    /** @brief 当前激励类型。 */
     inline Enum_SysID_Excitation_Mode Get_Mode() const;
-    /** @author zzm @brief 运行状态。 */
+    /** @brief 当前运行状态。 */
     inline Enum_SysID_Excitation_State Get_State() const;
-    /** @author zzm @brief 最近一次输出。 */
+    /** @brief 最近一次输出值。 */
     inline float Get_Out() const;
-    /** @author zzm @brief 当前样本时刻, 到期保持设定时长。 */
+    /** @brief 当前样本时刻（s），到期后保持设定时长。 */
     inline float Get_Elapsed_Time() const;
-    /** @author zzm @brief 当前进度, 范围[0, 1]。 */
+    /** @brief 当前执行进度，范围 [0, 1]。 */
     inline float Get_Progress() const;
-    /** @author zzm @brief 是否正在输出激励。 */
+    /** @brief 是否正在输出激励。 */
     inline bool Is_Running() const;
 
   private:

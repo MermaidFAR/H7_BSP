@@ -1,4 +1,9 @@
-/** @file sys_param.cpp @author zzm @brief 描述符注册、KVDB 校验和文本导出。 */
+/**
+ * @file    sys_param.cpp
+ * @author  zzm
+ * @brief   描述符注册、KVDB 校验和文本导出
+ */
+
 #include "sys_param.h"
 #include "storage_internal.h"
 #include "sys_critical.h"

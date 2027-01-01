@@ -123,7 +123,6 @@ void Class_W25Q64JV::Release_Sequence()
 
 /**
  * @brief 在普通模式下独占写使能和整个 4 KiB 扇区擦除过程
- * @author zzm
  * @param Address 片内按 4096 字节对齐的起始地址
  * @return 写使能确认且擦除后 WIP 清零时返回 true
  * @note 仅在可阻塞任务中调用，超时后后台服务仍可能持有硬件。
