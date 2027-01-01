@@ -14,7 +14,7 @@ CAT_BSP（仓库名 `H7_BSP`）围绕板级外设、设备驱动、控制/估计
 - **STM32H7 内存域与 DMA 划分**：通过自有链接脚本与 MPU 配置划出 `RAM_DMA`（64 KiB 不可缓存区），DMA1/DMA2 收发缓冲统一放入 `.dma_buffer`，规避 D-Cache 一致性与 DTCM 不可达问题。
 - **低抖动三路 CAN 通信**：三总线独立异步命令队列（消除跨总线队头阻塞）、周期最新值覆盖槽、同一 `(FDCAN, ID)` 一对多回调分发（兼容多台达妙电机共享 `master_id`），以及事件驱动 + 1 ms 超时兜底的 `Can_Tx_Task`。
 - **NVIC 抢占优先级分层**：基准定时、IMU SPI/DMA/EXTI、FDCAN、辅助定时、UART DMA、OSPI/MDMA 与 USB 分层配置，并与 `H7_BSP.ioc` 同步。
-- **整车健康监控与实时观测**：20 Hz `SYS_Health` 汇总初始化错误、IMU、Flash、电源电压及通过 `Sys_Health_Register_Motor()` 注册的电机（内置 DJI / DM / QD4310 驱动在 `Init()` 时自动接入）。控制层通过 `Sys_Health_Is_Safe()` 判定安全状态，WS2812 与蜂鸣器给出声光提示，Ozone / GDB 可通过 Seqlock 读取一致快照。
+- **整车健康监控与实时观测**：20 Hz `SYS_Health` 汇总初始化错误、IMU、Flash、电源电压及通过 `Sys_Health_Register_Device()` 注册的通用设备（内置 DJI / DM / QD4310 电机驱动在 `Init()` 时自动接入，遥控器/视觉/传感器等外设共用同一注册口）。控制层通过 `Sys_Health_Is_Safe()` 判定安全状态，WS2812 与蜂鸣器给出声光提示，Ozone / GDB 可通过 Seqlock 读取一致快照。
 - **C with Classes 风格**：C++ 构建关闭异常与 RTTI，控制和驱动热路径使用定长数据结构。启动时 FreeRTOS 从 `heap_5` 分配任务与消息队列。
 
 ## 快速开始
@@ -44,40 +44,39 @@ cmake --build --preset Release --parallel
 - **源码调试**：使用 SEGGER Ozone 打开 [H7\_BSP.jdebug](H7_BSP.jdebug)（或用 GDB 加载 Debug ELF），展开 `SYS_Health` 查看整车健康与 DWT 计时统计，展开 `BSP_BMI088` 查看姿态与传感器状态。
 - **调度分析**：使用 SEGGER SystemView 打开 [H7\_BSP.SVPrj](H7_BSP.SVPrj) 查看任务抢占、中断耗时与栈水位。
 - **曲线遥测**：`EricTool_USB` / `EricTool_UART` 支持 JustFloat 绘图与 `variable:value#` 调参指令，示例见 [Transport\_Task.cpp](User_File/Task/Transport_Task.cpp)。
-- **复合 USB 与命令行**：默认 CherryUSB 提供 CDC0（EricTool）、CDC1（CLI）、WinUSB 和只读 MSC。在 CDC1 或 RTT 通道 0 输入 `help` 查看九组命令，`health` 查看 ABI v5 与 8 个 DWT 计时槽，`eric winusb` / `eric cdc` 切换遥测通道。构建时传入 `-DH7_USB_USE_CHERRYUSB=OFF` 可切回 ST 单 CDC，此时 CLI 仍走 RTT。
+- **复合 USB 与命令行**：默认 CherryUSB 提供 CDC0（EricTool）、CDC1（CLI）、WinUSB 和只读 MSC。在 CDC1 或 RTT 通道 0 输入 `help` 查看九组命令，`health` 查看 ABI v6 与 8 个 DWT 计时槽，`eric winusb` / `eric cdc` 切换遥测通道。构建时传入 `-DH7_USB_USE_CHERRYUSB=OFF` 可切回 ST 单 CDC，此时 CLI 仍走 RTT。
 - **停机日志导出**：停机且运动许可关闭后执行 `msc on`（或按住板载 Key 上电），通过虚拟 FAT16 卷复制健康、参数、崩溃快照和 `LOG_RAW.BIN`；主机弹出卷后执行 `msc off`。导出期间禁止运动与 SysID 激励，详见[系统服务与命令手册](docs/modules/system_and_apps.md)。
 
 ### 3. 最小接入示例
 
-[Control\_Task.cpp](User_File/Task/Control_Task.cpp) 由 `TIM4` 以 1 kHz 节拍唤醒，RTOS 按 `H7_BSP.ioc` 配置以 `osPriorityHigh1` 创建 `ControlTask`。实际模板已内置 DWT 耗时统计、SysID 激励步进与 500 Hz 黑匣子采样；业务接入的核心安全判断与控制结构如下：
+[Control\_Task.cpp](User_File/Task/Control_Task.cpp) 由 `TIM4` 以 1 kHz 节拍唤醒，RTOS 按 `H7_BSP.ioc` 配置以 `osPriorityHigh1` 创建 `ControlTask`。面向用户的 6 个任务均采用“上简下详”结构（框架保底逻辑收在文件下半部分辅助函数中），`Control_Task` 顶部直接聚焦业务接入：
 
 ```cpp
 extern "C" void Control_Task(void *argument)
 {
-    (void)argument;
+    (void) argument;
 
-    // 在此处完成业务模块与电机 Init()
+    // [1] 在此处完成业务模块与电机 Init()
 
     for (;;)
     {
-        osThreadFlagsWait(0x0001, osFlagsWaitAny, osWaitForever);
+        Struct_Control_Step step = Control_Begin_Step_1kHz();
 
-        bool allowed = Sys_Health_Is_Safe();
-#ifdef H7_USB_USE_CHERRYUSB
-        allowed = allowed && !Sys_Virtual_FAT_Stop_Required();
-#endif
-        if (!allowed)
+        if (step.Safe)
         {
-            BSP_CAN_SetMotionAllowed(false);
-            BSP_CAN_DiscardPendingSlots();
-            // 在此发送应用专用的失能或零力矩指令
-            continue;
+            // [2] 正常 1 kHz 控制分支（CAN 运动门控已开启）
+            const Class_Matrix_f32<3, 1> euler = BSP_BMI088.Get_Euler_Angle();
+            const float yaw_rad = euler[0][0];
+            // 计算控制量并更新电机目标 -> CAN_Tx_Perform() 自动唤醒 Can_Tx_Task 发送
         }
-        BSP_CAN_SetMotionAllowed(true);
+        else
+        {
+            // [3] 不安全/停机分支（框架已关断 CAN 运动门控并清空待发槽）
+            // 在此复位积分项，并发送应用专用的失能或零力矩指令
+        }
 
-        const Class_Matrix_f32<3, 1> euler = BSP_BMI088.Get_Euler_Angle();
-        const float yaw_rad = euler[0][0];
-        // 计算控制量并更新电机目标 -> CAN_Tx_Perform() 自动唤醒 Can_Tx_Task 发送
+        // [4] 可选黑匣子追加：Control_Set_Blackbox_Value(&step, 2, yaw_rad);
+        Control_End_Step_1kHz(&step);
     }
 }
 ```
@@ -182,7 +181,7 @@ cmake/                      GNU Arm / Clang 工具链与 CubeMX 构建接入
 
 ### 3. 整车健康监控与声光联动
 
-[Status\_Task.cpp](User_File/Task/Status_Task.cpp) 以 **20 Hz（50 ms）** 汇总初始化错误、IMU、Flash、电源电压（默认欠压阈值 `SYS_HEALTH_MIN_POWER_V = 18.0f`）及所有已注册电机（通过 `Sys_Health_Register_Motor()` 接入，内置 DJI / DM / QD4310 在 `Init()` 时自动注册），写入全局快照 `SYS_Health`（`ABI_Version = 5`）。外部读取时核对 `ABI_Size`，并确认 `Sequence` 与 `Sequence_End` 相等且为偶数、读取前后 `Sequence` 未变化。
+[Status\_Task.cpp](User_File/Task/Status_Task.cpp) 以 **20 Hz（50 ms）** 汇总初始化错误、IMU、Flash、电源电压（默认欠压阈值 `SYS_HEALTH_MIN_POWER_V = 18.0f`）及所有已注册设备（统一通过 `Sys_Health_Register_Device()` 接入，内置 DJI / DM / QD4310 在 `Init()` 时自动注册），写入全局快照 `SYS_Health`（`ABI_Version = 6`）。外部读取时核对 `ABI_Size`，并确认 `Sequence` 与 `Sequence_End` 相等且为偶数、读取前后 `Sequence` 未变化。
 
 | 整车状态 (`Overall_State`) | WS2812 指示灯 | 蜂鸣器提示 | 常见原因 (`Reason`) |
 | :--- | :--- | :--- | :--- |

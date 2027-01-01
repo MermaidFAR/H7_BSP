@@ -90,16 +90,17 @@ static void deliver(FDCAN_HandleTypeDef *handle, uint32_t id, uint8_t *data, uin
     }
 }
 
-static Struct_Sys_Health_Motor read_motor_health(uint32_t feedback_id)
+static Struct_Sys_Health_Device read_motor_health(uint32_t feedback_id)
 {
     Sys_Health_Update();
     Struct_Sys_Health snapshot = {};
     check(Sys_Health_GetSnapshot(&snapshot), "system health publishes a consistent snapshot");
-    for (uint32_t i = 0; i < snapshot.Motor_Count; ++i)
+    for (uint32_t i = 0; i < snapshot.Device_Count; ++i)
     {
-        if (snapshot.Motor[i].Feedback_Id == feedback_id && snapshot.Motor[i].Bus == &bus)
+        if (snapshot.Device[i].Type == HEALTH_DEVICE_MOTOR &&
+            snapshot.Device[i].Id == feedback_id && snapshot.Device[i].Bus == &bus)
         {
-            return snapshot.Motor[i];
+            return snapshot.Device[i];
         }
     }
     check(false, "registered motor appears in system health");
@@ -109,7 +110,7 @@ static Struct_Sys_Health_Motor read_motor_health(uint32_t feedback_id)
 static void check_deadline(uint32_t feedback_id)
 {
     now_us += 100000;
-    const Struct_Sys_Health_Motor at_deadline = read_motor_health(feedback_id);
+    const Struct_Sys_Health_Device at_deadline = read_motor_health(feedback_id);
     check(at_deadline.Enabled && at_deadline.Health.State == HEALTH_OK &&
           at_deadline.Health.Data_Age_ms == 100, "system health accepts feedback at exactly 100 ms");
     ++now_us;
@@ -260,28 +261,117 @@ static void test_dji_subnormal_spindown_and_health_hysteresis()
     const int16_t cmd_raw = (int16_t) (((uint16_t) last_frame.data[6] << 8) | last_frame.data[7]);
     check(cmd_raw > 500, "GM6020 speed PID stays responsive instead of deadlocking on subnormal speed");
 
-    // 验证离线后首次恢复滞回周期中，Online/Offline 计数与发布的 Motor State 保持一致。
+    // 验证离线后首次恢复滞回周期中，Online/Offline 计数与发布的 Device State 保持一致。
     now_us += 60000;
     Sys_Health_Update();
     Struct_Sys_Health snap = {};
     check(Sys_Health_GetSnapshot(&snap), "health snapshot available after GM6020 timeout");
-    const uint32_t offline_before = snap.Offline_Motor_Count;
+    const uint32_t offline_before = snap.Offline_Device_Count;
 
     now_us += 1000;
     deliver(&other_bus, 0x208, stop_fb, 8);
     Sys_Health_Update();
     check(Sys_Health_GetSnapshot(&snap), "health snapshot available on first recovery hysteresis check");
     bool found_recovering_offline = false;
-    for (uint32_t i = 0; i < snap.Motor_Count; ++i)
+    for (uint32_t i = 0; i < snap.Device_Count; ++i)
     {
-        if (snap.Motor[i].Bus == &other_bus && snap.Motor[i].Feedback_Id == 0x208)
+        if (snap.Device[i].Bus == &other_bus && snap.Device[i].Id == 0x208)
         {
-            found_recovering_offline = snap.Motor[i].Health.State == HEALTH_OFFLINE &&
-                                       (snap.Motor[i].Health.Reason & HEALTH_REASON_RECOVERING) != 0U;
+            found_recovering_offline = snap.Device[i].Health.State == HEALTH_OFFLINE &&
+                                       (snap.Device[i].Health.Reason & HEALTH_REASON_RECOVERING) != 0U;
         }
     }
-    check(found_recovering_offline && snap.Offline_Motor_Count == offline_before,
-          "motor recovery hysteresis keeps offline motor count consistent with published offline state");
+    check(found_recovering_offline && snap.Offline_Device_Count == offline_before,
+          "device recovery hysteresis keeps offline device count consistent with published offline state");
+}
+
+struct Mock_Generic_Device
+{
+    const char *Name;
+    Enum_Sys_Health_Device_Type Type;
+    uint32_t Id;
+    uint64_t Last_Us;
+    uint64_t Timeout_Us;
+    bool Received;
+    bool Fault;
+    bool Optional;
+};
+
+static bool mock_generic_probe(void *context, Struct_Sys_Health_Device_Sample *sample)
+{
+    const Mock_Generic_Device *dev = (const Mock_Generic_Device *) context;
+    if (dev == nullptr || sample == nullptr)
+    {
+        return false;
+    }
+    sample->Name = dev->Name;
+    sample->Type = dev->Type;
+    sample->Bus = nullptr;
+    sample->Id = dev->Id;
+    sample->Last_Feedback_us = dev->Last_Us;
+    sample->Feedback_Timeout_us = dev->Timeout_Us;
+    sample->Feedback_Received = dev->Received;
+    sample->Enabled = dev->Received;
+    sample->Device_Fault = dev->Fault;
+    sample->Optional = dev->Optional;
+    return true;
+}
+
+static void test_generic_and_optional_devices()
+{
+    // 独立的非电机通用设备测试：校验 Optional=true 辅助设备离线只降级到 WARN 且保留单设备 OFFLINE/FAULT。
+    Mock_Generic_Device vision = {"Vision", HEALTH_DEVICE_COMM, 1U, 0U, 50000U, false, false, true};
+    Mock_Generic_Device rc = {"RC", HEALTH_DEVICE_REMOTE, 2U, now_us, 50000U, true, false, false};
+
+    check(Sys_Health_Register_Device(mock_generic_probe, &vision), "optional non-motor device registers");
+    check(!Sys_Health_Register_Device(mock_generic_probe, &vision), "duplicate generic device registration rejected");
+    check(Sys_Health_Register_Device(mock_generic_probe, &rc), "critical non-motor device registers");
+
+    // 仅看这两个新设备的发布字段、类别与故障标志（其他已注册电机处于离线态，下面通过单设备状态与注销验证）。
+    Sys_Health_Update();
+    Struct_Sys_Health snap = {};
+    check(Sys_Health_GetSnapshot(&snap), "snapshot valid after generic device registration");
+
+    bool found_vision = false;
+    bool found_rc = false;
+    for (uint32_t i = 0; i < snap.Device_Count; ++i)
+    {
+        if (snap.Device[i].Name != nullptr && strcmp(snap.Device[i].Name, "Vision") == 0)
+        {
+            found_vision = snap.Device[i].Type == HEALTH_DEVICE_COMM &&
+                           snap.Device[i].Optional &&
+                           snap.Device[i].Health.State == HEALTH_STARTING;
+        }
+        if (snap.Device[i].Name != nullptr && strcmp(snap.Device[i].Name, "RC") == 0)
+        {
+            found_rc = snap.Device[i].Type == HEALTH_DEVICE_REMOTE &&
+                       !snap.Device[i].Optional &&
+                       snap.Device[i].Health.State == HEALTH_OK;
+        }
+    }
+    check(found_vision && found_rc, "generic non-motor devices report type, optional flag, and initial state");
+
+    // 模拟辅助设备收到帧后自报内部故障（Device_Fault），验证其记入 HEALTH_REASON_DEVICE_FAULT 且仍计为在线。
+    vision.Received = true;
+    vision.Last_Us = now_us;
+    vision.Fault = true;
+    Sys_Health_Update();
+    check(Sys_Health_GetSnapshot(&snap), "snapshot valid after optional device fault");
+    bool vision_faulted = false;
+    for (uint32_t i = 0; i < snap.Device_Count; ++i)
+    {
+        if (snap.Device[i].Name != nullptr && strcmp(snap.Device[i].Name, "Vision") == 0)
+        {
+            vision_faulted = snap.Device[i].Health.State == HEALTH_FAULT &&
+                             (snap.Device[i].Health.Reason & HEALTH_REASON_DEVICE_FAULT) != 0U;
+        }
+    }
+    check(vision_faulted, "generic device fault reports HEALTH_REASON_DEVICE_FAULT");
+
+    check(Sys_Health_Unregister_Device(mock_generic_probe, &vision) &&
+          Sys_Health_Unregister_Device(mock_generic_probe, &rc) &&
+          !Sys_Health_Unregister_Device(mock_generic_probe, &rc),
+          "generic devices unregister cleanly");
 }
 
 static void dm_initial_mode()
@@ -332,6 +422,7 @@ int main(int argc, char **argv)
         test_qdrive();
         test_dm();
         test_dji_subnormal_spindown_and_health_hysteresis();
+        test_generic_and_optional_devices();
     }
     else if (argc == 2 && strcmp(argv[1], "--strict-402") == 0) { dm_initial_mode(); }
     else if (argc == 2 && strcmp(argv[1], "--strict-403") == 0) { dji_single_outer_loop(); }

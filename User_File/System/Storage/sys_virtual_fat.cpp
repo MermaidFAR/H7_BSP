@@ -49,10 +49,10 @@ static size_t Format_Health(char *buf)
     int used = snprintf(buf, Cluster,
         "Health ABI v%u state=%u safe=%u\nVoltage=%u.%03u V\n"
         "IMU state=%u reason=0x%08lx\nFlash state=%u reason=0x%08lx\n"
-        "Motors online=%u offline=%u\nWCET (us) Last Avg Max Overrun\n",
+        "Devices online=%u offline=%u\nWCET (us) Last Avg Max Overrun\n",
         (unsigned) h.ABI_Version, (unsigned) h.Overall_State, (unsigned) h.Safe_To_Run, mv / 1000, mv % 1000,
         (unsigned) h.IMU.State, (unsigned long) h.IMU.Reason, (unsigned) h.Flash.State,
-        (unsigned long) h.Flash.Reason, (unsigned) h.Online_Motor_Count, (unsigned) h.Offline_Motor_Count);
+        (unsigned long) h.Flash.Reason, (unsigned) h.Online_Device_Count, (unsigned) h.Offline_Device_Count);
     for (unsigned i = 0; i < SYS_PROFILE_MAX_SLOTS; ++i)
     {
         if (used < 0 || (unsigned) used >= Cluster)

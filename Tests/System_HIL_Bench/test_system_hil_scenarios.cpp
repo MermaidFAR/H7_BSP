@@ -58,26 +58,26 @@ Struct_Sys_Health snapshot()
     return state;
 }
 
-const Struct_Sys_Health_Motor &find_motor(const Struct_Sys_Health &s, FDCAN_HandleTypeDef *bus, unsigned id)
+const Struct_Sys_Health_Device &find_device(const Struct_Sys_Health &s, const void *bus, unsigned id)
 {
-    for (unsigned i = 0; i < s.Motor_Count; ++i)
-        if (s.Motor[i].Bus == bus && s.Motor[i].Feedback_Id == id)
-            return s.Motor[i];
-    throw std::runtime_error("在当前健康快照中未找到指定电机。");
+    for (unsigned i = 0; i < s.Device_Count; ++i)
+        if (s.Device[i].Bus == bus && s.Device[i].Id == id)
+            return s.Device[i];
+    throw std::runtime_error("在当前健康快照中未找到指定设备。");
 }
 
 void test_cruise(VirtualRobotRig &rig, Report &r)
 {
     auto state = snapshot();
-    r.metric("online_before_feedback", state.Online_Motor_Count);
+    r.metric("online_before_feedback", state.Online_Device_Count);
     r.check(!state.Safe_To_Run && !Sys_Health_Is_Safe() && state.Overall_State == HEALTH_STARTING &&
-            state.Motor_Count == 8 && state.Online_Motor_Count == 0 && state.Offline_Motor_Count == 0,
+            state.Device_Count == 8 && state.Online_Device_Count == 0 && state.Offline_Device_Count == 0,
             "等待首帧时已登记八台电机，在线数和离线数均为零，运动许可关闭。");
     int bus_counts[3] = {};
     bool probes = true;
-    for (unsigned i = 0; i < state.Motor_Count; ++i)
+    for (unsigned i = 0; i < state.Device_Count; ++i)
     {
-        const auto &m = state.Motor[i];
+        const auto &m = state.Device[i];
         if (!m.Name)
         {
             probes = false;
@@ -86,22 +86,23 @@ void test_cruise(VirtualRobotRig &rig, Report &r)
         if (m.Bus == &hfdcan1 && std::string(m.Name) == "DJI") ++bus_counts[0];
         else if (m.Bus == &hfdcan2 && std::string(m.Name) == "DM") ++bus_counts[1];
         else if (m.Bus == &hfdcan3 && std::string(m.Name) == "QD4310") ++bus_counts[2];
-        probes = probes && m.Health.State == HEALTH_STARTING && (m.Health.Reason & HEALTH_REASON_NO_DATA);
+        probes = probes && m.Type == HEALTH_DEVICE_MOTOR && !m.Optional &&
+                 m.Health.State == HEALTH_STARTING && (m.Health.Reason & HEALTH_REASON_NO_DATA);
     }
     r.check(probes && bus_counts[0] == 4 && bus_counts[1] == 2 && bus_counts[2] == 2,
             "三路总线分别登记了四台 DJI、两台达妙和两台 QDrive，每台都在等待自己的首帧。");
     rig.feedback_enabled[4] = false;
     step_ms(rig, SYS_HEALTH_PERIOD_MS);
     state = snapshot();
-    r.metric("online_before_last_motor", state.Online_Motor_Count);
-    r.check(state.Online_Motor_Count == 7 && state.Offline_Motor_Count == 0 &&
-            find_motor(state, &hfdcan2, 0x11).Health.State == HEALTH_STARTING && !Sys_Health_Is_Safe(),
+    r.metric("online_before_last_motor", state.Online_Device_Count);
+    r.check(state.Online_Device_Count == 7 && state.Offline_Device_Count == 0 &&
+            find_device(state, &hfdcan2, 0x11).Health.State == HEALTH_STARTING && !Sys_Health_Is_Safe(),
             "七台电机收到首帧时，最后一台仍在启动等待，整车继续禁止运动。");
     rig.feedback_enabled[4] = true;
     step_ms(rig, SYS_HEALTH_PERIOD_MS);
     state = snapshot();
     r.check(state.Safe_To_Run && Sys_Health_Is_Safe() && state.Overall_State == HEALTH_OK &&
-            state.Online_Motor_Count == 8, "八台电机反馈齐备后，健康巡检放行整车。");
+            state.Online_Device_Count == 8, "八台电机反馈齐备后，健康巡检放行整车。");
     const std::array<RigCommand, 3> commands{{
         {SpinMode_GIMBAL_FOLLOW, 1.1f, 0.2f, 0.45f, 0.35f, 80.0f},
         {SpinMode_GIMBAL_LOCK, 0.2f, -0.05f, 4.0f, -0.27f, 80.0f},
@@ -120,7 +121,7 @@ void test_cruise(VirtualRobotRig &rig, Report &r)
         rig.command = c;
         rig.step();
         state = snapshot();
-        healthy = healthy && state.Online_Motor_Count == 8 && state.Overall_State == HEALTH_OK && Sys_Health_Is_Safe();
+        healthy = healthy && state.Online_Device_Count == 8 && state.Overall_State == HEALTH_OK && Sys_Health_Is_Safe();
         const double x = std::cos(double(c.theta)) * c.vx - std::sin(double(c.theta)) * c.vy;
         const double y = std::sin(double(c.theta)) * c.vx + std::cos(double(c.theta)) * c.vy;
         max_xy_error = std::max({max_xy_error, std::abs(x-rig.spin_output.x), std::abs(y-rig.spin_output.y)});
@@ -159,7 +160,7 @@ void test_cruise(VirtualRobotRig &rig, Report &r)
     r.metric("control_steps", 2000);
     r.metric("elapsed_ms", (hil_hal::now_us()-start)/1000.0);
     r.metric("health_inspections", state.Update_Count-start_checks);
-    r.metric("online_at_end", state.Online_Motor_Count);
+    r.metric("online_at_end", state.Online_Device_Count);
     r.metric("max_translation_error_m_s", max_xy_error);
     r.metric("max_yaw_error_rad_s", max_yaw_error);
     r.metric("max_forward_error_rad_s", max_forward_error);
@@ -181,7 +182,7 @@ void test_disconnect(VirtualRobotRig &rig, Report &r)
 {
     step_ms(rig, SYS_HEALTH_PERIOD_MS);
     step_ms(rig, 500);
-    r.check(Sys_Health_Is_Safe() && snapshot().Online_Motor_Count == 8, "断线前整车已稳定运行半秒。");
+    r.check(Sys_Health_Is_Safe() && snapshot().Online_Device_Count == 8, "断线前整车已稳定运行半秒。");
     rig.feedback_enabled[4] = false;
     const auto last_frame = hil_hal::now_us();
     const unsigned timeout = DM_MOTOR_DEFAULT_FEEDBACK_TIMEOUT_MS;
@@ -193,14 +194,14 @@ void test_disconnect(VirtualRobotRig &rig, Report &r)
         ++delay;
     }
     auto state = snapshot();
-    const auto &lost = find_motor(state, &hfdcan2, 0x11);
+    const auto &lost = find_device(state, &hfdcan2, 0x11);
     r.metric("feedback_timeout_ms", timeout);
     r.metric("last_feedback_ms", last_frame / 1000.0);
     r.metric("trip_delay_ms", delay);
     r.metric("offline_sample_age_ms", lost.Health.Data_Age_ms);
     r.metric("trip_at_ms", hil_hal::now_us()/1000.0);
     r.check(!Sys_Health_Is_Safe() && delay > timeout && delay <= deadline &&
-            state.Online_Motor_Count == 7 && state.Offline_Motor_Count == 1 &&
+            state.Online_Device_Count == 7 && state.Offline_Device_Count == 1 &&
             lost.Health.Data_Age_ms == delay && lost.Health.State == HEALTH_OFFLINE && (lost.Health.Reason & HEALTH_REASON_STALE),
             "断线仅影响目标达妙电机，超时后一个巡检周期内撤销运动许可。");
     unsigned safe_outputs = 0;
@@ -218,11 +219,11 @@ void test_disconnect(VirtualRobotRig &rig, Report &r)
     step_ms(rig, SYS_HEALTH_PERIOD_MS-1);
     state = snapshot();
     const bool first_held = !Sys_Health_Is_Safe() &&
-        (find_motor(state, &hfdcan2, 0x11).Health.Reason & HEALTH_REASON_RECOVERING);
+        (find_device(state, &hfdcan2, 0x11).Health.Reason & HEALTH_REASON_RECOVERING);
     r.check(first_held, "孤立反馈帧经过第一次恢复巡检后，联锁仍保持关闭。");
     step_ms(rig, SYS_HEALTH_PERIOD_MS);
     state = snapshot();
-    const auto &after_pulse = find_motor(state, &hfdcan2, 0x11);
+    const auto &after_pulse = find_device(state, &hfdcan2, 0x11);
     const bool pulse_rearmed = Sys_Health_Is_Safe();
     const auto decision = hil_hal::now_us();
     // 同总线另一台电机每毫秒发送一帧，减去它的帧数得到故障节点的实际接收量。
@@ -246,7 +247,7 @@ void test_disconnect(VirtualRobotRig &rig, Report &r)
     }
     r.metric("single_frame_open_window_ms", open_ticks);
     r.metric("post_pulse_check_at_ms", hil_hal::now_us()/1000.0);
-    r.check(!Sys_Health_Is_Safe() && snapshot().Offline_Motor_Count == 1, "孤立帧过期后，健康服务报告该节点离线。");
+    r.check(!Sys_Health_Is_Safe() && snapshot().Offline_Device_Count == 1, "孤立帧过期后，健康服务报告该节点离线。");
     if (pulse_frames == 1 && first_held && pulse_rearmed)
     {
         r.findings.emplace_back(json::object{
@@ -301,13 +302,13 @@ void test_brownout(VirtualRobotRig &rig, Report &r)
     r.metric("brownout_trip_ms", trip);
     r.metric("brownout_voltage_v", state.Power_Voltage_V);
     r.metric("brownout_reason_bits", state.Power.Reason);
-    r.metric("online_during_brownout", state.Online_Motor_Count);
+    r.metric("online_during_brownout", state.Online_Device_Count);
     r.check(!Sys_Health_Is_Safe() && state.Power.State == HEALTH_FAULT &&
             state.Power.Reason == HEALTH_REASON_UNDERVOLTAGE && std::abs(state.Power_Voltage_V-17.2f) < 0.001f,
             "供电降至十七点二伏后，电源项准确报告欠压，运动许可关闭。");
-    bool motor_ok = state.Motor_Count == 8 && state.Online_Motor_Count == 8;
-    for (unsigned i = 0; i < state.Motor_Count; ++i)
-        motor_ok = motor_ok && state.Motor[i].Health.State == HEALTH_OK && state.Motor[i].Health.Reason == 0;
+    bool motor_ok = state.Device_Count == 8 && state.Online_Device_Count == 8;
+    for (unsigned i = 0; i < state.Device_Count; ++i)
+        motor_ok = motor_ok && state.Device[i].Health.State == HEALTH_OK && state.Device[i].Health.Reason == 0;
     r.check(motor_ok && state.IMU.State == HEALTH_OK, "欠压期间八条电机反馈链和惯性传感器均保持正常。");
     hil_hal::set_voltage(24.0f);
     const auto count = state.Update_Count;
@@ -328,7 +329,7 @@ void test_brownout(VirtualRobotRig &rig, Report &r)
     step_ms(rig, SYS_HEALTH_IMU_TIMEOUT_MS + SYS_HEALTH_PERIOD_MS);
     state = snapshot();
     r.check(state.Power.Reason == HEALTH_REASON_UNDERVOLTAGE && (state.IMU.Reason & HEALTH_REASON_STALE) &&
-            state.IMU.State == HEALTH_OFFLINE && state.Online_Motor_Count == 8 && !Sys_Health_Is_Safe(),
+            state.IMU.State == HEALTH_OFFLINE && state.Online_Device_Count == 8 && !Sys_Health_Is_Safe(),
             "叠加惯性传感器失联后，两个故障分别出现在对应设备项，电机在线数仍为八。");
     hil_hal::set_voltage(24.0f);
     step_ms(rig, SYS_HEALTH_RECOVERY_CHECKS*SYS_HEALTH_PERIOD_MS);
@@ -344,7 +345,7 @@ void test_brownout(VirtualRobotRig &rig, Report &r)
     step_ms(rig, SYS_HEALTH_PERIOD_MS);
     state = snapshot();
     r.check((state.Power.Reason & HEALTH_REASON_ADC) && !(state.Power.Reason & HEALTH_REASON_UNDERVOLTAGE) &&
-            !Sys_Health_Is_Safe() && state.Online_Motor_Count == 8, "运行中断开 ADC 会单独报告采样故障。");
+            !Sys_Health_Is_Safe() && state.Online_Device_Count == 8, "运行中断开 ADC 会单独报告采样故障。");
     hil_hal::set_adc_valid(true);
     step_ms(rig, SYS_HEALTH_RECOVERY_CHECKS*SYS_HEALTH_PERIOD_MS);
     r.check(Sys_Health_Is_Safe() && snapshot().Overall_State == HEALTH_OK, "ADC 恢复后，整车回到正常状态。");
@@ -516,11 +517,11 @@ void test_profile_and_fault(VirtualRobotRig &rig, Report &r)
             "模拟复位后可读取完整异常记录。");
     Sys_Health_Update();
     const Struct_Sys_Health published = snapshot();
-    r.check(published.ABI_Version == 5 && published.ABI_Size == sizeof(published) &&
+    r.check(published.ABI_Version == 6 && published.ABI_Size == sizeof(published) &&
             published.Sequence == published.Sequence_End && !(published.Sequence & 1U) &&
             !std::memcmp(&published.Profile[slot], &stat, sizeof(stat)) &&
             published.Crash_Record_Pending == 1 && published.Crash_Boot_Count == 1 &&
-            Sys_Health_Is_Safe(), "ABI v5 一致发布统计与崩溃状态，保持安全许可。");
+            Sys_Health_Is_Safe(), "ABI v6 一致发布统计与崩溃状态，保持安全许可。");
 
     Sys_Fault_Handle_Exception(0xFFFFFFF1, 0x2001FF80, 3);
     Sys_Fault_Init();
@@ -561,9 +562,47 @@ void test_seqlock(VirtualRobotRig &rig, Report &r)
     r.metric("abi_version", state.ABI_Version);
     r.metric("abi_size_host_bytes", state.ABI_Size);
     r.metric("published_sequence", state.Sequence);
-    r.check(Sys_Health_Is_Safe() && state.ABI_Version == 5 && state.ABI_Version == SYS_HEALTH_ABI_VERSION &&
+    r.check(Sys_Health_Is_Safe() && state.ABI_Version == 6 && state.ABI_Version == SYS_HEALTH_ABI_VERSION &&
             state.ABI_Size == sizeof(Struct_Sys_Health) && state.Sequence == state.Sequence_End &&
             (state.Sequence & 1U) == 0, "健康快照的版本、主机结构体大小和首尾偶数序号一致。");
+
+    // 校验非电机通用设备接入：Optional=true 辅助设备离线只降级到 WARN 且不锁死整车；
+    // Optional=false 安全关键设备离线则立即撤销运动许可。
+    struct AuxDevice { const char *name; Enum_Sys_Health_Device_Type type; uint32_t id; uint64_t last_us; bool rx; bool fault; bool optional; };
+    auto probe = [](void *ctx, Struct_Sys_Health_Device_Sample *out) -> bool {
+        const auto *d = static_cast<const AuxDevice *>(ctx);
+        out->Name = d->name;
+        out->Type = d->type;
+        out->Id = d->id;
+        out->Last_Feedback_us = d->last_us;
+        out->Feedback_Timeout_us = 100000ULL;
+        out->Feedback_Received = d->rx;
+        out->Enabled = d->rx;
+        out->Device_Fault = d->fault;
+        out->Optional = d->optional;
+        return true;
+    };
+    AuxDevice vision{"Vision", HEALTH_DEVICE_COMM, 1U, hil_hal::now_us(), true, false, true};
+    AuxDevice rc{"RC", HEALTH_DEVICE_REMOTE, 2U, hil_hal::now_us(), true, false, false};
+    r.check(Sys_Health_Register_Device(probe, &vision) && Sys_Health_Register_Device(probe, &rc),
+            "通用健康接口可同时登记辅助视觉设备和关键遥控器。");
+    for (int k = 0; k < 3; ++k)
+    {
+        rc.last_us = hil_hal::now_us();
+        step_ms(rig, SYS_HEALTH_PERIOD_MS);
+    }
+    auto aux_state = snapshot();
+    const auto &vision_item = find_device(aux_state, nullptr, 1U);
+    r.check(vision_item.Health.State == HEALTH_OFFLINE && aux_state.Overall_State == HEALTH_WARN &&
+            Sys_Health_Is_Safe(), "辅助设备离线后单设备报离线、整车报警告，但保持安全运动许可。");
+    step_ms(rig, 150);
+    r.check(!Sys_Health_Is_Safe() && find_device(snapshot(), nullptr, 2U).Health.State == HEALTH_OFFLINE,
+            "安全关键的通用遥控器离线后撤销运动许可。");
+    r.check(Sys_Health_Unregister_Device(probe, &vision) && Sys_Health_Unregister_Device(probe, &rc),
+            "注销通用设备后系统可恢复到原状态。");
+    step_ms(rig, SYS_HEALTH_PERIOD_MS);
+    state = snapshot();
+    r.check(Sys_Health_Is_Safe() && state.Overall_State == HEALTH_OK, "注销离线通用设备后整车重新放行。");
     const auto previous_count = state.Update_Count;
     rig.health_updates = false;
     step_ms(rig, SYS_HEALTH_STALE_TIMEOUT_US/1000);

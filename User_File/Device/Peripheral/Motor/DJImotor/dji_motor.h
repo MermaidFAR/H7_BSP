@@ -96,7 +96,7 @@ struct Struct_DJIMotor_Feedback
     uint8_t temperature = 0;                     // 温度，摄氏度；M2006 不提供
 };
 
-struct Struct_Sys_Health_Motor_Sample;
+struct Struct_Sys_Health_Device_Sample;
 
 class Class_DJIMotor
 {
@@ -128,7 +128,7 @@ class Class_DJIMotor
     friend class Class_DJIMotor_Group;
     static void CAN_RxCpltCallback(FDCAN_HandleTypeDef *hfdcan, uint32_t id,
                                    uint8_t *data, uint32_t len, void *context);
-    static bool Health_Probe(void *context, Struct_Sys_Health_Motor_Sample *sample);
+    static bool Health_Probe(void *context, Struct_Sys_Health_Device_Sample *sample);
     static void PID_Init(Class_PID *pid, const PID_InitTypeDef *config);
     bool Check_Feedback_Timeout();
     void Clear_Command();

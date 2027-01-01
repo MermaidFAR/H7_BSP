@@ -19,13 +19,13 @@
 
 ### Health 发布有时间边界的整车快照
 
-`StatusTask` 是 `Sys_Health_Init()` 和 `Sys_Health_Update()` 的调用者。它按 `SYS_HEALTH_PERIOD_MS` 的 50 ms 周期采集初始化错误、IMU、供电、Flash 和注册电机，随后发布 `Struct_Sys_Health`。快照保留采样时间、状态和原因。例如，IMU 同时看样本时间与诊断发布时间，取较早者计算龄期；一批新的 SPI 恢复或丢样计数通过相邻两次采集的差异触发告警。供电必须有有效的新采样，低于默认 `SYS_HEALTH_MIN_POWER_V` 的 `18.0f` 会进入故障状态。[健康接口与阈值](../../User_File/System/Health/sys_health.h) · [采集与发布](../../User_File/System/Health/sys_health.cpp)
+`StatusTask` 是 `Sys_Health_Init()` 和 `Sys_Health_Update()` 的调用者。它按 `SYS_HEALTH_PERIOD_MS` 的 50 ms 周期采集初始化错误、IMU、供电、Flash 和所有已注册设备，随后发布 `Struct_Sys_Health`。快照保留采样时间、状态和原因。例如，IMU 同时看样本时间与诊断发布时间，取较早者计算龄期；一批新的 SPI 恢复或丢样计数通过相邻两次采集的差异触发告警。供电必须有有效的新采样，低于默认 `SYS_HEALTH_MIN_POWER_V` 的 `18.0f` 会进入故障状态。[健康接口与阈值](../../User_File/System/Health/sys_health.h) · [采集与发布](../../User_File/System/Health/sys_health.cpp)
 
 **任务读取。** 调用 `bool Sys_Health_GetSnapshot(Struct_Sys_Health *snapshot);` 并检查返回值。函数在短临界区内复制，再检查 ABI 版本、结构大小、首尾序号及奇偶性。控制任务只需要运动许可时，直接调用 `bool Sys_Health_Is_Safe(void);`。发布端仅在电源为 `HEALTH_OK` 且总体为 `HEALTH_OK` 或 `HEALTH_WARN` 时置位 `Safe_To_Run`。读取端还会核对时间戳方向与 `SYS_HEALTH_STALE_TIMEOUT_US`，当前为六个健康周期，即 300 ms。调试器停住健康任务后，旧许可也会过期。
 
-**外部调试器读取。** `SYS_HEALTH_ABI_VERSION` 当前为 5。先读 `Sequence`；若为奇数，说明写者正准备或正在复制。首值为偶数时读取结构，核对 `ABI_Version`、`ABI_Size` 和 `Sequence_End`，最后重读 `Sequence`。三个序号必须相等且为偶数，整份快照才属于同一次发布。写者先发布奇数，复制数据后先将尾序号置为偶数，最后提交首序号。在多次探针读取之间跨过更新周期时，应丢弃整个样本重读，否则电机计数和设备状态可能来自不同批次。
+**外部调试器读取。** `SYS_HEALTH_ABI_VERSION` 当前为 6。先读 `Sequence`；若为奇数，说明写者正准备或正在复制。首值为偶数时读取结构，核对 `ABI_Version`、`ABI_Size` 和 `Sequence_End`，最后重读 `Sequence`。三个序号必须相等且为偶数，整份快照才属于同一次发布。写者先发布奇数，复制数据后先将尾序号置为偶数，最后提交首序号。在多次探针读取之间跨过更新周期时，应丢弃整个样本重读，否则设备计数和单设备状态可能来自不同批次。
 
-**电机探针。** 注册入口为 `bool Sys_Health_Register_Motor(Sys_Health_Motor_Probe_t probe, void *context);`。默认 `SYS_HEALTH_MAX_MOTORS` 为 40。返回失败的情形包括空回调、同一回调和上下文重复、注册槽已满。DJI、DM、QD4310 的初始化函数已经注册探针；后续 CAN 回调注册失败时会撤回探针。自有驱动可沿用这个顺序。实例与 `Name` 字符串必须在采集期间保持有效。探针在健康任务中填充 `Struct_Sys_Health_Motor_Sample`，报告总线、反馈 ID、最新反馈时刻、超时阈值和驱动状态。返回 false 时该实例本周期跳过；真正登记的设备若一直没有首帧，应保留有效探针并以 `Feedback_Received` 表达等待，才能在启动窗口结束后报告离线。[三类电机的接入说明](devices.md)
+**通用设备探针。** 注册入口统一为 `bool Sys_Health_Register_Device(Sys_Health_Device_Probe_t probe, void *context);`，电机、遥控器、视觉上位机、传感器与电源外设共用同一套接口。默认 `SYS_HEALTH_MAX_DEVICES` 为 48。返回失败的情形包括空回调、同一回调和上下文重复、注册槽已满。DJI、DM、QD4310 的初始化函数已经注册探针（类别 `HEALTH_DEVICE_MOTOR`）；后续 CAN 回调注册失败时会撤回探针。自有驱动与外设可沿用同一契约。实例与 `Name` 字符串必须在采集期间保持有效。探针在健康任务中填充 `Struct_Sys_Health_Device_Sample`，报告名称、类别、可选总线句柄、设备 ID、最新反馈时刻、超时阈值、自报故障以及 `Optional` 标志（默认 `false` 为安全关键设备；显式置 `true` 时，离线或故障仅使整车降级至 `HEALTH_WARN` 而不阻断 `Safe_To_Run`）。返回 false 时该实例本周期跳过；真正登记的设备若一直没有首帧，应保留有效探针并以 `Feedback_Received` 表达等待，才能在启动窗口结束后报告离线。[三类电机的接入说明](devices.md)
 
 ### Profile 记录任务执行时间
 
@@ -55,7 +55,7 @@ CherryUSB 默认启用。按住 Key 上电，或在运动许可关闭后执行 `
 
 | 命令 | 参数或用途 |
 | --- | --- |
-| `health` | ABI v5 健康快照与全部 8 个计时槽 |
+| `health` | ABI v6 健康快照与全部 8 个计时槽 |
 | `profile` | `show` 读取当前统计，`reset` 清零 |
 | `param` | `list`、`get <key>`、`set <key> <val>`、`save`、`reset` |
 | `imu` | `status` 查看姿态，`calib` 查看标定和安装矩阵 |

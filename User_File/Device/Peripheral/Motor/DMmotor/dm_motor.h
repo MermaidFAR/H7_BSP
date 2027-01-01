@@ -33,7 +33,7 @@ struct Struct_DMMotor_Feedback
     float rotor_temperature = 0.0f; // 转子温度，摄氏度
 };
 
-struct Struct_Sys_Health_Motor_Sample;
+struct Struct_Sys_Health_Device_Sample;
 
 class Class_DMMotor
 {
@@ -82,7 +82,7 @@ class Class_DMMotor
                                  uint8_t *data,
                                  uint32_t len,
                                  void *context);
-    static bool Health_Probe(void *context, Struct_Sys_Health_Motor_Sample *sample);
+    static bool Health_Probe(void *context, Struct_Sys_Health_Device_Sample *sample);
     bool SendModeCommand(uint8_t command);
     void DiscardMotion();
     void Publish(const Struct_CAN_Tx_Msg &message);

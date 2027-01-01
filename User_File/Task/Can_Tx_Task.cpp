@@ -1,6 +1,6 @@
 /**
  * @file    Can_Tx_Task.cpp
- * @brief   CAN 发送任务骨架
+ * @brief   板级驱动后台任务（一般无需修改）：FDCAN 异步与周期发送任务
  * @author  zzm
  * @version 1.0
  * @date    2026-05-16

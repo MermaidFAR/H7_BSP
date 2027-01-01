@@ -83,7 +83,7 @@
 
 ## DJImotor · 按物理控制帧划分发送所有者
 
-`Class_DJIMotor` 接入 M2006、M3508 与 GM6020，配置对象确定 FDCAN、反馈来源、控制回路和限幅。实例成功初始化时登记接收回调和 `Sys_Health_Register_Motor` 探针。几个电机可能共用一个控制帧，整组计算和统一发布应遵循组的所有权约定，防止不同调用者互相覆盖槽位。具体型号、参数、组初始化与控制接口见[DJI 电机驱动说明](../../User_File/Device/Peripheral/Motor/DJImotor/dji_motor.md)。
+`Class_DJIMotor` 接入 M2006、M3508 与 GM6020，配置对象确定 FDCAN、反馈来源、控制回路和限幅。实例成功初始化时登记接收回调和 `Sys_Health_Register_Device` 探针。几个电机可能共用一个控制帧，整组计算和统一发布应遵循组的所有权约定，防止不同调用者互相覆盖槽位。具体型号、参数、组初始化与控制接口见[DJI 电机驱动说明](../../User_File/Device/Peripheral/Motor/DJImotor/dji_motor.md)。
 
 ## DMmotor · 核对本机映射与设备模式
 

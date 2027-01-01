@@ -29,26 +29,27 @@ struct Health_Tracking
     uint8_t Recovery_Count;
 };
 
-struct Health_Motor_Tracking
+struct Health_Device_Tracking
 {
     Health_Tracking Link;
     const char *Name;
-    FDCAN_HandleTypeDef *Bus;
-    uint32_t Feedback_Id;
+    const void *Bus;
+    uint32_t Id;
+    Enum_Sys_Health_Device_Type Type;
     bool Feedback_Received;
 };
 
-struct Health_Motor_Probe_Entry
+struct Health_Device_Probe_Entry
 {
-    Sys_Health_Motor_Probe_t Probe;
+    Sys_Health_Device_Probe_t Probe;
     void *Context;
 };
 
 static Struct_Sys_Health Health_Next;
 static Health_Tracking Health_IMU;
 static Health_Tracking Health_Power;
-static Health_Motor_Tracking Health_Motors[SYS_HEALTH_MAX_MOTORS];
-static Health_Motor_Probe_Entry Health_Motor_Probes[SYS_HEALTH_MAX_MOTORS];
+static Health_Device_Tracking Health_Devices[SYS_HEALTH_MAX_DEVICES];
+static Health_Device_Probe_Entry Health_Device_Probes[SYS_HEALTH_MAX_DEVICES];
 static uint32_t Previous_IMU_Counters[9];
 static bool Previous_IMU_Valid;
 
@@ -290,18 +291,19 @@ static void Health_Update_Power(void)
     Health_Next.Power = Health_Power.Item;
 }
 
-static void Health_Add_Motor(uint8_t slot, const Struct_Sys_Health_Motor_Sample *sample)
+static void Health_Add_Device(uint8_t slot, const Struct_Sys_Health_Device_Sample *sample)
 {
-    // 用固定注册槽保存历史，发布时压紧有效电机，避免新增电机导致已有历史错位。
-    Health_Motor_Tracking *tracking = &Health_Motors[slot];
+    // 用固定注册槽保存历史，发布时压紧有效设备，避免新增设备导致已有历史错位。
+    Health_Device_Tracking *tracking = &Health_Devices[slot];
     if (tracking->Name != sample->Name || tracking->Bus != sample->Bus ||
-        tracking->Feedback_Id != sample->Feedback_Id ||
+        tracking->Id != sample->Id || tracking->Type != sample->Type ||
         (tracking->Feedback_Received && !sample->Feedback_Received))
     {
         tracking->Link = {};
         tracking->Name = sample->Name;
         tracking->Bus = sample->Bus;
-        tracking->Feedback_Id = sample->Feedback_Id;
+        tracking->Id = sample->Id;
+        tracking->Type = sample->Type;
     }
     tracking->Feedback_Received = sample->Feedback_Received;
     const uint64_t now_us = SYS_Timestamp_Get_Microsecond();
@@ -312,78 +314,91 @@ static void Health_Add_Motor(uint8_t slot, const Struct_Sys_Health_Motor_Sample 
     Enum_Sys_Health_State state = Health_Data_State(&tracking->Link, sample->Feedback_Received,
                                                     sample->Last_Feedback_us,
                                                     sample->Feedback_Timeout_us, now_us, &reason);
-    if (state == HEALTH_OK && sample->Drive_Fault)
+    if (state == HEALTH_OK && sample->Device_Fault)
     {
-        reason |= HEALTH_REASON_MOTOR_FAULT;
+        reason |= HEALTH_REASON_DEVICE_FAULT;
         state = HEALTH_FAULT;
     }
     Health_Set_State(&tracking->Link, state, reason,
                      sample->Feedback_Received ? sample->Last_Feedback_us : 0U);
 
-    Struct_Sys_Health_Motor *out = &Health_Next.Motor[Health_Next.Motor_Count++];
+    Struct_Sys_Health_Device *out = &Health_Next.Device[Health_Next.Device_Count++];
     out->Health = tracking->Link.Item;
     out->Name = sample->Name;
     out->Bus = sample->Bus;
-    out->Feedback_Id = sample->Feedback_Id;
+    out->Id = sample->Id;
+    out->Type = sample->Type;
     out->Enabled = sample->Enabled;
+    out->Optional = sample->Optional;
 
-    // 在线/离线计数与滞回后的发布状态保持一致；仅驱动器故障但链路正常时仍计入在线。
+    // 在线/离线计数与滞回后的发布状态保持一致；仅设备自报故障但链路正常时仍计入在线。
     const Enum_Sys_Health_State published_state = out->Health.State;
     const uint32_t link_loss_mask = HEALTH_REASON_NO_DATA | HEALTH_REASON_STALE | HEALTH_REASON_TIMESTAMP;
-    const bool drive_fault_while_online =
+    const bool device_fault_while_online =
         published_state == HEALTH_FAULT &&
-        (out->Health.Reason & HEALTH_REASON_MOTOR_FAULT) != 0U &&
+        (out->Health.Reason & HEALTH_REASON_DEVICE_FAULT) != 0U &&
         (out->Health.Reason & link_loss_mask) == 0U;
-    if (published_state == HEALTH_OK || published_state == HEALTH_WARN || drive_fault_while_online)
+    if (published_state == HEALTH_OK || published_state == HEALTH_WARN || device_fault_while_online)
     {
-        Health_Next.Online_Motor_Count++;
+        Health_Next.Online_Device_Count++;
     }
     else if (published_state >= HEALTH_OFFLINE)
     {
-        Health_Next.Offline_Motor_Count++;
+        Health_Next.Offline_Device_Count++;
     }
 
-    Health_Next.Overall_State = Health_Worse_State(Health_Next.Overall_State, published_state);
+    if (sample->Optional)
+    {
+        if (published_state == HEALTH_WARN || published_state == HEALTH_OFFLINE ||
+            published_state == HEALTH_FAULT || published_state == HEALTH_UNINIT)
+        {
+            Health_Next.Overall_State = Health_Worse_State(Health_Next.Overall_State, HEALTH_WARN);
+        }
+    }
+    else
+    {
+        Health_Next.Overall_State = Health_Worse_State(Health_Next.Overall_State, published_state);
+    }
 }
 
-static void Health_Update_Motors(void)
+static void Health_Update_Devices(void)
 {
-    const uint32_t previous_count = Health_Next.Motor_Count;
-    Health_Next.Motor_Count = 0;
-    Health_Next.Online_Motor_Count = 0;
-    Health_Next.Offline_Motor_Count = 0;
+    const uint32_t previous_count = Health_Next.Device_Count;
+    Health_Next.Device_Count = 0;
+    Health_Next.Online_Device_Count = 0;
+    Health_Next.Offline_Device_Count = 0;
 
-    for (uint32_t i = 0; i < SYS_HEALTH_MAX_MOTORS; i++)
+    for (uint32_t i = 0; i < SYS_HEALTH_MAX_DEVICES; i++)
     {
         const uint32_t primask = SYS_Enter_Critical();
-        const Sys_Health_Motor_Probe_t probe = Health_Motor_Probes[i].Probe;
-        void *const context = Health_Motor_Probes[i].Context;
+        const Sys_Health_Device_Probe_t probe = Health_Device_Probes[i].Probe;
+        void *const context = Health_Device_Probes[i].Context;
         SYS_Exit_Critical(primask);
 
         if (probe == nullptr)
         {
-            Health_Motors[i] = {};
+            Health_Devices[i] = {};
             continue;
         }
 
-        Struct_Sys_Health_Motor_Sample sample = {};
+        Struct_Sys_Health_Device_Sample sample = {};
         if (probe(context, &sample))
         {
-            Health_Add_Motor((uint8_t) i, &sample);
+            Health_Add_Device((uint8_t) i, &sample);
         }
         else
         {
-            Health_Motors[i] = {};
+            Health_Devices[i] = {};
         }
     }
 
-    for (uint32_t i = Health_Next.Motor_Count; i < previous_count; i++)
+    for (uint32_t i = Health_Next.Device_Count; i < previous_count; i++)
     {
-        Health_Next.Motor[i] = {};
+        Health_Next.Device[i] = {};
     }
 }
 
-bool Sys_Health_Register_Motor(Sys_Health_Motor_Probe_t probe, void *context)
+bool Sys_Health_Register_Device(Sys_Health_Device_Probe_t probe, void *context)
 {
     if (probe == nullptr)
     {
@@ -392,14 +407,14 @@ bool Sys_Health_Register_Motor(Sys_Health_Motor_Probe_t probe, void *context)
 
     const uint32_t primask = SYS_Enter_Critical();
     int free_index = -1;
-    for (uint32_t i = 0; i < SYS_HEALTH_MAX_MOTORS; i++)
+    for (uint32_t i = 0; i < SYS_HEALTH_MAX_DEVICES; i++)
     {
-        if (Health_Motor_Probes[i].Probe == probe && Health_Motor_Probes[i].Context == context)
+        if (Health_Device_Probes[i].Probe == probe && Health_Device_Probes[i].Context == context)
         {
             SYS_Exit_Critical(primask);
             return false;
         }
-        if (Health_Motor_Probes[i].Probe == nullptr && free_index < 0)
+        if (Health_Device_Probes[i].Probe == nullptr && free_index < 0)
         {
             free_index = (int) i;
         }
@@ -410,14 +425,14 @@ bool Sys_Health_Register_Motor(Sys_Health_Motor_Probe_t probe, void *context)
         return false;
     }
 
-    Health_Motor_Probes[free_index].Context = context;
+    Health_Device_Probes[free_index].Context = context;
     __DMB();
-    Health_Motor_Probes[free_index].Probe = probe;
+    Health_Device_Probes[free_index].Probe = probe;
     SYS_Exit_Critical(primask);
     return true;
 }
 
-bool Sys_Health_Unregister_Motor(Sys_Health_Motor_Probe_t probe, void *context)
+bool Sys_Health_Unregister_Device(Sys_Health_Device_Probe_t probe, void *context)
 {
     if (probe == nullptr)
     {
@@ -425,12 +440,12 @@ bool Sys_Health_Unregister_Motor(Sys_Health_Motor_Probe_t probe, void *context)
     }
 
     const uint32_t primask = SYS_Enter_Critical();
-    for (uint32_t i = 0; i < SYS_HEALTH_MAX_MOTORS; i++)
+    for (uint32_t i = 0; i < SYS_HEALTH_MAX_DEVICES; i++)
     {
-        if (Health_Motor_Probes[i].Probe == probe && Health_Motor_Probes[i].Context == context)
+        if (Health_Device_Probes[i].Probe == probe && Health_Device_Probes[i].Context == context)
         {
-            Health_Motor_Probes[i].Probe = nullptr;
-            Health_Motor_Probes[i].Context = nullptr;
+            Health_Device_Probes[i].Probe = nullptr;
+            Health_Device_Probes[i].Context = nullptr;
             SYS_Exit_Critical(primask);
             return true;
         }
@@ -446,7 +461,7 @@ void Sys_Health_Init(void)
     Health_Next.ABI_Size = sizeof(Struct_Sys_Health);
     Health_IMU = {};
     Health_Power = {};
-    memset(Health_Motors, 0, sizeof(Health_Motors));
+    memset(Health_Devices, 0, sizeof(Health_Devices));
     Previous_IMU_Valid = false;
     Health_Update_Board_Init();
     Health_Next.Overall_State = Health_Board_State();
@@ -460,7 +475,7 @@ void Sys_Health_Update(void)
     Health_Update_IMU();
     Health_Update_Power();
     Health_Next.Overall_State = Health_Board_State();
-    Health_Update_Motors();
+    Health_Update_Devices();
     // 电源必须正常。其他设备处于可恢复告警时仍允许控制任务运行。
     Health_Next.Safe_To_Run = Health_Next.Power.State == HEALTH_OK &&
                               (Health_Next.Overall_State == HEALTH_OK ||

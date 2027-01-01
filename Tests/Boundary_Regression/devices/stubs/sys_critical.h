@@ -3,6 +3,10 @@
 
 #include <stdint.h>
 
+#ifndef __DMB
+#define __DMB() ((void) 0)
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif

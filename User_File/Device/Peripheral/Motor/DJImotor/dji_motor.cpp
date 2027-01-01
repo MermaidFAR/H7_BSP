@@ -243,13 +243,13 @@ bool Class_DJIMotor::Init(const Struct_DJIMotor_Init_Config &config)
     PID_Init(&speed_pid, &config.speed_pid);
     PID_Init(&angle_pid, &config.angle_pid);
 
-    if (!Sys_Health_Register_Motor(Health_Probe, this))
+    if (!Sys_Health_Register_Device(Health_Probe, this))
     {
         return false;
     }
     if (!BSP_CAN_RegisterCallback(resolved_rx_id, config.hfdcan, CAN_RxCpltCallback, this))
     {
-        Sys_Health_Unregister_Motor(Health_Probe, this);
+        Sys_Health_Unregister_Device(Health_Probe, this);
         return false;
     }
 
@@ -274,7 +274,7 @@ bool Class_DJIMotor::Init(const Struct_DJIMotor_Init_Config &config)
 }
 
 /** @brief 供健康模块轮询单台实例；不触发超时处理、不修改使能或指令。 */
-bool Class_DJIMotor::Health_Probe(void *context, Struct_Sys_Health_Motor_Sample *sample)
+bool Class_DJIMotor::Health_Probe(void *context, Struct_Sys_Health_Device_Sample *sample)
 {
     const Class_DJIMotor *motor = (const Class_DJIMotor *) context;
     if (motor == nullptr || sample == nullptr)
@@ -286,13 +286,15 @@ bool Class_DJIMotor::Health_Probe(void *context, Struct_Sys_Health_Motor_Sample 
     if (ready)
     {
         sample->Name = "DJI";
+        sample->Type = HEALTH_DEVICE_MOTOR;
         sample->Bus = motor->hfdcan;
-        sample->Feedback_Id = motor->rx_id;
+        sample->Id = motor->rx_id;
         sample->Last_Feedback_us = motor->last_feedback_timestamp_us;
         sample->Feedback_Timeout_us = motor->feedback_timeout_us;
         sample->Feedback_Received = motor->feedback_initialized;
         sample->Enabled = motor->enabled;
-        sample->Drive_Fault = false;
+        sample->Device_Fault = false;
+        sample->Optional = false;
     }
     SYS_Exit_Critical(primask);
     return ready;

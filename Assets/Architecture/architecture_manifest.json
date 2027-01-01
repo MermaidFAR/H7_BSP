@@ -1,5 +1,5 @@
 {
-  "commit": "d6866648021f",
+  "commit": "b8ec5740e776",
   "modules": [
     {
       "id": "Application/PowerControl",
@@ -3079,20 +3079,21 @@
       "header_api": {
         "User_File/System/Health/sys_health.h": {
           "symbols": [
+            "Enum_Sys_Health_Device_Type",
             "Enum_Sys_Health_Reason",
             "Enum_Sys_Health_State",
             "Struct_Sys_Health",
+            "Struct_Sys_Health_Device",
+            "Struct_Sys_Health_Device_Sample",
             "Struct_Sys_Health_Item",
-            "Struct_Sys_Health_Motor",
-            "Struct_Sys_Health_Motor_Sample",
-            "Sys_Health_Motor_Probe_t"
+            "Sys_Health_Device_Probe_t"
           ],
           "signatures": [
             "Enum_Sys_Health_State Sys_Health_Get_Overall_State(void);",
             "bool Sys_Health_GetSnapshot(Struct_Sys_Health *snapshot);",
             "bool Sys_Health_Is_Safe(void);",
-            "bool Sys_Health_Register_Motor(Sys_Health_Motor_Probe_t probe, void *context);",
-            "bool Sys_Health_Unregister_Motor(Sys_Health_Motor_Probe_t probe, void *context);",
+            "bool Sys_Health_Register_Device(Sys_Health_Device_Probe_t probe, void *context);",
+            "bool Sys_Health_Unregister_Device(Sys_Health_Device_Probe_t probe, void *context);",
             "void Sys_Health_Init(void);",
             "void Sys_Health_Set_Buzzer_Mute(bool mute);",
             "void Sys_Health_Update(void);"
@@ -3100,20 +3101,21 @@
         }
       },
       "symbols": [
+        "Enum_Sys_Health_Device_Type",
         "Enum_Sys_Health_Reason",
         "Enum_Sys_Health_State",
         "Struct_Sys_Health",
+        "Struct_Sys_Health_Device",
+        "Struct_Sys_Health_Device_Sample",
         "Struct_Sys_Health_Item",
-        "Struct_Sys_Health_Motor",
-        "Struct_Sys_Health_Motor_Sample",
-        "Sys_Health_Motor_Probe_t"
+        "Sys_Health_Device_Probe_t"
       ],
       "signatures": [
         "Enum_Sys_Health_State Sys_Health_Get_Overall_State(void);",
         "bool Sys_Health_GetSnapshot(Struct_Sys_Health *snapshot);",
         "bool Sys_Health_Is_Safe(void);",
-        "bool Sys_Health_Register_Motor(Sys_Health_Motor_Probe_t probe, void *context);",
-        "bool Sys_Health_Unregister_Motor(Sys_Health_Motor_Probe_t probe, void *context);",
+        "bool Sys_Health_Register_Device(Sys_Health_Device_Probe_t probe, void *context);",
+        "bool Sys_Health_Unregister_Device(Sys_Health_Device_Probe_t probe, void *context);",
         "void Sys_Health_Init(void);",
         "void Sys_Health_Set_Buzzer_Mute(bool mute);",
         "void Sys_Health_Update(void);"
@@ -4774,7 +4776,7 @@
       "evidence": [
         {
           "file": "User_File/System/Health/sys_health.h",
-          "line": 11,
+          "line": 10,
           "include": "sys_profile.h"
         }
       ]
@@ -5203,7 +5205,7 @@
       "evidence": [
         {
           "file": "User_File/Task/Control_Task.cpp",
-          "line": 12,
+          "line": 10,
           "include": "sys_health.h"
         }
       ]
@@ -5214,7 +5216,7 @@
       "evidence": [
         {
           "file": "User_File/Task/Control_Task.cpp",
-          "line": 8,
+          "line": 11,
           "include": "sys_profile.h"
         }
       ]
@@ -5225,7 +5227,7 @@
       "evidence": [
         {
           "file": "User_File/Task/Control_Task.cpp",
-          "line": 10,
+          "line": 8,
           "include": "sys_blackbox.h"
         },
         {
@@ -5241,7 +5243,7 @@
       "evidence": [
         {
           "file": "User_File/Task/Control_Task.cpp",
-          "line": 11,
+          "line": 12,
           "include": "sys_timestamp.h"
         }
       ]
@@ -5274,7 +5276,7 @@
       "evidence": [
         {
           "file": "User_File/Task/Status_Task.cpp",
-          "line": 4,
+          "line": 7,
           "include": "bsp_buzzer.h"
         }
       ]
@@ -5285,7 +5287,7 @@
       "evidence": [
         {
           "file": "User_File/Task/Status_Task.cpp",
-          "line": 5,
+          "line": 8,
           "include": "bsp_ws2812.h"
         }
       ]
@@ -5296,8 +5298,19 @@
       "evidence": [
         {
           "file": "User_File/Task/Status_Task.cpp",
-          "line": 7,
+          "line": 10,
           "include": "sys_health.h"
+        }
+      ]
+    },
+    {
+      "source": "Task/Status_Task",
+      "target": "Task/user_task",
+      "evidence": [
+        {
+          "file": "User_File/Task/Status_Task.cpp",
+          "line": 11,
+          "include": "user_task.h"
         }
       ]
     },
@@ -5361,7 +5374,7 @@
       "evidence": [
         {
           "file": "User_File/Task/TIM_1ms_Task.cpp",
-          "line": 17,
+          "line": 8,
           "include": "bsp_adc.h"
         }
       ]
@@ -5372,7 +5385,7 @@
       "evidence": [
         {
           "file": "User_File/Task/TIM_1ms_Task.cpp",
-          "line": 20,
+          "line": 11,
           "include": "bsp_uart.h"
         }
       ]
@@ -5383,7 +5396,7 @@
       "evidence": [
         {
           "file": "User_File/Task/TIM_1ms_Task.cpp",
-          "line": 18,
+          "line": 9,
           "include": "bsp_bmi088.h"
         }
       ]
@@ -5394,7 +5407,7 @@
       "evidence": [
         {
           "file": "User_File/Task/TIM_1ms_Task.cpp",
-          "line": 19,
+          "line": 10,
           "include": "bsp_key.h"
         }
       ]
@@ -5405,7 +5418,7 @@
       "evidence": [
         {
           "file": "User_File/Task/TIM_1ms_Task.cpp",
-          "line": 21,
+          "line": 12,
           "include": "bsp_w25q64jv.h"
         }
       ]
@@ -5416,7 +5429,7 @@
       "evidence": [
         {
           "file": "User_File/Task/TIM_1ms_Task.cpp",
-          "line": 22,
+          "line": 13,
           "include": "bsp_ws2812.h"
         }
       ]
@@ -5427,7 +5440,7 @@
       "evidence": [
         {
           "file": "User_File/Task/TIM_1ms_Task.cpp",
-          "line": 16,
+          "line": 7,
           "include": "alg_pulse.h"
         }
       ]
@@ -5438,7 +5451,7 @@
       "evidence": [
         {
           "file": "User_File/Task/TIM_1ms_Task.cpp",
-          "line": 23,
+          "line": 14,
           "include": "user_task.h"
         }
       ]
@@ -5449,7 +5462,7 @@
       "evidence": [
         {
           "file": "User_File/Task/Transport_Task.cpp",
-          "line": 13,
+          "line": 8,
           "include": "bsp_usb.h"
         }
       ]
@@ -5460,7 +5473,7 @@
       "evidence": [
         {
           "file": "User_File/Task/Transport_Task.cpp",
-          "line": 11,
+          "line": 7,
           "include": "bsp_bmi088.h"
         }
       ]
@@ -5471,7 +5484,7 @@
       "evidence": [
         {
           "file": "User_File/Task/Transport_Task.cpp",
-          "line": 12,
+          "line": 9,
           "include": "erictool.h"
         }
       ]
@@ -5482,7 +5495,7 @@
       "evidence": [
         {
           "file": "User_File/Task/Transport_Task.cpp",
-          "line": 16,
+          "line": 10,
           "include": "sys_cli.h"
         }
       ]
@@ -5493,12 +5506,12 @@
       "evidence": [
         {
           "file": "User_File/Task/Transport_Task.cpp",
-          "line": 17,
+          "line": 11,
           "include": "sys_param.h"
         },
         {
           "file": "User_File/Task/Transport_Task.cpp",
-          "line": 18,
+          "line": 12,
           "include": "sys_storage.h"
         }
       ]
@@ -5509,7 +5522,7 @@
       "evidence": [
         {
           "file": "User_File/Task/Transport_Task.cpp",
-          "line": 14,
+          "line": 13,
           "include": "user_task.h"
         }
       ]
@@ -5569,7 +5582,8 @@
       "duty": "预留惯导入口。",
       "reserved": true,
       "wait_calls": [
-        "osThreadFlagsWait(0x0001, osFlagsWaitAny, osWaitForever)"
+        "osThreadFlagsWait(0x0001, osFlagsWaitAny, osWaitForever)",
+        "osDelayUntil(*next_tick)"
       ]
     },
     {
@@ -5583,7 +5597,7 @@
       "duty": "更新健康快照与声光提示。",
       "reserved": false,
       "wait_calls": [
-        "osDelayUntil(deadline)"
+        "osDelayUntil(loop->Deadline)"
       ]
     },
     {
@@ -5597,10 +5611,11 @@
       "duty": "刷写日志并管理导出。",
       "reserved": false,
       "wait_calls": [
-        "osDelay(5U)",
         "osThreadExit()",
-        "osDelay(1U)",
-        "osDelay(5U)"
+        "osThreadExit()",
+        "osDelay(5U)",
+        "osDelay(5U)",
+        "osDelay(1U)"
       ]
     },
     {
@@ -5614,7 +5629,7 @@
       "duty": "分发多速率外设回调。",
       "reserved": false,
       "wait_calls": [
-        "osDelayUntil(next_wake_tick)"
+        "osDelayUntil(*next_wake_tick)"
       ]
     },
     {
@@ -5628,7 +5643,7 @@
       "duty": "处理命令并发送姿态遥测。",
       "reserved": false,
       "wait_calls": [
-        "osDelay(1)"
+        "osDelay(1U)"
       ]
     }
   ],
@@ -6297,8 +6312,8 @@
       "map_available": true,
       "regions": {
         "DTCMRAM": {
-          "used": 106216,
-          "percent": 81.0364,
+          "used": 107112,
+          "percent": 81.72,
           "sections": [
             {
               "section": ".data",
@@ -6308,11 +6323,11 @@
             {
               "section": ".bss",
               "address": "0x200006B0",
-              "bytes": 96308
+              "bytes": 97204
             },
             {
               "section": "._user_heap_stack",
-              "address": "0x20017EE4",
+              "address": "0x20018264",
               "bytes": 8196
             }
           ]
@@ -6361,8 +6376,8 @@
           "sections": []
         },
         "FLASH": {
-          "used": 155300,
-          "percent": 14.8106,
+          "used": 155388,
+          "percent": 14.819,
           "sections": [
             {
               "section": ".isr_vector",
@@ -6372,31 +6387,31 @@
             {
               "section": ".text",
               "address": "0x080002D0",
-              "bytes": 139088
+              "bytes": 139176
             },
             {
               "section": ".rodata",
-              "address": "0x08022220",
+              "address": "0x08022278",
               "bytes": 13752
             },
             {
               "section": ".ARM",
-              "address": "0x080257D8",
+              "address": "0x08025830",
               "bytes": 8
             },
             {
               "section": ".init_array",
-              "address": "0x080257E0",
+              "address": "0x08025838",
               "bytes": 20
             },
             {
               "section": ".fini_array",
-              "address": "0x080257F4",
+              "address": "0x0802584C",
               "bytes": 4
             },
             {
               "section": ".data (LMA)",
-              "address": "0x080257F8",
+              "address": "0x08025850",
               "bytes": 1708
             }
           ]
@@ -6408,8 +6423,8 @@
       "map_available": true,
       "regions": {
         "DTCMRAM": {
-          "used": 106224,
-          "percent": 81.0425,
+          "used": 107120,
+          "percent": 81.7261,
           "sections": [
             {
               "section": ".data",
@@ -6419,11 +6434,11 @@
             {
               "section": ".bss",
               "address": "0x200006B0",
-              "bytes": 96320
+              "bytes": 97216
             },
             {
               "section": "._user_heap_stack",
-              "address": "0x20017EF0",
+              "address": "0x20018270",
               "bytes": 8192
             }
           ]
@@ -6472,8 +6487,8 @@
           "sections": []
         },
         "FLASH": {
-          "used": 180376,
-          "percent": 17.202,
+          "used": 180728,
+          "percent": 17.2356,
           "sections": [
             {
               "section": ".isr_vector",
@@ -6483,31 +6498,31 @@
             {
               "section": ".text",
               "address": "0x080002D0",
-              "bytes": 163720
+              "bytes": 164072
             },
             {
               "section": ".rodata",
-              "address": "0x08028258",
+              "address": "0x080283B8",
               "bytes": 14196
             },
             {
               "section": ".ARM",
-              "address": "0x0802B9CC",
+              "address": "0x0802BB2C",
               "bytes": 8
             },
             {
               "section": ".init_array",
-              "address": "0x0802B9D4",
+              "address": "0x0802BB34",
               "bytes": 20
             },
             {
               "section": ".fini_array",
-              "address": "0x0802B9E8",
+              "address": "0x0802BB48",
               "bytes": 4
             },
             {
               "section": ".data (LMA)",
-              "address": "0x0802B9EC",
+              "address": "0x0802BB4C",
               "bytes": 1708
             }
           ]

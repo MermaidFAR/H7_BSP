@@ -27,7 +27,7 @@
 #include <string.h>
 
 static void QD4310_DecodeFeedback(QD4310_t *motor, const uint8_t feedback[8]);
-static bool QD4310_HealthProbe(void *context, Struct_Sys_Health_Motor_Sample *sample);
+static bool QD4310_HealthProbe(void *context, Struct_Sys_Health_Device_Sample *sample);
 
 /**
  * @brief  QD4310 CAN 反馈帧统一回调入口
@@ -64,14 +64,14 @@ bool QD4310_Init(QD4310_t *motor, uint8_t id, FDCAN_HandleTypeDef *hfdcan)
 
     // 注册成功后再设置实例，并在完整初始化前阻止接收中断访问。
     const uint32_t primask = SYS_Enter_Critical();
-    if (!Sys_Health_Register_Motor(QD4310_HealthProbe, motor))
+    if (!Sys_Health_Register_Device(QD4310_HealthProbe, motor))
     {
         SYS_Exit_Critical(primask);
         return false;
     }
     if (!BSP_CAN_RegisterCallback(id + 0x500, hfdcan, QDrive_Callback, motor))
     {
-        Sys_Health_Unregister_Motor(QD4310_HealthProbe, motor);
+        Sys_Health_Unregister_Device(QD4310_HealthProbe, motor);
         SYS_Exit_Critical(primask);
         return false;
     }
@@ -83,7 +83,7 @@ bool QD4310_Init(QD4310_t *motor, uint8_t id, FDCAN_HandleTypeDef *hfdcan)
     return true;
 }
 
-static bool QD4310_HealthProbe(void *context, Struct_Sys_Health_Motor_Sample *sample)
+static bool QD4310_HealthProbe(void *context, Struct_Sys_Health_Device_Sample *sample)
 {
     const QD4310_t *motor = (const QD4310_t *) context;
     if (motor == NULL || sample == NULL)
@@ -96,13 +96,15 @@ static bool QD4310_HealthProbe(void *context, Struct_Sys_Health_Motor_Sample *sa
     if (ready)
     {
         sample->Name = "QD4310";
+        sample->Type = HEALTH_DEVICE_MOTOR;
         sample->Bus = motor->hfdcan;
-        sample->Feedback_Id = 0x500 + motor->id;
+        sample->Id = 0x500U + motor->id;
         sample->Last_Feedback_us = motor->last_feedback_us;
         sample->Feedback_Timeout_us = QD4310_FEEDBACK_TIMEOUT_MS * 1000ULL;
         sample->Feedback_Received = motor->feedback_received;
         sample->Enabled = motor->enabled;
-        sample->Drive_Fault = false;
+        sample->Device_Fault = false;
+        sample->Optional = false;
     }
     SYS_Exit_Critical(primask);
     return ready;

@@ -119,7 +119,7 @@ def check_sources() -> None:
                     if f.suffix in {".h", ".hpp"}), f"算法文档缺少 {name} 的实际头文件路径")
     for header, doc, symbols in [
         ("Device/Onboard/BMI088/bsp_bmi088.h", "devices", ("Set_VQF_Config", "Set_Calibration", "Set_Mount_Rotation")),
-        ("System/Health/sys_health.h", "system_and_apps", ("Sys_Health_Register_Motor", "Sys_Health_Is_Safe", "SYS_HEALTH_ABI_VERSION")),
+        ("System/Health/sys_health.h", "system_and_apps", ("Sys_Health_Register_Device", "Sys_Health_Is_Safe", "SYS_HEALTH_ABI_VERSION")),
     ]:
         source, description = read(ROOT / "User_File" / header), read(DOCS / "modules" / (doc + ".md"))
         for symbol in symbols:

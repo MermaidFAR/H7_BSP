@@ -62,13 +62,13 @@ int main()
     assert(Sys_Param_Register(&param, 1));
     Sys_Fault_Init();
     assert(Sys_Storage_Init());
-    Health.ABI_Version = 5;
+    Health.ABI_Version = SYS_HEALTH_ABI_VERSION;
     Health.Power_Voltage_V = 24.125f;
     Health.IMU.State = HEALTH_OK;
     Health.Flash.State = HEALTH_WARN;
     Health.Flash.Reason = 4;
-    Health.Online_Motor_Count = 7;
-    Health.Offline_Motor_Count = 1;
+    Health.Online_Device_Count = 7;
+    Health.Offline_Device_Count = 1;
     for (unsigned i = 0; i < SYS_PROFILE_MAX_SLOTS; ++i)
         Health.Profile[i] = {i, i + 10, i + 20, 0, i + 30, 0};
 

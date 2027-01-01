@@ -55,8 +55,8 @@ def files(image, partial=False):
 
 disk = files(Path("disk.img").read_bytes())
 slots = "BMI088_VQF CONTROL_LOOP MPC POLICY_NN STORAGE_FLUSH USER_0 USER_1 USER_2".split()
-health = ("Health ABI v5 state=0 safe=0\nVoltage=24.125 V\nIMU state=2 reason=0x00000000\n"
-          "Flash state=3 reason=0x00000004\nMotors online=7 offline=1\nWCET (us) Last Avg Max Overrun\n")
+health = ("Health ABI v6 state=0 safe=0\nVoltage=24.125 V\nIMU state=2 reason=0x00000000\n"
+          "Flash state=3 reason=0x00000004\nDevices online=7 offline=1\nWCET (us) Last Avg Max Overrun\n")
 health += "".join(f"{s} {i} {i+10} {i+20} {i+30}\n" for i, s in enumerate(slots))
 assert disk["HEALTH  TXT"] == health.encode()
 assert disk["PARAMS  TXT"] == b"rate=500\r\n"

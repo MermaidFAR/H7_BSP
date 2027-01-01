@@ -14,7 +14,7 @@ CAT_BSP (`H7_BSP` on GitHub) provides reusable board support, device drivers, co
 - **STM32H7 memory and DMA** — A project-owned linker script and MPU configuration reserve `RAM_DMA` as a 64 KiB non-cacheable region. DMA1/DMA2 transmit and receive buffers live in `.dma_buffer`, avoiding D-cache coherency issues and placement in DTCM, which these controllers cannot access.
 - **Low-jitter three-bus CAN** — Each bus has an independent asynchronous command queue to avoid cross-bus head-of-line blocking, periodic slots keep the latest payload, and multiple receive callbacks can share a `(FDCAN, ID)` key (supporting shared `master_id` on Damiao motors). `Can_Tx_Task` wakes on events with a 1 ms fallback timeout.
 - **Tiered NVIC priorities** — The control and timestamp timers, IMU SPI/DMA/EXTI, FDCAN, auxiliary timers, UART DMA, OSPI/MDMA, and USB run at distinct priority levels matching `H7_BSP.ioc`.
-- **System health and live inspection** — `SYS_Health` aggregates initialization errors, IMU and flash health, supply voltage, and motors registered through `Sys_Health_Register_Motor()` (built-in DJI, DM, and QD4310 drivers auto-register in `Init()`) at 20 Hz. `Sys_Health_Is_Safe()` gates control output, WS2812 and buzzer provide status cues, and Ozone or GDB can read a consistent snapshot via the sequence counters.
+- **System health and live inspection** — `SYS_Health` aggregates initialization errors, IMU and flash health, supply voltage, and devices registered through `Sys_Health_Register_Device()` (built-in DJI, DM, and QD4310 drivers auto-register in `Init()`, while remotes, vision hosts, and custom sensors share the same probe API) at 20 Hz. `Sys_Health_Is_Safe()` gates control output, WS2812 and buzzer provide status cues, and Ozone or GDB can read a consistent snapshot via the sequence counters.
 - **C with Classes** — C++ builds disable exceptions and RTTI. Timing-critical control and driver paths use fixed-size data structures. FreeRTOS allocates tasks and message queues from `heap_5` during startup.
 
 ## Quick Start
@@ -44,41 +44,40 @@ cmake --build --preset Release --parallel
 - **Source debugging** — Open [H7_BSP.jdebug](H7_BSP.jdebug) in SEGGER Ozone (or load the Debug ELF in GDB). Expand `SYS_Health` for system health and DWT timing slots, and `BSP_BMI088` for attitude and sensor state.
 - **Scheduling analysis** — Open [H7_BSP.SVPrj](H7_BSP.SVPrj) in SEGGER SystemView to inspect task preemption, interrupt timing, and stack high-water marks.
 - **Telemetry** — `EricTool_USB` and `EricTool_UART` support JustFloat plotting and `variable:value#` parameter commands. See [Transport_Task.cpp](User_File/Task/Transport_Task.cpp) for an example.
-- **Composite USB and CLI** — CherryUSB provides CDC0 (EricTool), CDC1 (CLI), WinUSB, and read-only MSC by default. Enter `help` on CDC1 or RTT channel 0 for all nine command families, `health` for ABI v5 and eight DWT slots, and `eric winusb` / `eric cdc` to switch telemetry. Configure with `-DH7_USB_USE_CHERRYUSB=OFF` to fall back to ST single CDC with the CLI on RTT.
+- **Composite USB and CLI** — CherryUSB provides CDC0 (EricTool), CDC1 (CLI), WinUSB, and read-only MSC by default. Enter `help` on CDC1 or RTT channel 0 for all nine command families, `health` for ABI v6 and eight DWT slots, and `eric winusb` / `eric cdc` to switch telemetry. Configure with `-DH7_USB_USE_CHERRYUSB=OFF` to fall back to ST single CDC with the CLI on RTT.
 - **Stop-mode log export** — With motion stopped and the safety interlock closed, run `msc on` (or hold the onboard key on boot) to copy health, parameter, and crash snapshots plus `LOG_RAW.BIN` from the virtual FAT16 volume. Eject the volume on the host before running `msc off`. Export inhibits motion and SysID excitation. See the [system and command reference](docs/modules/system_and_apps.md).
 
 ### 3. Minimal Control Task Example
 
-`TIM4` wakes [Control_Task.cpp](User_File/Task/Control_Task.cpp) at 1 kHz, running at `osPriorityHigh1` as configured in `H7_BSP.ioc`. The repository template already hooks DWT profiling, SysID stepping, and 500 Hz blackbox logging; the minimal safety-gated control structure is:
+`TIM4` wakes [Control_Task.cpp](User_File/Task/Control_Task.cpp) at 1 kHz, running at `osPriorityHigh1` as configured in `H7_BSP.ioc`. The six user-facing tasks keep a concise entry at the top and place framework helper routines below, leaving `Control_Task` focused on control logic:
 
 ```cpp
 extern "C" void Control_Task(void *argument)
 {
-    (void)argument;
+    (void) argument;
 
-    // Initialize application modules and motors here.
+    // [1] Initialize application modules and motors here.
 
     for (;;)
     {
-        osThreadFlagsWait(0x0001, osFlagsWaitAny, osWaitForever);
+        Struct_Control_Step step = Control_Begin_Step_1kHz();
 
-        bool allowed = Sys_Health_Is_Safe();
-#ifdef H7_USB_USE_CHERRYUSB
-        allowed = allowed && !Sys_Virtual_FAT_Stop_Required();
-#endif
-        if (!allowed)
+        if (step.Safe)
         {
-            BSP_CAN_SetMotionAllowed(false);
-            BSP_CAN_DiscardPendingSlots();
-            // Send application-specific disable or zero-torque commands here.
-            continue;
+            // [2] Normal 1 kHz control branch (CAN motion gate enabled).
+            const Class_Matrix_f32<3, 1> euler = BSP_BMI088.Get_Euler_Angle();
+            const float yaw_rad = euler[0][0];
+            // Compute control outputs and update motor targets.
+            // CAN_Tx_Perform() wakes Can_Tx_Task to send the latest payloads.
         }
-        BSP_CAN_SetMotionAllowed(true);
+        else
+        {
+            // [3] Unsafe/stop branch (CAN motion gate closed and pending slots cleared).
+            // Reset integrators and send application-specific disable or zero-torque commands.
+        }
 
-        const Class_Matrix_f32<3, 1> euler = BSP_BMI088.Get_Euler_Angle();
-        const float yaw_rad = euler[0][0];
-        // Compute control outputs and update motor targets.
-        // CAN_Tx_Perform() wakes Can_Tx_Task to send the latest payloads.
+        // [4] Optional blackbox append: Control_Set_Blackbox_Value(&step, 2, yaw_rad);
+        Control_End_Step_1kHz(&step);
     }
 }
 ```
@@ -183,7 +182,7 @@ Lower numbers take precedence. Each interrupt below has subpriority `0`. See [H7
 
 ### 3. System Health and Status Indicators
 
-[Status_Task.cpp](User_File/Task/Status_Task.cpp) collects initialization errors, IMU and flash health, supply voltage, and motor probes registered via `Sys_Health_Register_Motor()` (built-in DJI, DM, and QD4310 drivers auto-register in `Init()`) at **20 Hz (50 ms)**. The default undervoltage threshold is `SYS_HEALTH_MIN_POWER_V = 18.0f`. For a consistent `SYS_Health` snapshot (`ABI_Version = 5`), check `ABI_Size` and confirm that `Sequence` and `Sequence_End` match, are even, and remain unchanged across the read.
+[Status_Task.cpp](User_File/Task/Status_Task.cpp) collects initialization errors, IMU and flash health, supply voltage, and devices registered via `Sys_Health_Register_Device()` (built-in DJI, DM, and QD4310 drivers auto-register in `Init()`, while non-motor peripherals share the same interface) at **20 Hz (50 ms)**. The default undervoltage threshold is `SYS_HEALTH_MIN_POWER_V = 18.0f`. For a consistent `SYS_Health` snapshot (`ABI_Version = 6`), check `ABI_Size` and confirm that `Sequence` and `Sequence_End` match, are even, and remain unchanged across the read.
 
 | System State (`Overall_State`) | WS2812 LED | Buzzer | Typical Reasons (`Reason`) |
 | :--- | :--- | :--- | :--- |

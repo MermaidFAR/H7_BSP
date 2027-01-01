@@ -1,6 +1,6 @@
 /**
  * @file BMI088_Task.cpp
- * @brief BMI088 高优先级姿态解算任务。
+ * @brief 板级驱动后台任务（一般无需修改）：BMI088 高优先级姿态解算任务。
  * @author zzm
  *
  * @details

@@ -183,14 +183,14 @@ bool Class_DMMotor::Init(FDCAN_HandleTypeDef *motor_hfdcan,
     }
 
     const uint32_t primask = SYS_Enter_Critical();
-    if (!Sys_Health_Register_Motor(Health_Probe, this))
+    if (!Sys_Health_Register_Device(Health_Probe, this))
     {
         SYS_Exit_Critical(primask);
         return false;
     }
     if (!BSP_CAN_RegisterCallback(motor_master_id, motor_hfdcan, FeedbackCallback, this))
     {
-        Sys_Health_Unregister_Motor(Health_Probe, this);
+        Sys_Health_Unregister_Device(Health_Probe, this);
         SYS_Exit_Critical(primask);
         return false;
     }
@@ -209,7 +209,7 @@ bool Class_DMMotor::Init(FDCAN_HandleTypeDef *motor_hfdcan,
     return true;
 }
 
-bool Class_DMMotor::Health_Probe(void *context, Struct_Sys_Health_Motor_Sample *sample)
+bool Class_DMMotor::Health_Probe(void *context, Struct_Sys_Health_Device_Sample *sample)
 {
     const Class_DMMotor *motor = (const Class_DMMotor *) context;
     if (motor == nullptr || sample == nullptr)
@@ -222,14 +222,16 @@ bool Class_DMMotor::Health_Probe(void *context, Struct_Sys_Health_Motor_Sample *
     if (ready)
     {
         sample->Name = "DM";
+        sample->Type = HEALTH_DEVICE_MOTOR;
         sample->Bus = motor->hfdcan;
-        sample->Feedback_Id = motor->master_id;
+        sample->Id = motor->master_id;
         sample->Last_Feedback_us = motor->last_feedback_timestamp_us;
         sample->Feedback_Timeout_us = motor->feedback_timeout_us;
         sample->Feedback_Received = motor->feedback_received;
         sample->Enabled = motor->feedback_received && motor->feedback.state == DM_FEEDBACK_ENABLED;
         // 达妙反馈状态 0 为失能，1 为使能，其余按驱动故障处理。
-        sample->Drive_Fault = motor->feedback_received && motor->feedback.state > DM_FEEDBACK_ENABLED;
+        sample->Device_Fault = motor->feedback_received && motor->feedback.state > DM_FEEDBACK_ENABLED;
+        sample->Optional = false;
     }
     SYS_Exit_Critical(primask);
     return ready;

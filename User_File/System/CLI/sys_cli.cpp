@@ -261,8 +261,8 @@ static void Health(EmbeddedCli *, char *args, void *)
         Print("Health ABI v%u state=%s safe=%u voltage=%s V", (unsigned) h.ABI_Version,
               State(h.Overall_State), (unsigned) Sys_Health_Is_Safe(), Number(h.Power_Voltage_V));
         Print("IMU=%s Flash=%s Power=%s", State(h.IMU.State), State(h.Flash.State), State(h.Power.State));
-        Print("motors online=%u offline=%u total=%lu crash pending=%u boot=%u",
-              (unsigned) h.Online_Motor_Count, (unsigned) h.Offline_Motor_Count, (unsigned long) h.Motor_Count,
+        Print("devices online=%u offline=%u total=%lu crash pending=%u boot=%u",
+              (unsigned) h.Online_Device_Count, (unsigned) h.Offline_Device_Count, (unsigned long) h.Device_Count,
               (unsigned) h.Crash_Record_Pending, (unsigned) h.Crash_Boot_Count);
         Show_Profile(h.Profile);
     }
@@ -570,7 +570,7 @@ static void Eric(EmbeddedCli *, char *args, void *)
 }
 
 static const CliCommandBinding Commands[] = {
-    {"health", "ABI v5 and WCET", true, nullptr, Health},
+    {"health", "ABI v6 and WCET", true, nullptr, Health},
     {"profile", "show | reset", true, nullptr, Profile},
     {"param", "list | get <key> | set <key> <val> | save | reset", true, nullptr, Param},
     {"imu", "status | calib", true, nullptr, IMU},

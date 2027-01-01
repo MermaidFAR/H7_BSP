@@ -59,7 +59,8 @@ bool Sys_Health_GetSnapshot(Struct_Sys_Health *h)
     h->ABI_Version = SYS_HEALTH_ABI_VERSION;
     h->Overall_State = h->IMU.State = h->Flash.State = HEALTH_OK;
     h->Power_Voltage_V = SYS_Health.Power_Voltage_V;
-    h->Online_Motor_Count = 3;
+    h->Online_Device_Count = 3;
+    h->Device_Count = 3;
     Sys_Profile_Get_All(h->Profile);
     return true;
 }
@@ -150,8 +151,8 @@ static void Health_Profile_IMU()
         Command(cmd, "last/avg/max/budget");
         if (!strcmp(cmd, "health"))
         {
-            Expect("ABI v5 state=ok safe=1 voltage=24.5 V");
-            Expect("motors online=3");
+            Expect("ABI v6 state=ok safe=1 voltage=24.5 V");
+            Expect("devices online=3");
         }
         for (unsigned i = 0; i < 8; ++i)
         {
@@ -322,7 +323,7 @@ static void Input()
     for (const char *cmd : {"health extra", "profile", "param", "param set gain", "imu x",
                             "sysid", "blackbox", "crash clear x", "msc x", "eric cdc y"})
         Command(cmd, "[ERR]");
-    Command("health" + std::string(120, ' '), "ABI v5");
+    Command("health" + std::string(120, ' '), "ABI v6");
     Command("health" + std::string(121, ' '), "[ERR]");
     Command(std::string("param set gain 2") + char(0) + "3", "[ERR]");
     Command("param set gain 2" + std::string(140, ' '), "[ERR]");
@@ -330,7 +331,7 @@ static void Input()
     Feed("param set gain 4" + std::string(500, ' '));
     Feed("param set gain 5\n");
     assert(Gain == 1.25f);
-    Command("health", "ABI v5");
+    Command("health", "ABI v6");
     Feed("param set gain ");
     RTT = "6\nimu status\r";
     Pump();
@@ -357,7 +358,7 @@ static void Input()
     Output.clear();
     Feed("health\n");
     assert(!Busy && Output.empty());
-    Command("health", "ABI v5");
+    Command("health", "ABI v6");
 }
 
 int main(int argc, char **argv)
