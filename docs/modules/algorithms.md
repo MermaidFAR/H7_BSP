@@ -35,9 +35,9 @@ float Step_Example_PID(float reference, float sample)
 
 ### ADRC
 
-为二阶对象跟踪位置。独立的 `Class_TD` 可以先把阶跃参考变成连续的位置、速度参考。控制器以扩张状态观测器估计扰动，再计算受限输出。执行器若在上一周期发生限幅，应把实际施加的输入传给双参数重载，否则观测器会把执行偏差算作外扰。初始化和数值更新均可失败，调用方应检查返回值。
+为二阶对象跟踪位置。独立的 `Class_TD` 可以先把阶跃参考变成连续的位置、速度参考；`Class_Actuator_Lag_Model` 可选串联在控制器限幅输出与观测器输入之间，按执行器一阶惯性时间常数 $\tau_m$ 与纯延迟拍数 $n_d$ 对齐等效施加输入，避免 ESO 将电机响应滞后误判为外扰。控制器以扩张状态观测器估计扰动，再计算受限输出。执行器若在上一周期发生限幅，应把实际施加的输入（或经 `Class_Actuator_Lag_Model` 对齐后的等效输入）传给双参数重载，否则观测器会把执行偏差算作外扰。初始化和数值更新均可失败，调用方应检查返回值。
 
-该模块有独立编译单元。主类为 `Class_LADRC_Second_Order`。代表接口为 `bool TIM_Calculate_PeriodElapsedCallback(float measurement, float applied_input)`。
+该模块有独立编译单元。主类为 `Class_LADRC_Second_Order`，配套类包含 `Class_TD`、`Class_LESO_Second_Order` 与 `Class_Actuator_Lag_Model`。代表接口为 `bool TIM_Calculate_PeriodElapsedCallback(float measurement, float applied_input)`。
 
 [User_File/Middleware/Algorithm/ADRC/alg_adrc.h](../../User_File/Middleware/Algorithm/ADRC/alg_adrc.h) · [alg_adrc.cpp](../../User_File/Middleware/Algorithm/ADRC/alg_adrc.cpp)
 

@@ -184,3 +184,74 @@ bool Class_LADRC_Second_Order::TIM_Calculate_PeriodElapsedCallback(float measure
     Out = Basic_Math_Constrain(command, -Out_Max, Out_Max);
     return true;
 }
+
+bool Class_Actuator_Lag_Model::Init(float time_constant, float d_t, uint16_t delay_steps)
+{
+    if (!isfinite(time_constant) || time_constant < 0.0f || !isfinite(d_t) || d_t <= 0.0f ||
+        delay_steps > MAX_DELAY_STEPS)
+    {
+        return false;
+    }
+
+    float lag_gain = 1.0f;
+    if (time_constant > 0.0f)
+    {
+        const float ratio = d_t / time_constant;
+        if (!isfinite(ratio) || ratio <= 0.0f)
+        {
+            return false;
+        }
+        lag_gain = -expm1f(-ratio);
+        if (!isfinite(lag_gain) || lag_gain <= 0.0f || lag_gain > 1.0f)
+        {
+            return false;
+        }
+    }
+
+    Lag_Gain = lag_gain;
+    Delay_Steps = delay_steps;
+    Initialized = true;
+    return Reset(0.0f);
+}
+
+bool Class_Actuator_Lag_Model::Reset(float initial_input)
+{
+    if (!Initialized || !isfinite(initial_input))
+    {
+        return false;
+    }
+    State = initial_input;
+    Output = initial_input;
+    Buffer_Index = 0U;
+    for (uint16_t i = 0U; i < MAX_DELAY_STEPS; ++i)
+    {
+        Delay_Buffer[i] = initial_input;
+    }
+    return true;
+}
+
+bool Class_Actuator_Lag_Model::Update(float applied_command)
+{
+    if (!Initialized || !isfinite(applied_command))
+    {
+        return false;
+    }
+    const float next_state = State + Lag_Gain * (applied_command - State);
+    if (!isfinite(next_state))
+    {
+        return false;
+    }
+
+    State = next_state;
+    if (Delay_Steps == 0U)
+    {
+        Output = next_state;
+        return true;
+    }
+
+    const float delayed = Delay_Buffer[Buffer_Index];
+    Delay_Buffer[Buffer_Index] = next_state;
+    Buffer_Index = static_cast<uint16_t>((Buffer_Index + 1U) == Delay_Steps ? 0U : (Buffer_Index + 1U));
+    Output = delayed;
+    return true;
+}

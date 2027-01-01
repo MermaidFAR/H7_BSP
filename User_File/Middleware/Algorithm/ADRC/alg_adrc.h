@@ -8,6 +8,7 @@
 #define ALG_ADRC_H
 
 #include "alg_eso.h"
+#include <stdint.h>
 
 /** @brief 保留原 LESO 接口，观测状态和计算全部由 Class_ESO_Second_Order 持有。 */
 class Class_LESO_Second_Order
@@ -164,6 +165,76 @@ class Class_LADRC_Second_Order
     float Ref_Position = 0.0f;
     float Ref_Velocity = 0.0f;
     float Out = 0.0f;
+};
+
+/**
+ * @brief 执行器一阶惯性滞后与纯延迟对齐模型，用于为 ESO/LADRC 提供与测量同步的等效输入。
+ * @details 解决真实电机响应滞后与传感/通信延迟导致观测器将确定性滞后误判为外扰的问题。
+ * time_constant 为执行器一阶时间常数（单位 s，0 表示无一阶滞后），d_t 为控制周期（s），
+ * delay_steps 为等效纯延迟拍数（0 至 MAX_DELAY_STEPS）。
+ * Init 成功后以当前稳态输入 Reset；每周期先取 Get_Output() 喂给 ESO/LADRC 的双参数
+ * Update / TIM_Calculate_PeriodElapsedCallback，再把本拍实际下发的限幅指令传入 Update()。
+ * 非法配置或非有限输入均返回 false 并保留上次有效状态。零堆分配，单一调用上下文使用。
+ * @code
+ * Class_LADRC_Second_Order ladrc;
+ * Class_Actuator_Lag_Model actuator;
+ * if (ladrc.Init(2.0f, 60.0f, 15.0f, 5.0f, 0.001f) && ladrc.Reset(0.0f) &&
+ *     actuator.Init(0.03f, 0.001f, 5U) && actuator.Reset(0.0f))
+ * {
+ *     // 每 1 ms 先用延迟对齐后的等效执行量更新 LADRC，再推进执行器模型。
+ *     if (ladrc.TIM_Calculate_PeriodElapsedCallback(measured, actuator.Get_Output()))
+ *     {
+ *         const float cmd = ladrc.Get_Out();
+ *         actuator.Update(cmd);
+ *     }
+ * }
+ * @endcode
+ */
+class Class_Actuator_Lag_Model
+{
+  public:
+    static constexpr uint16_t MAX_DELAY_STEPS = 32U;
+
+    /**
+     * 令 \f$ T=\mathrm{d\_t},\ \tau=\mathrm{time\_constant} \f$。
+     * 当 \f$ \tau=0 \f$ 时 \f$ \beta=1 \f$；当 \f$ \tau>0 \f$ 时 \f$ \beta=-\operatorname{expm1}(-T/\tau) \f$。
+     */
+    bool Init(float time_constant, float d_t, uint16_t delay_steps = 0U);
+    bool Reset(float initial_input = 0.0f);
+    /**
+     * 按零阶保持推进一阶执行器状态并同步维护定长环形延迟队列：
+     * \f[
+     * m^+ = m + \beta (u_{\mathrm{cmd}} - m)
+     * \f]
+     * 当 delay_steps 为 0 时 Get_Output() 等于 \f$ m^+ \f$；否则输出队列中最老的 \f$ m_{k-\mathrm{delay}} \f$。
+     */
+    bool Update(float applied_command);
+
+    bool Is_Initialized() const
+    {
+        return Initialized;
+    }
+    float Get_Output() const
+    {
+        return Output;
+    }
+    float Get_Actuator_State() const
+    {
+        return State;
+    }
+    uint16_t Get_Delay_Steps() const
+    {
+        return Delay_Steps;
+    }
+
+  private:
+    bool Initialized = false;
+    float Lag_Gain = 1.0f;
+    float State = 0.0f;
+    float Output = 0.0f;
+    uint16_t Delay_Steps = 0U;
+    uint16_t Buffer_Index = 0U;
+    float Delay_Buffer[MAX_DELAY_STEPS] = {};
 };
 
 #endif

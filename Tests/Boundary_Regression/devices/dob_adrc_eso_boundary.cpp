@@ -130,10 +130,140 @@ static void test_adrc()
           "ADRC reset aligns reference and observer while clearing output");
 }
 
+static void test_actuator_aware_adrc()
+{
+    const float dt = 0.001f;
+    Class_Actuator_Lag_Model model;
+    check(!model.Is_Initialized() && !model.Reset(0.0f) && !model.Update(1.0f),
+          "uninitialized actuator lag model rejects reset and update");
+    check(!model.Init(-0.01f, dt, 0U) && !model.Init(NAN, dt, 0U) && !model.Init(INFINITY, dt, 0U) &&
+          !model.Init(0.03f, 0.0f, 0U) &&
+          !model.Init(0.03f, dt, static_cast<uint16_t>(Class_Actuator_Lag_Model::MAX_DELAY_STEPS + 1U)) &&
+          !model.Init(1.0e38f, 1.0e-10f, 0U),
+          "actuator lag model rejects invalid time constant, period, underflow gain and delay overflow");
+
+    // 1. Zero-lag zero-delay identity.
+    check(model.Init(0.0f, dt, 0U) && model.Is_Initialized() && model.Get_Delay_Steps() == 0U,
+          "zero-lag zero-delay model initializes");
+    check(model.Update(2.5f) && model.Get_Output() == 2.5f && model.Get_Actuator_State() == 2.5f,
+          "zero-lag zero-delay model passes command through unchanged");
+
+    // 2. Pure 3-step transport delay.
+    check(model.Init(0.0f, dt, 3U) && model.Reset(0.0f), "pure 3-step delay model initializes");
+    const float seq[5] = {10.0f, 20.0f, 30.0f, 40.0f, 50.0f};
+    const float expected_delayed[5] = {0.0f, 0.0f, 0.0f, 10.0f, 20.0f};
+    for (int i = 0; i < 5; ++i)
+    {
+        check(model.Update(seq[i]) && fabsf(model.Get_Output() - expected_delayed[i]) < 1.0e-6f,
+              "pure delay ring buffer aligns samples without off-by-one");
+    }
+
+    // 3. Invalid re-init and non-finite input preserve finite state.
+    const float saved_out = model.Get_Output();
+    const float saved_state = model.Get_Actuator_State();
+    check(!model.Init(-1.0f, dt, 0U) && !model.Update(NAN) && !model.Update(INFINITY) && !model.Reset(NAN) &&
+          model.Get_Output() == saved_out && model.Get_Actuator_State() == saved_state,
+          "invalid actuator model reconfiguration or command preserves last finite state");
+
+    // 4. Exact ZOH first-order exponential step response (tau = 30 ms, 30 ticks -> 1 - exp(-1)).
+    check(model.Init(0.03f, dt, 0U) && model.Reset(0.0f), "first-order lag model initializes");
+    for (int i = 0; i < 30; ++i)
+    {
+        check(model.Update(1.0f), "unit step update succeeds");
+    }
+    const float expected_step = 1.0f - expf(-1.0f);
+    check(fabsf(model.Get_Output() - expected_step) < 1.0e-5f,
+          "first-order ZOH actuator lag matches analytical exponential step");
+
+    // 5. Closed-loop comparison under 30 ms motor lag + 5 ms measurement delay (1 kHz).
+    auto run_lagged_loop = [dt](bool actuator_aware, float &rmse_out, float &final_pos_out, float &dist_est_out,
+                                float &peak_dist_err_out, float &cmd_chatter_out) {
+        const float tau_m = 0.03f;
+        const float beta_m = -expm1f(-dt / tau_m);
+        const int nd = 5;
+        Class_TD td;
+        Class_LADRC_Second_Order ladrc;
+        Class_Actuator_Lag_Model act;
+        check(td.Init(20.0f, dt) && td.Reset(0.0f) &&
+              ladrc.Init(2.0f, 180.0f, 22.0f, 20.0f, dt) && ladrc.Reset(0.0f) &&
+              act.Init(tau_m, dt, static_cast<uint16_t>(nd)) && act.Reset(0.0f),
+              "closed-loop actuator-aware comparison modules initialize");
+
+        float pos = 0.0f;
+        float vel = 0.0f;
+        float motor_u = 0.0f;
+        float prev_cmd = 0.0f;
+        float meas_pipe[nd] = {};
+        int pipe_idx = 0;
+        double sq_err_sum = 0.0;
+        double sq_du_sum = 0.0;
+        float peak_dist_err = 0.0f;
+
+        for (int i = 0; i < 2000; ++i)
+        {
+            check(td.Update(0.25f), "comparison TD update succeeds");
+            ladrc.Set_Ref(td.Get_Position(), td.Get_Velocity());
+
+            // Exact nd-sample pure measurement delay: output pos[i - nd], store pos[i].
+            const float measured = meas_pipe[pipe_idx];
+            meas_pipe[pipe_idx] = pos;
+            pipe_idx = (pipe_idx + 1 == nd) ? 0 : (pipe_idx + 1);
+
+            const float eso_input = actuator_aware ? act.Get_Output() : ladrc.Get_Out();
+            check(ladrc.TIM_Calculate_PeriodElapsedCallback(measured, eso_input),
+                  "comparison LADRC update succeeds");
+
+            const float cmd = ladrc.Get_Out();
+            if (actuator_aware)
+            {
+                check(act.Update(cmd), "comparison actuator model update succeeds");
+            }
+
+            // Physical plant: first-order motor lag + constant disturbance step at t=0.5s.
+            motor_u += beta_m * (cmd - motor_u);
+            const float true_dist = i < 500 ? 0.0f : 1.5f;
+            const float accel = 2.0f * motor_u + true_dist;
+            pos += dt * (vel + 0.5f * dt * accel);
+            vel += dt * accel;
+
+            if (i >= 100)
+            {
+                const float err = td.Get_Position() - pos;
+                const float du = cmd - prev_cmd;
+                sq_err_sum += static_cast<double>(err) * static_cast<double>(err);
+                sq_du_sum += static_cast<double>(du) * static_cast<double>(du);
+            }
+            prev_cmd = cmd;
+            if (i >= 100 && i < 450)
+            {
+                peak_dist_err = fmaxf(peak_dist_err, fabsf(ladrc.Get_Observer().Get_Z3()));
+            }
+        }
+        rmse_out = sqrtf(static_cast<float>(sq_err_sum / 1900.0));
+        cmd_chatter_out = sqrtf(static_cast<float>(sq_du_sum / 1900.0));
+        final_pos_out = pos;
+        dist_est_out = ladrc.Get_Observer().Get_Z3();
+        peak_dist_err_out = peak_dist_err;
+    };
+
+    float naive_rmse = 0.0f, naive_pos = 0.0f, naive_dist = 0.0f, naive_peak_false_dist = 0.0f, naive_chatter = 0.0f;
+    float aa_rmse = 0.0f, aa_pos = 0.0f, aa_dist = 0.0f, aa_peak_false_dist = 0.0f, aa_chatter = 0.0f;
+    run_lagged_loop(false, naive_rmse, naive_pos, naive_dist, naive_peak_false_dist, naive_chatter);
+    run_lagged_loop(true, aa_rmse, aa_pos, aa_dist, aa_peak_false_dist, aa_chatter);
+
+    printf("AA-ADRC (tau=30ms,nd=5): naive_rmse=%.6f aa_rmse=%.6f | naive_du=%.4f aa_du=%.4f | naive_false_d=%.4f aa_false_d=%.6f | aa_pos=%.6f aa_dist=%.4f\n",
+           naive_rmse, aa_rmse, naive_chatter, aa_chatter, naive_peak_false_dist, aa_peak_false_dist, aa_pos, aa_dist);
+    check(isfinite(aa_rmse) && fabsf(aa_pos - 0.25f) < 0.002f && fabsf(aa_dist - 1.5f) < 0.02f &&
+          aa_rmse < naive_rmse && aa_chatter < naive_chatter * 0.5f &&
+          aa_peak_false_dist < 1.0e-3f && naive_peak_false_dist > 5.0f,
+          "actuator-aware LADRC eliminates false lag disturbance and lowers control chatter under lag+delay");
+}
+
 int main()
 {
     test_dob();
     test_eso();
     test_adrc();
+    test_actuator_aware_adrc();
     return failures == 0 ? 0 : 1;
 }

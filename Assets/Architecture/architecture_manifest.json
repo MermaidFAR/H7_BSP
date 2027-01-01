@@ -1,5 +1,5 @@
 {
-  "commit": "c3919ec4fd16",
+  "commit": "d6866648021f",
   "modules": [
     {
       "id": "Application/PowerControl",
@@ -1170,6 +1170,7 @@
       "header_api": {
         "User_File/Middleware/Algorithm/ADRC/alg_adrc.h": {
           "symbols": [
+            "Class_Actuator_Lag_Model",
             "Class_LADRC_Second_Order",
             "Class_LESO_Second_Order",
             "Class_TD"
@@ -1178,25 +1179,33 @@
             "bool Init(float b0, float omega_o, float d_t);",
             "bool Init(float b0, float omega_o, float omega_c, float out_max, float d_t);",
             "bool Init(float omega, float d_t);",
+            "bool Init(float time_constant, float d_t, uint16_t delay_steps = 0U);",
+            "bool Is_Initialized() const",
+            "bool Reset(float initial_input = 0.0f);",
             "bool Reset(float position = 0.0f);",
             "bool Reset(float position = 0.0f, float velocity = 0.0f);",
             "bool TIM_Calculate_PeriodElapsedCallback(float measurement);",
             "bool TIM_Calculate_PeriodElapsedCallback(float measurement, float applied_input);",
+            "bool Update(float applied_command);",
             "bool Update(float measurement, float applied_input);",
             "bool Update(float target);",
             "const Class_LESO_Second_Order &Get_Observer() const",
+            "float Get_Actuator_State() const",
             "float Get_Compensation() const",
             "float Get_Out() const",
+            "float Get_Output() const",
             "float Get_Position() const",
             "float Get_Velocity() const",
             "float Get_Z1() const",
             "float Get_Z2() const",
             "float Get_Z3() const",
+            "uint16_t Get_Delay_Steps() const",
             "void Set_Ref(float position, float velocity = 0.0f);"
           ]
         }
       },
       "symbols": [
+        "Class_Actuator_Lag_Model",
         "Class_LADRC_Second_Order",
         "Class_LESO_Second_Order",
         "Class_TD"
@@ -1205,20 +1214,27 @@
         "bool Init(float b0, float omega_o, float d_t);",
         "bool Init(float b0, float omega_o, float omega_c, float out_max, float d_t);",
         "bool Init(float omega, float d_t);",
+        "bool Init(float time_constant, float d_t, uint16_t delay_steps = 0U);",
+        "bool Is_Initialized() const",
+        "bool Reset(float initial_input = 0.0f);",
         "bool Reset(float position = 0.0f);",
         "bool Reset(float position = 0.0f, float velocity = 0.0f);",
         "bool TIM_Calculate_PeriodElapsedCallback(float measurement);",
         "bool TIM_Calculate_PeriodElapsedCallback(float measurement, float applied_input);",
+        "bool Update(float applied_command);",
         "bool Update(float measurement, float applied_input);",
         "bool Update(float target);",
         "const Class_LESO_Second_Order &Get_Observer() const",
+        "float Get_Actuator_State() const",
         "float Get_Compensation() const",
         "float Get_Out() const",
+        "float Get_Output() const",
         "float Get_Position() const",
         "float Get_Velocity() const",
         "float Get_Z1() const",
         "float Get_Z2() const",
         "float Get_Z3() const",
+        "uint16_t Get_Delay_Steps() const",
         "void Set_Ref(float position, float velocity = 0.0f);"
       ]
     },
