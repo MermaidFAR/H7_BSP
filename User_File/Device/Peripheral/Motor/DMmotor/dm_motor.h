@@ -5,8 +5,8 @@
  * @note 原始驱动由 Kylin-6 在 PR #4 贡献，后续适配由 zzm 维护。
  */
 
-#ifndef DMMOTOR_H
-#define DMMOTOR_H
+#ifndef DM_MOTOR_H
+#define DM_MOTOR_H
 
 #include "bsp_can.h"
 

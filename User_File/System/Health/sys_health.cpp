@@ -371,7 +371,7 @@ static void Health_Update_Devices(void)
     for (uint32_t i = 0; i < SYS_HEALTH_MAX_DEVICES; i++)
     {
         // 探针和上下文必须来自同一次注册。离开临界区后再执行回调。
-        const auto entry = SYS_Atomic_Copy(Health_Device_Probes[i]);
+        const Health_Device_Probe_Entry entry = SYS_Atomic_Copy(Health_Device_Probes[i]);
         if (entry.Probe == nullptr)
         {
             Health_Devices[i] = {};

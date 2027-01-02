@@ -109,7 +109,7 @@ bool Scan(Log &log, unsigned index, uint32_t run)
                 return false;
             for (unsigned j = 0; j < 16; ++j)
             {
-                const auto &e = Buffer[j];
+                const Struct_Sys_Event &e = Buffer[j];
                 if (Blank(e))
                     continue;
                 if (!Valid(e) || (e.Sequence - 1) % log.Size != i + j)
@@ -251,8 +251,8 @@ void Event_Disable_Locked()
     Enabled = false;
     Mounted = true;
     Head = Tail = 0;
-    for (auto &log : Logs)
-        log = {};
+    for (unsigned i = 0; i < sizeof(Logs) / sizeof(Logs[0]); ++i)
+        Logs[i] = {};
 }
 
 void Event_Mount_Locked()
@@ -277,7 +277,7 @@ void Event_Start_Run_Locked()
 Struct_Sys_Event_Stats Sys_Event_Get_Stats(Enum_Event_View view)
 {
     const uint32_t key = SYS_Enter_Critical();
-    auto stats = Select(view).Stats;
+    Struct_Sys_Event_Stats stats = Select(view).Stats;
     stats.Ready &= Enabled;
     stats.Pending = Head - Tail;
     stats.Dropped = Dropped;
@@ -290,7 +290,7 @@ bool Sys_Event_Get_Last(Struct_Sys_Event *out, bool fault_only, Enum_Event_View 
     if (!out)
         return false;
     const uint32_t key = SYS_Enter_Critical();
-    const auto &log = Select(view);
+    const Log &log = Select(view);
     *out = fault_only ? log.Fault : log.Last;
     const bool ok = Enabled && out->Magic == Magic;
     SYS_Exit_Critical(key);
@@ -330,7 +330,7 @@ bool Event_Read_Page_Locked(Struct_Sys_Event_Page *page)
 {
     if (!Enabled || !page || !page->Number)
         return false;
-    auto &log = Select(page->View);
+    const Log &log = Select(page->View);
     if (!log.Stats.Ready)
         return false;
     page->Count = 0;
@@ -346,7 +346,7 @@ bool Event_Read_Page_Locked(Struct_Sys_Event_Page *page)
             --skip;
             continue;
         }
-        auto &e = page->Items[page->Count];
+        Struct_Sys_Event &e = page->Items[page->Count];
         if (fal_partition_read(log.Part, log.Base + slot * Bytes, (uint8_t *) &e, Bytes) != Bytes || !Valid(e) ||
             e.Sequence != seq || e.Session != log.Stats.Session)
             return false;

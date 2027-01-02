@@ -251,7 +251,7 @@ bool Class_Actuator_Lag_Model::Update(float applied_command)
 
     const float delayed = Delay_Buffer[Buffer_Index];
     Delay_Buffer[Buffer_Index] = next_state;
-    Buffer_Index = static_cast<uint16_t>((Buffer_Index + 1U) == Delay_Steps ? 0U : (Buffer_Index + 1U));
+    Buffer_Index = (uint16_t) (Buffer_Index + 1 == Delay_Steps ? 0 : Buffer_Index + 1);
     Output = delayed;
     return true;
 }

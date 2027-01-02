@@ -623,7 +623,7 @@ static void Blackbox(char *args)
     {
         Struct_Sys_Blackbox_Stats stats;
         Sys_Blackbox_Get_Stats(&stats);
-        const auto r = Sys_Recording_Status();
+        const Struct_Recording_Status r = Sys_Recording_Status();
         CLI_Box box;
         box.Open("BLACKBOX", &Summary_Grid);
         box.Row("Session\trun=%lu bank=%s older=%lu active=%u mode=%s",
@@ -755,7 +755,7 @@ static void Motor(char *args)
     unsigned total = 0;
     for (uint32_t i = 0; i < h.Device_Count; ++i)
     {
-        const auto &d = h.Device[i];
+        const Struct_Sys_Health_Device &d = h.Device[i];
         if (d.Type != HEALTH_DEVICE_MOTOR)
             continue;
         const unsigned index = total++;
@@ -910,7 +910,7 @@ static void Event(char *args)
     const Enum_Event_View view = !strcmp(target,"previous") ? SYS_EVENT_PREVIOUS :
                                  !strcmp(target,"startup") ? SYS_EVENT_STARTUP : SYS_EVENT_LATEST;
     const unsigned keys = view == SYS_EVENT_LATEST ? 1U : 2U;
-    const auto stats = Sys_Event_Get_Stats(view);
+    const Struct_Sys_Event_Stats stats = Sys_Event_Get_Stats(view);
     if (Is(args,"status",keys))
     {
         CLI_Box box;
@@ -1038,7 +1038,7 @@ static void Show_Help(char *args);
 // 命令名、帮助文本与处理函数只保存一份，同时供 help 和派发查询。
 static const CLI_Command Commands[] = {
     {"help", "[command]", Show_Help},
-    {"health", "ABI v6 and WCET", Health},
+    {"health", "ABI v6 + timing", Health},
     {"motor", "list [page] (read-only health snapshot)", Motor},
     {"profile", "show | reset", Profile},
     {"param", "list | get <key> | set <key> <val> | save | reset", Param},
@@ -1051,6 +1051,7 @@ static const CLI_Command Commands[] = {
     {"msc", "status | on | off (stop mode)", MSC},
     {"eric", "status | cdc | winusb", Eric}
 };
+static constexpr unsigned Command_Count = sizeof(Commands) / sizeof(Commands[0]);
 
 // CDC1 与 RTT 独立组行，避免两端半行拼成有效命令。只把完整、未截断的行交给解析器。
 struct Struct_CLI_Input
@@ -1131,8 +1132,9 @@ static const CLI_Command *Find_Command(const char *word, bool complete)
 {
     const size_t length = strlen(word);
     const CLI_Command *match = nullptr;
-    for (const auto &cmd : Commands)
+    for (unsigned i = 0; i < Command_Count; ++i)
     {
+        const CLI_Command &cmd = Commands[i];
         if (strcmp(word, cmd.name) == 0)
             return &cmd;
         if (complete && strncmp(word, cmd.name, length) == 0)
@@ -1157,8 +1159,8 @@ static void Show_Help(char *args)
     {
         CLI_Box box;
         box.Open("CAT_BSP  /  COMMANDS", &Summary_Grid);
-        for (const auto &cmd : Commands)
-            box.Row("%s\t%s", cmd.name, cmd.help);
+        for (unsigned i = 0; i < Command_Count; ++i)
+            box.Row("%s\t%s", Commands[i].name, Commands[i].help);
         box.Close();
         return;
     }
@@ -1200,10 +1202,10 @@ static void Dispatch(Struct_CLI_Input &input)
         bool listed = false;
         if (length == input.Size)
         {
-            for (const auto &candidate : Commands)
+            for (unsigned i = 0; i < Command_Count; ++i)
             {
-                if (strncmp(word, candidate.name, length) != 0) continue;
-                Print(" * %s", candidate.name);
+                if (strncmp(word, Commands[i].name, length) != 0) continue;
+                Print(" * %s", Commands[i].name);
                 listed = true;
             }
         }

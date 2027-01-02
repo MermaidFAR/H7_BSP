@@ -316,9 +316,9 @@ void USB_Device_Start(void)
         usbd_add_interface(0, usbd_cdc_acm_init_intf(0, &Interfaces[i]));
     }
     usbd_add_interface(0, &Interfaces[4]);
-    for (usbd_endpoint &ep : endpoints)
+    for (unsigned i = 0; i < sizeof(endpoints) / sizeof(endpoints[0]); ++i)
     {
-        usbd_add_endpoint(0, &ep);
+        usbd_add_endpoint(0, &endpoints[i]);
     }
     USB_MSC_Register(&Interfaces[5]);
     if (usbd_initialize(0, USB_OTG_HS_PERIPH_BASE, On_Event) != 0)

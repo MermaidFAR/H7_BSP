@@ -145,7 +145,7 @@ static bool Mount(bool enable)
     Add("HEALTH  TXT",nullptr,Format_Health(Text[0]));
     Add("PARAMS  TXT",nullptr,Sys_Param_Format_All(Text[1],Cluster));
     Add("CRASH   TXT",nullptr,Format_Crash(Text[2]));
-    const auto r=Sys_Recording_Status();
+    const Struct_Recording_Status r = Sys_Recording_Status();
     const int n=snprintf(Text[3],Cluster,
         "active=%u latest=%lu bank=%s older=%lu error=%u snapshot_busy=%u\r\n",
         r.Active,(unsigned long)r.Run_Id,!r.Run_Id ? "-" : r.Bank ? "B":"A",
@@ -286,7 +286,7 @@ static void FAT_Sector(uint8_t *p, uint32_t sector)
         uint32_t next = c == 0 ? 0xfff8 : 0xffff;
         for (unsigned j=0; j<Count; ++j)
         {
-            const auto &file=Files[j];
+            const File &file = Files[j];
             if (c >= file.First && c+1 < file.First+(file.Size+Cluster-1)/Cluster)
             {
                 next=c+1;
@@ -316,7 +316,7 @@ static bool Read_One(uint32_t lba, uint8_t *buf)
     {
         for (unsigned i=0; i<Count; ++i)
         {
-            const auto &file=Files[i];
+            const File &file = Files[i];
             const uint32_t start=Data+(file.First-2)*Per_Cluster;
             if (lba < start) break;
             const uint32_t offset=(lba-start)*Block;

@@ -9,8 +9,8 @@
  *
  */
 
-#ifndef SYS_TIME_H
-#define SYS_TIME_H
+#ifndef SYS_TIMESTAMP_H
+#define SYS_TIMESTAMP_H
 
 #include <stdint.h>
 
@@ -272,6 +272,6 @@ inline int64_t Class_Time::Get_Microsecond() const
 }
 
 #endif /* __cplusplus */
-#endif /* SYS_TIME_H */
+#endif /* SYS_TIMESTAMP_H */
 
 /************************ COPYRIGHT(C) USTC-ROBOWALKER **************************/

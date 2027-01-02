@@ -4,7 +4,9 @@
  * @brief   BB02 采集队列、运行目录与内部存储协议
  */
 
-#pragma once
+#ifndef BB02_H
+#define BB02_H
+
 #include <stdint.h>
 #include "sys_recording.h"
 
@@ -38,7 +40,7 @@ struct Struct_Run_Meta
 };
 static_assert(sizeof(Struct_BB02_Sample) == 80 && sizeof(Struct_Run_Meta) == 532, "BB02 layout");
 
-/** @brief 解码成功后得到的批次摘要。时间戳均为本次上电的绝对微秒数。 */
+/** @brief 解码后的批次摘要。First_us 和 Last_us 均从采样所在那次上电起计时。 */
 struct Struct_BB02_Block
 {
     uint64_t First_us, Last_us, Types;
@@ -69,3 +71,5 @@ bool Recording_Service_Locked();
 bool Recording_Mount_Locked();
 void Recording_Fail();
 void Recording_Reset_Error();
+
+#endif /* BB02_H */

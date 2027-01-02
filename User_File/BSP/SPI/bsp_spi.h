@@ -13,8 +13,8 @@
  *
  */
 
-#ifndef DRV_SPI_H
-#define DRV_SPI_H
+#ifndef BSP_SPI_H
+#define BSP_SPI_H
 
 /* Includes ------------------------------------------------------------------*/
 

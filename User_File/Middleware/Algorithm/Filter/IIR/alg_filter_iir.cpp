@@ -108,7 +108,7 @@ void Class_Filter_IIR_Biquad::Configure(Response response, float frequency, floa
     A_1 = -2.0f * cosine * inverse_a_0;
     A_2 = (1.0f - alpha) * inverse_a_0;
 
-    if (response == Response::Notch)
+    if (response == IIR_RESPONSE_NOTCH)
     {
         B_0 = inverse_a_0;
         B_1 = A_1;
@@ -148,7 +148,7 @@ void Class_Filter_IIR_Biquad::Calculate()
 void Class_Filter_IIR_Second_Order_Notch::Init(float center_frequency, float sampling_frequency,
                                                float quality_factor)
 {
-    Configure(Response::Notch, center_frequency, sampling_frequency, quality_factor);
+    Configure(IIR_RESPONSE_NOTCH, center_frequency, sampling_frequency, quality_factor);
 }
 
 void Class_Filter_IIR_Second_Order_Notch::TIM_Calculate_PeriodElapsedCallback()
@@ -159,7 +159,7 @@ void Class_Filter_IIR_Second_Order_Notch::TIM_Calculate_PeriodElapsedCallback()
 void Class_Filter_IIR_Second_Order_Low_Pass::Init(float cutoff_frequency, float sampling_frequency,
                                                   float quality_factor)
 {
-    Configure(Response::Low_Pass, cutoff_frequency, sampling_frequency, quality_factor);
+    Configure(IIR_RESPONSE_LOW_PASS, cutoff_frequency, sampling_frequency, quality_factor);
 }
 
 void Class_Filter_IIR_Second_Order_Low_Pass::TIM_Calculate_PeriodElapsedCallback()

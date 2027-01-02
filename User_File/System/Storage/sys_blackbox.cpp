@@ -35,7 +35,7 @@ bool Sys_Blackbox_Is_Held()
 
 bool Blackbox_Release_Locked()
 {
-    const auto run = Sys_Recording_Status();
+    const Struct_Recording_Status run = Sys_Recording_Status();
     if (run.Error)
         return false;
     Sys_Blackbox_Set_Frozen(false);
@@ -127,9 +127,9 @@ static bool Prepare_New_Bank(const char *name)
     {
         if (fal_partition_read(part, addr, Buffer, sizeof Buffer) != sizeof Buffer)
             return false;
-        for (uint8_t byte : Buffer)
+        for (unsigned i = 0; i < sizeof(Buffer) / sizeof(Buffer[0]); ++i)
         {
-            if (byte == 0xffU)
+            if (Buffer[i] == 0xffU)
                 continue;
             if (fal_partition_erase(part, addr, FAL_SECTOR_SIZE) != FAL_SECTOR_SIZE)
                 return false;
@@ -190,7 +190,7 @@ bool Blackbox_Flush_Locked()
     const uint32_t index = tail & Mask;
     const uint64_t now = SYS_Timestamp_Get_Microsecond();
     const uint64_t first = Ring[index].Timestamp_us;
-    // 最迟在首帧 40 ms 后提交。急停取证、停录和积压时立即处理。
+    // 常规刷写阈值为 40 帧或 40 ms。快照催刷和停录可提前处理，写完时间还取决于调度和 Flash。
     if (count < 40 && Sys_Blackbox_Is_Enabled() && !Snapshot_Force_Flush(first, now) && now >= first &&
         now - first < 40000 && Ring[(tail + count - 1) & Mask].Timestamp_us - first < 40000)
         return false;

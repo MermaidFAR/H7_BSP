@@ -73,7 +73,11 @@ class Class_Filter_IIR_First_Order
 class Class_Filter_IIR_Biquad
 {
   protected:
-    enum class Response { Notch, Low_Pass };
+    enum Response : int
+    {
+        IIR_RESPONSE_NOTCH,
+        IIR_RESPONSE_LOW_PASS
+    };
 
     void Configure(Response response, float frequency, float sampling_frequency, float quality_factor);
     void Calculate();
