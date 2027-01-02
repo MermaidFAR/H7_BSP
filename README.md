@@ -4,7 +4,7 @@
 
 **面向 RoboMaster 与机器人控制的 STM32H7 实时嵌入式框架。**
 
-CAT_BSP（仓库名 `H7_BSP`）围绕板级外设、设备驱动、控制/估计算法与系统服务提供可复用的工程框架。参考硬件为 **达妙 DM-MC02（STM32H723VGT6 / Cortex-M7 @ 480 MHz）**，基于 **STM32 HAL + FreeRTOS (CMSIS-RTOS V2)**，使用 **GNU Arm + CMake + Ninja** 构建，代码统一遵循 **C with Classes** 风格。
+CAT_BSP（仓库名 `H7_BSP`）围绕板级外设、设备驱动、控制/估计算法与系统服务提供可复用的工程框架。参考硬件为 **达妙 DM-MC02（STM32H723VGT6 / Cortex-M7 @ 480 MHz）**，基于 **STM32 HAL + FreeRTOS (CMSIS-RTOS V2)**，使用 **GNU Arm + CMake + Ninja** 构建，自有嵌入式固件遵循 **C with Classes** 风格。
 
 > [!WARNING]
 > **CubeMX 维护须知**：请使用 **STM32CubeMX 6.15.0 + STM32Cube FW_H7 V1.12.1** 打开 [H7_BSP.ioc](H7_BSP.ioc)，遇到版本提示时务必选择 **Continue**，**严禁选择 Migrate**。升级固件包可能覆盖 `Middlewares/` 中的 FreeRTOS（V10.3.1），导致 SystemView 跟踪宏与 `User_Config/FreeRTOS_Patch/` 补丁不兼容。
@@ -14,7 +14,7 @@ CAT_BSP（仓库名 `H7_BSP`）围绕板级外设、设备驱动、控制/估计
 - **STM32H7 内存域与 DMA 划分**：通过自有链接脚本与 MPU 配置划出 `RAM_DMA`（64 KiB 不可缓存区），DMA1/DMA2 收发缓冲统一放入 `.dma_buffer`，规避 D-Cache 一致性与 DTCM 不可达问题。
 - **低抖动三路 CAN 通信**：三总线独立异步命令队列（消除跨总线队头阻塞）、周期最新值覆盖槽、同一 `(FDCAN, ID)` 一对多回调分发（兼容多台达妙电机共享 `master_id`），以及事件驱动 + 1 ms 超时兜底的 `Can_Tx_Task`。
 - **NVIC 抢占优先级分层**：基准定时、IMU SPI/DMA/EXTI、FDCAN、辅助定时、UART DMA、OSPI/MDMA 与 USB 分层配置，并与 `H7_BSP.ioc` 同步。
-- **整车健康监控与实时观测**：20 Hz `SYS_Health` 汇总初始化错误、IMU、Flash、电源电压及通过 `Sys_Health_Register_Device()` 注册的通用设备（内置 DJI / DM / QD4310 电机驱动在 `Init()` 时自动接入，遥控器/视觉/传感器等外设共用同一注册口）。控制层通过 `SYS_Control.Is_Safe()` 读取本拍整车健康与导出联锁的综合许可，WS2812 与蜂鸣器给出声光提示，Ozone / GDB 可通过 Seqlock 读取一致快照。
+- **整车健康监控与实时观测**　`SYS_Health` 以 20 Hz 汇总初始化错误、IMU、Flash、电源电压和已注册设备的状态。DJI、DM 的 `Init()` 和 `QD4310_Init()` 自动注册电机探针，遥控器、视觉等设备可调用 `Sys_Health_Register_Device()` 接入。`SYS_Control.Is_Safe()` 综合健康状态和导出联锁，返回本拍的运动许可。WS2812 与蜂鸣器提示状态，Ozone / GDB 可通过序列号读取一致快照。
 - **C with Classes 风格**：C++ 构建关闭异常与 RTTI，控制和驱动热路径使用定长数据结构。启动时 FreeRTOS 从 `heap_5` 分配任务与消息队列。
 
 ## 快速开始
@@ -43,19 +43,19 @@ cmake --build --preset Release --parallel
 - **烧录与探针**：OpenOCD 探针配置及脚本位于 [User\_Config/](User_Config)，支持 DAPLink / ST-Link。
 - **源码调试**：使用 SEGGER Ozone 打开 [H7\_BSP.jdebug](H7_BSP.jdebug)（或用 GDB 加载 Debug ELF），展开 `SYS_Health` 查看整车健康与 DWT 计时统计，展开 `BSP_BMI088` 查看姿态与传感器状态。
 - **调度分析**：使用 SEGGER SystemView 打开 [H7\_BSP.SVPrj](H7_BSP.SVPrj) 查看任务抢占、中断耗时与栈水位。
-- **曲线遥测**：`EricTool_USB` / `EricTool_UART` 支持 JustFloat 绘图与 `variable:value#` 调参指令，示例见 [Transport\_Task.cpp](User_File/Task/Transport_Task.cpp)。
+- **曲线遥测**　`EricTool_USB` 和 `EricTool_UART` 支持 JustFloat。默认 USB 发送姿态，通道绑定见 [sys_transport.cpp](User_File/System/Transport/sys_transport.cpp)。接收 `variable:value#` 时，需在 `Init()` 传入变量名表，由应用读取并校验索引和值后再调参。默认 [USB 初始化](User_File/System/Init/sys_init.cpp) 未配置变量名表。
 - **复合 USB 与命令行**：默认 CherryUSB 提供 CDC0（EricTool）、CDC1（CLI）、WinUSB 和只读 MSC。在 CDC1 或 RTT 通道 0 输入 `help` 查看十二组业务命令，`motor list` 查询电机，`health` 查看 ABI v6 与 8 个 DWT 计时槽，`eric winusb` / `eric cdc` 切换遥测通道。构建时传入 `-DH7_USB_USE_CHERRYUSB=OFF` 可切回 ST 单 CDC，此时 CLI 仍走 RTT。
-- **停机日志导出**　按住板载 Key 上电，或在运动许可关闭后输入 `msc on`。复制只读 FAT16 卷中的运行目录、波形、快照和事件文件。主机弹出后执行 `msc off`。导出期间禁止运动与 SysID 激励。
+- **停机日志导出（CherryUSB）**　按住板载 Key 上电，或在运动许可关闭后输入 `msc on`。从只读 FAT16 卷复制运行目录、波形、快照和事件文件。导出期间禁止运动与 SysID 激励。主机弹出卷后执行 `msc off`。
 
-**终端入门**　用 UTF-8、等宽字体和至少 80 列打开 CDC1（CLI），行尾选 CR 或 LF。看到 `CAT_BSP>` 后输入 `motor list` 查看电机，`event list previous` 查上轮事件，`event fault previous` 看带边框的故障详情和关联快照编号。[查询电机、参数与故障](docs/modules/system_and_apps.md#用-usb-终端查电机与故障)
+**终端入门**　打开 CDC1，选择 UTF-8、等宽字体、至少 80 列，行尾设为 CR 或 LF。即使没看到 `CAT_BSP>`，也可直接输入 `help` 并回车。用 `motor list` 查看已注册电机，`event list previous` 查上轮事件，`event fault previous` 查上轮最近一次故障。健康故障的快照栏只匹配同次运行、触发时间完全相同的 `HEALTH_STOP` 快照，未匹配时显示 `Snapshot -`。[查询电机、参数与故障](docs/modules/system_and_apps.md#用-usb-终端查电机与故障)
 
 **无板演示**　按[本机 CLI 教程](docs/modules/system_and_apps.md#在本机演示-cli)编译后，运行 `./build/CLI/cli_test demo`。用模拟电机重放一次掉线，按事件时间[找到快照中的采样行](docs/modules/system_and_apps.md#跟着一次掉线读快照)。业务接入位置见[八个任务的分工](docs/modules/system_and_apps.md#八个线程如何交接工作)。
 
-**重启后排查**　默认在主电源稳定 250 ms 后自动开始，A/B 两区保留最近两次有效运行。输入 `blackbox status` 查看当前区域，`event fault previous` 查询上次故障，`event list startup` 查启动异常，`snapshot list` 查快照，`crash show` 查处理器异常。升级后可直接记录。首次使用 A、B 区时会分别复用原有波形空间，需留存的旧数据请在升级前导出。详见[系统服务指南](docs/modules/system_and_apps.md)。
+**重启后排查**　默认在主电源稳定 250 ms 后自动开始录波，A/B 两区保留最近两次有效运行。若启动时有待归档的崩溃记录，挂载时会尝试切换到手动模式。应用提前提交的显式启动请求仍然有效。先用 `blackbox status` 查模式和分区，`event list startup` 查启动异常，`snapshot list` 查快照，`crash show` 查崩溃记录。手动模式下，先导出所需日志并退出导出模式，再用 `blackbox start` 请求开始录波。升级后 A、B 区首次使用时会复用原有波形空间，请在升级前导出需要保留的旧数据。详见[系统服务指南](docs/modules/system_and_apps.md)。
 
 ### 3. 最小接入示例
 
-[Control_Task.cpp](User_File/Task/Control_Task.cpp) 由 TIM4 每毫秒唤醒一次。[控制服务](User_File/System/Control/sys_control.cpp) 在 `Begin()` 中更新运动许可，在 `End()` 中采样并统计耗时。两条分支都应走到 `End()`。下面的示例在正常和停机期间都记录偏航角。
+TIM4 每毫秒唤醒一次 [Control_Task.cpp](User_File/Task/Control_Task.cpp)。[控制服务](User_File/System/Control/sys_control.cpp) 在 `Begin()` 中更新运动许可，在 `End()` 中按采样频率录波并统计耗时。正常和停机分支都要执行 `End()`。下例可替换现有的 `Control_Task`，在两条分支后都尝试发布偏航角。同一工程只保留一份任务实现。
 
 ```cpp
 #include "bsp_bmi088.h"
@@ -89,9 +89,9 @@ extern "C" void Control_Task(void *argument)
 }
 ```
 
-自定义通道为 2～15。按需发布用 `SYS_Blackbox.Set_Value(channel, value)`。对长期有效的静态变量，可在初始化时调用一次 `SYS_Blackbox.Register(channel, &value)` 持续采样。同一通道选一种方式即可。有效位、停录和导出步骤见[黑匣子使用说明](docs/modules/system_and_apps.md)。
+自定义通道为 2～15，每个通道选一种方式。`SYS_Blackbox.Set_Value(channel, value)` 向未绑定变量的 `float` 通道发布临时值，通道下次采样时只取最新值。录波尚未开始、已关闭、已冻结或正在导出时，发布返回 `false`。持续采样可在录波开始前用 `SYS_Blackbox.Register(channel, &value)` 绑定长期有效的变量。详见[黑匣子使用说明](docs/modules/system_and_apps.md)。
 
-构建时传入 `-DH7_ENABLE_CLI=OFF` 可移除调试命令行。[系统辨识](User_File/System/Control/sys_identification.h)、遥测和黑匣子仍可由应用使用，按住板载 Key 上电可导出日志。
+构建时传入 `-DH7_ENABLE_CLI=OFF` 可移除调试命令行。[系统辨识](User_File/System/Control/sys_identification.h)、遥测和黑匣子仍可由应用使用。保留 CherryUSB 时，仍可按住板载 Key 上电导出日志。ST 单 CDC 模式不提供 MSC。
 
 ### 4. 自定义周期回调
 
@@ -168,11 +168,11 @@ cmake/                      GNU Arm / Clang 工具链与 CubeMX 构建接入
 | **数学与容器** | Basic、Complex、定长 Matrix、Quaternion、Slope、FSM、Queue、Pulse 周期分频 | [Algorithm](User_File/Middleware/Algorithm) |
 | **应用策略** | SpinMode（云台/底盘坐标变换与小陀螺速度前馈）、PowerControl（底盘功率限制与 RLS 辨识） | [SpinMode](User_File/Application/SpinMode) · [PowerControl](User_File/Application/PowerControl) · [系统与应用](docs/modules/system_and_apps.md) |
 | **存储与导出** | W25Q64JV 上的参数、崩溃归档、A/B 波形、事件与独立快照，停机时只读导出 | [Storage](User_File/System/Storage) · [协议说明](docs/architecture/blackbox_bb02.md) · [波形解析](tools/parse_blackbox.py) · [事件解析](tools/parse_events.py) |
-| **系统与调试** | 统一初始化、临界区、回调分发、微秒时间戳、整车健康快照、DWT WCET、CmBacktrace、embedded-cli、EricTool（USB/UART） | [System](User_File/System) · [EricTool](User_File/Device/Peripheral/EricTool) |
+| **系统与调试** | 统一初始化、临界区、回调分发、微秒时间戳、整车健康快照、DWT 计时与实测最大耗时、CmBacktrace、embedded-cli、EricTool（USB/UART） | [System](User_File/System) · [EricTool](User_File/Device/Peripheral/EricTool) |
 
 ## 硬件与实时性设计
 
-**统一时间与快照接口**　C 和 C++ 使用 `SYS_Timestamp_Get_Microsecond()` 取当前微秒时间，控制周期内需要统一起点时使用 `SYS_Control.Get_Cycle_Start_us()`。小型共享值用 `SYS_Atomic_Copy`，已有目标缓冲区用 `SYS_Atomic_Copy_Bytes`。[使用边界与旧接口](docs/modules/system_and_apps.md#timestamp-统一使用-64-位整数微秒)
+**统一时间与快照接口**　C 和 C++ 均可用 `SYS_Timestamp_Get_Microsecond()` 取当前微秒时间，用 `SYS_Atomic_Copy_Bytes` 将少量数据复制到已有缓冲区。C++ 还可用 `SYS_Control.Get_Cycle_Start_us()` 读取控制周期起点，用 `SYS_Atomic_Copy` 读取可平凡复制的小型共享值。[使用边界与旧接口](docs/modules/system_and_apps.md#timestamp-统一使用-64-位整数微秒)
 
 ### 1. STM32H7 内存与 DMA 布局
 
@@ -203,14 +203,14 @@ cmake/                      GNU Arm / Clang 工具链与 CubeMX 构建接入
 
 ### 3. 整车健康监控与声光联动
 
-[Status\_Task.cpp](User_File/Task/Status_Task.cpp) 以 **20 Hz（50 ms）** 汇总初始化错误、IMU、Flash、电源电压（默认欠压阈值 `SYS_HEALTH_MIN_POWER_V = 18.0f`）及所有已注册设备（统一通过 `Sys_Health_Register_Device()` 接入，内置 DJI / DM / QD4310 在 `Init()` 时自动注册），写入全局快照 `SYS_Health`（`ABI_Version = 6`）。外部读取时核对 `ABI_Size`，并确认 `Sequence` 与 `Sequence_End` 相等且为偶数、读取前后 `Sequence` 未变化。
+[Status_Task.cpp](User_File/Task/Status_Task.cpp) 每 **50 ms（20 Hz）** 汇总初始化错误、IMU、Flash、电源电压及已注册设备的状态，写入 `SYS_Health`（`ABI_Version = 6`）。默认欠压阈值为 `SYS_HEALTH_MIN_POWER_V = 18.0f`。外部读取时核对 `ABI_Size`，确认 `Sequence` 与 `Sequence_End` 相等且为偶数，并且读取前后 `Sequence` 未变化。
 
 | 整车状态 (`Overall_State`) | WS2812 指示灯 | 蜂鸣器提示 | 常见原因 (`Reason`) |
 | :--- | :--- | :--- | :--- |
-| `HEALTH_OK` | 绿灯常亮 | 静音 | 全部已注册设备在线且电源正常 |
+| `HEALTH_OK` | 绿灯常亮 | 静音 | 电源正常，必需设备在线，无告警 |
 | `HEALTH_STARTING` / `HEALTH_UNINIT` | 青灯闪烁 | 静音 | 启动等待首帧（1 s 窗口）或外设未初始化 |
-| `HEALTH_WARN` | 蓝灯闪烁 | 静音 | IMU 存在可恢复异常（SPI 重试 / 离群帧 / 滤波复位） |
-| `HEALTH_OFFLINE` | 黄灯慢闪 | 切入时 800 Hz 短鸣 | 电机或传感器尚未连上（`NO_DATA`）或中途超时（`STALE`） |
+| `HEALTH_WARN` | 蓝灯闪烁 | 静音 | IMU 可恢复异常，或可选设备离线、故障。单独出现时不撤销运动许可 |
+| `HEALTH_OFFLINE` | 黄灯慢闪 | 切入时 800 Hz 短鸣 | 必需设备超过启动窗口仍无首帧（`NO_DATA`）或中途超时（`STALE`） |
 | `HEALTH_FAULT` | 红灯快闪 | 每秒 2400 Hz 短鸣 50 ms | 硬件初始化失败（`INIT_FAILED`）、欠压、电机故障或时间戳异常 |
 
 - **调试静音**：在 Ozone / GDB 中将 `SYS_Health_Buzzer_Mute` 置 `1`（或调用 `Sys_Health_Set_Buzzer_Mute(true)`）即可静音，不影响灯效与 `Sys_Health_Is_Safe()` 安全判定。
@@ -233,10 +233,10 @@ cmake/                      GNU Arm / Clang 工具链与 CubeMX 构建接入
 
 ## 开发约定
 
-- **C with Classes 风格**：允许使用 `class`、成员函数与已有定长数学模板；**禁用** `auto`、`lambda`、`std::initializer_list`、范围 `for`、`enum class`、`static_cast` / `reinterpret_cast`。新代码不引入以 `__` 开头的保留标识符，标量按值传递，单精度路径使用 `fabsf()` / `sqrtf()`。
+- **C with Classes 风格**　项目自有嵌入式固件允许使用 `class`、成员函数和已有定长数学模板。**禁用** `auto`、`lambda`、`std::initializer_list`、范围 `for`、`enum class`、`static_cast` 和 `reinterpret_cast`。新代码不引入以 `__` 开头的保留标识符，标量按值传递，单精度路径使用 `fabsf()` / `sqrtf()`。
 - **并发与临界区**：统一调用 [sys\_critical.h](User_File/System/Critical/sys_critical.h) 的 `SYS_Enter_Critical()` / `SYS_Exit_Critical(primask)`，临界区保持简短，**严禁调用 RTOS API 或执行耗时协议处理**。
 - **防御边界（外严内松）**：公开 API 入口与执行器最终输出严格校验；内部 `static` 函数与 1~2 kHz 热路径避免重复校验；禁止除零静默返回原值等掩盖错误的写法。
-- **CAN 使用说明**：`CAN_Tx_Perform()` 更新周期槽并唤醒 `Can_Tx_Task`，`CAN_Tx_Submit()` 进入对应总线独立 FIFO 队列；同一 `(FDCAN, ID)` 支持多回调注册，默认容量 `MAX_CAN_CALLBACKS = 32` 可通过编译宏覆盖。
+- **CAN 使用说明**　周期目标用 `CAN_Tx_Perform()`，普通管理命令用 `CAN_Tx_Submit()`，一次性运动或使能命令用 `CAN_Tx_SubmitMotion()`。带时间戳和全零停机帧的用法见[五个发送入口](docs/modules/bsp.md)。同一 `(FDCAN, ID)` 支持多个接收回调，注册表默认容量 `MAX_CAN_CALLBACKS = 32`。
 - **新增模块流程**：在对应层目录添加源码 → 在 `Init()` 中绑定资源 → 在根 [CMakeLists.txt](CMakeLists.txt) 注册源码与头文件路径（用户代码已启用 `-Wextra -Wdouble-promotion -Wshadow`）→ 核对 DMA 内存段与 NVIC 优先级。
 
 ## 文档与参考

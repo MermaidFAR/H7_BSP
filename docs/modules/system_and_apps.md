@@ -29,7 +29,7 @@
 
 ### 1 kHz 控制周期与系统辨识
 
-[控制任务](../../User_File/Task/Control_Task.cpp) 只放初始化、控制和停机动作。每轮先执行一次 [`SYS_Control.Begin()`](../../User_File/System/Control/sys_control.cpp)，等待 TIM4，记录微秒时间戳，更新运动许可并推进辨识。`SYS_Control.Get_Cycle_Start_us()` 返回任务唤醒时记录的本轮起始时间，整轮保持不变。需要调用时刻的实时读数时，使用 `SYS_Timestamp.Get_Now_Microsecond()`。正常和停机分支都应走到 `SYS_Control.End()`，中间的 `continue` 会跳过本拍采样和耗时统计。
+[控制任务](../../User_File/Task/Control_Task.cpp) 只放初始化、控制和停机动作。每轮先执行一次 [`SYS_Control.Begin()`](../../User_File/System/Control/sys_control.cpp)，等待 TIM4，记录微秒时间戳，更新运动许可并推进辨识。`SYS_Control.Get_Cycle_Start_us()` 返回任务唤醒时记录的本轮起始时间，整轮保持不变。需要调用时刻的读数时，使用 `SYS_Timestamp_Get_Microsecond()`。正常和停机分支都应走到 `SYS_Control.End()`，中间的 `continue` 会跳过本拍采样和耗时统计。
 
 [安全服务](../../User_File/System/Health/sys_safety.cpp) 综合健康许可与导出请求，统一更新 CAN 运动门控。进入导出时立即关门，导出结束后等下一控制拍重新检查健康。关门会作废待发运动帧，设备失能、零力矩指令和控制器复位仍由应用按协议执行。
 
@@ -37,29 +37,38 @@
 
 ### Profile 记录任务执行时间
 
-[`Sys_Profile_Begin()`](../../User_File/System/Profile/sys_profile.h) 直接读取 DWT 周期计数器。`Sys_Profile_End()` 以微秒向上取整，统计最近一次耗时、权重为 1/8 的指数移动平均、观测最大值（实测 WCET）和超预算次数。计时包含抢占，不含任务等待唤醒的时间，单次测量需短于计数器回绕周期。BMI088 每帧解算预算为 500 µs，控制循环每次唤醒预算为 1000 µs。八个槽位随 `SYS_Health.Profile` 发布，超预算只影响统计。
+[`Sys_Profile_Begin()`](../../User_File/System/Profile/sys_profile.h) 直接读取 DWT 周期计数器。`Sys_Profile_End()` 以微秒向上取整，统计最近一次耗时、权重为 1/8 的指数移动平均、观测最大值和超预算次数。`Max_us` 只覆盖已测样本，无法给出所有工况下的耗时上界。计时包含抢占，不含任务等待唤醒的时间，单次测量需短于计数器回绕周期。BMI088 每帧解算预算为 500 µs，控制循环每次唤醒预算为 1000 µs。八个槽位随 `SYS_Health.Profile` 发布，超预算只影响统计。
 
 ### Fault 在系统复位后保留最近一次崩溃
 
 [异常处理](../../User_File/System/Fault/sys_fault.cpp) 使用独立的 4 KiB DTCM 栈，在 RAM_D3 起始处的 4 KiB `.noinit_crash` 保留区写入寄存器、任务名、CmBacktrace 回溯与 CRC32，清理数据缓存后按调试连接状态断点停机或复位。异常帧越界或初始化未完成时跳过回溯。解析地址应使用引发该次异常的 ELF。
 
-启动校验通过后，`SYS_Health.Crash_Record_Pending` 指示是否待归档，`Crash_Boot_Count` 显示保留的崩溃序号，最高为 255。归档任务调用 [`Sys_Fault_Read_Pending()`](../../User_File/System/Fault/sys_fault.h) 取得副本，持久化成功后再调用 `Sys_Fault_Clear_Pending()`，保留累计序号。归档前断电可能丢失 RAM 记录。检测到待归档崩溃时，本次启动转入手动记录模式，保留上一轮波形。通过 `crash show` 查看最近的异常，准备就绪后用 `blackbox start` 开启新一轮记录。
+启动校验通过后，`SYS_Health.Crash_Record_Pending` 指示是否待归档，`Crash_Boot_Count` 显示保留的崩溃序号，最高为 255。归档任务调用 [`Sys_Fault_Read_Pending()`](../../User_File/System/Fault/sys_fault.h) 取得副本，持久化成功后再调用 `Sys_Fault_Clear_Pending()`，保留累计序号。归档前断电可能丢失 RAM 记录。检测到待归档崩溃时，挂载流程会尝试切换到手动记录模式，保留上一轮波形。已提交的 `Start_Run()` 请求仍有效。若需先排查，等存储挂载后用 `crash show` 查看异常，再用 `blackbox start` 开始记录。
 
 ### Storage、Param 与 Blackbox
 
 [StorageTask](../../User_File/Task/Storage_Task.cpp) 统一访问 W25Q64JV。[分区表](../../User_File/System/Storage/fal_cfg.h) 保留原址的 128 KiB 参数区和 64 KiB 崩溃区。两份波形各 3328 KiB，共享 1024 KiB 快照区。两个事件区各 152 KiB，运行目录与启动事件各 8 KiB。完整格式见 [BB02 变长帧与快照](../architecture/blackbox_bb02.md)。
 
-**升级行为。** 直接使用新分区，主电源稳定后自动开始，或由应用显式开始。初次启用 A、B 区时分别回收对应区域的旧波形，事件和快照按需复用各自空间。旧日志可能被覆盖，如需留存请在升级前导出。按住 Key 上电仍只导出，待机期间不推进运行编号，参数与 Crash 区地址保持不变。
+**升级行为。** 新旧布局重叠。初次启用 A、B 区时分别回收对应区域的旧波形，事件和快照按需复用各自空间。旧日志可能被覆盖，如需留存请在升级前导出。参数与 Crash 区地址保持不变。
 
-**运行边界。** 默认自动模式要求健康系统报告主电源正常且电压达到 `SYS_HEALTH_MIN_POWER_V`（默认 18 V），连续稳定至少 250 ms。建库后再次核对才切区。仅插 USB 时只要主电压未达条件就保持待机。若台架同时接主电，按住 Key 启动导出或在初始化时选择 `SYS_Blackbox.Set_Mode(BLACKBOX_MANUAL)`。业务准备好后调用 `SYS_Blackbox.Start_Run()` 或输入 `blackbox start`。显式开始可以在未接主电时使用，不会授予运动许可。请求成功只说明已受理，等待 `blackbox status` 的 `active=1`。首次扫描空白芯片和建立时间序列库可能耗时，之前的异常存入启动区。
+**运行边界。** 默认自动模式要求健康系统报告主电源正常且电压达到 `SYS_HEALTH_MIN_POWER_V`（默认 18 V），连续稳定至少 250 ms。建库后再次核对才切区。仅插 USB 时只要主电压未达条件就保持待机。若台架同时接主电，可按住 Key 启动导出，或在初始化时选择 `SYS_Blackbox.Set_Mode(BLACKBOX_MANUAL)`。业务准备好后调用 `SYS_Blackbox.Start_Run()` 或输入 `blackbox start`。显式开始可以跳过主电源判断，不会授予运动许可。首次扫描和建库可能耗时，开始前的事件归入启动区。
 
-同一轮上电最多开始一次运行。重复调用、掉线恢复、暂停和 USB 插拔沿用同一个运行编号。下次重新上电满足自动条件会再切换一次。只保留最近两轮的目录，第三轮会复用最早的区。`blackbox off` 停止新增并允许后台排空，`on` 恢复采集开关。`freeze` 同时暂停刷写，`unfreeze` 解除本次手动冻结。`blackbox clear` 仅在活动运行且没有正在写入的快照时清除当前波形区，保留另一轮和独立快照。擦除耗时，建议停机操作。
+存储服务就绪后仍需检查挂载结果。`Sys_Storage_Is_Ready()` 表示服务已开放访问，录波挂载失败可查 `Sys_Recording_Status().Error` 或 `blackbox status` 的 `error`。
+
+每次上电最多开始一轮。重复请求、掉线恢复、暂停和 USB 插拔都沿用同一编号。下一次上电满足条件后再切区，第三轮复用最早的区。
+
+用 `blackbox status` 区分运行与采样。
+
+- `blackbox start` 返回 `[queued]` 表示已受理。`active=1` 表示本次上电已开始运行。实际采样还要求 `enabled=1`、`frozen=0` 且未进入导出模式。
+- `blackbox off` 停止新增波形，允许后台排空。`blackbox on` 恢复采集开关。`blackbox freeze` 暂停采样和波形刷写，`blackbox unfreeze` 解除手动冻结。以上命令均不关闭事件记录。
+- `protected=1` 表示待机时保留了历史运行或存储出错。解除手动冻结不会清除历史运行，也不会自动发起新运行。
+- `blackbox clear` 仅在当前运行已开始且快照空闲时清除本轮波形。成功后会丢弃待写帧、解除冻结，保留另一轮波形、独立快照和累计计数。建议停机后先执行 `blackbox off`，避免清空后立即恢复采样。
 
 参数修改立即生效，`param save` 持久化，`param reset` 恢复并保存默认值。`eric.div_ticks` 控制遥测发送间隔，允许 1 至 1000 个传输任务循环，默认 1。`imu.calibration` 和 `imu.mount` 是二进制配置副本，数值命令不能改写。
 
 #### 自定义记录通道
 
-在 [Control_Task](../../User_File/Task/Control_Task.cpp) 初始化段注册长期有效、自然对齐的静态变量。默认 500 Hz，运行开始前可配置全局频率及各通道频率。全局频率需整除 1000，各通道频率需整除全局频率，0 表示继承全局。支持 `bool`、8/16/32 位定宽有符号和无符号整数、`float`。名称最长 15 字节，单位最长 7 字节。运行描述固定后只能重新绑定相同配置，先 `Unregister(ch)` 再释放原变量。
+在 [Control_Task](../../User_File/Task/Control_Task.cpp) 初始化段注册长期有效、自然对齐的静态变量。全局频率默认 500 Hz，必须为 1000 的正约数。通道频率须为全局频率的正约数，传 0 继承全局。支持 `bool`、8/16/32 位定宽有符号和无符号整数、`float`。名称最长 15 字节，单位最长 7 字节。可选的 `scale` 必须有限且非零，默认为 1。运行开始前完成配置。释放变量前调用 `Unregister(ch)`，运行描述锁定后只能按相同类型、实际频率、名称、单位和比例重新绑定。
 
 ```cpp
 #include "sys_blackbox.h"
@@ -84,11 +93,13 @@ bool Publish_Log(float error)
 }
 ```
 
-CH0 采母线电压，全局频率可整除 20 Hz 时按 20 Hz 读取。CH1 记录系统辨识激励，首拍与激励对齐。用户使用 CH2～15。`Set_Value` 或 C 接口 `Sys_Blackbox_Set_Value` 向未绑定的 float 通道发布一次数值，下次到期取最后一次发布。待机、停录、导出或已绑定时返回 false。非有限值和本拍缺失值在 BB02 CSV 中留空。`channel_mask` 第 n 位表示通道 n 有效。`flags` 低两位分别为本拍运动许可和辨识激励有效。分析扫频时应按实际采样率选择信号带宽，留出防混叠余量。
+CH0 记录健康系统发布的母线电压。全局频率是 20 Hz 的整数倍时按 20 Hz 记录，否则跟随全局频率。CH1 记录系统辨识激励，首拍与激励对齐。用户使用 CH2～15。
+
+`Set_Value` 或 C 接口 `Sys_Blackbox_Set_Value` 向未绑定的 float 通道发布一次数值，下次到期取最后一次发布。待机、停录、冻结、导出、已绑定或类型不符时返回 false。非有限值和本拍缺失值在 BB02 CSV 中留空。`channel_mask` 第 n 位表示通道 n 有效。`flags` 低两位分别为本拍运动许可和辨识激励有效。分析扫频时应按实际采样率选择信号带宽，留出防混叠余量。
 
 ### 事件记录与重启后排查
 
-[StatusTask](../../User_File/System/Storage/sys_event_health.cpp) 每 50 ms 观察一次板载设备、外部设备、故障原因和运行许可变化。故障持续时不重复入队，恢复时记一条。短于巡检周期的异常可在检测处主动记录。用户事件直接写短文字，长度上限 32 个 UTF-8 字节，可附带一个有符号 32 位整数。空文本、超长、控制字符或队列无空间时返回 false。调用时复制文本，不执行格式化。
+[StatusTask](../../User_File/System/Storage/sys_event_health.cpp) 每 50 ms 观察一次板载设备、外部设备、故障原因和健康许可。状态和原因不变时不重复记录，恢复时记一条。短于巡检周期的异常可在检测处主动记录。用户事件可写最多 32 字节的 UTF-8 文本，并附带一个有符号 32 位整数。空文本、超长、含 ASCII 控制字符或队列无空间时返回 false。调用时复制文本，不执行格式化。
 
 ```cpp
 #include "sys_event.h"
@@ -101,21 +112,32 @@ void Motor_Stalled(int32_t motor_id)
 }
 ```
 
-同样可调用 `SYS_Event.Info("ready")`、`SYS_Event.Warn("CAN timeout", 2)`。旧的 `SYS_Event.Record(code, argument)` 与 C 接口 `Sys_Event_Record` 保持可用。只在状态变化时调用，返回 true 表示进入 RAM 队列。默认队列 64 条，普通 Info 预留末 8 个位置给更重要的事件。StorageTask 每轮最多写 4 条并回读验证。
+`SYS_Event.Error` 成功表示事件进入 RAM 队列，`SYS_Blackbox.Trigger` 成功表示已受理快照请求。两者独立，使用时分别检查返回值。也可调用 `SYS_Event.Info("ready")`、`SYS_Event.Warn("CAN timeout", 2)`、`SYS_Event.Record(code, argument)` 或 C 接口 `Sys_Event_Record`。默认队列 64 条，普通 Info 留出末 8 个位置给其他事件。StorageTask 每轮最多写 4 条并回读验证。
 
-- `event fault` 查询最近一次板载、外设故障或用户 Error，`event last` 查最新一条，`event list 2` 按新到旧查看第 2 页。待机默认查询最近有效运行，尚无运行时查询启动区。`health` 反映本次上电的实时状态。
-- `event fault previous` 查询上一轮。待机时该轮就是最近一次运行。`event list startup` 查看启动区，包含建库前和仅接 USB 期间的事件。启动区编号为 0，在多次上电间连续追加。
-- 每个运行事件区最多 2432 条，启动区最多 128 条。写满后回收最旧的 64 条。`remaining` 是容量减去有效记录数，0 时仍可继续轮换。`saved`、`invalid`、`pending`、`dropped` 分别表示有效、损坏、待写和拒绝或写入失败数量。`event clear` 只清当前活动运行，尚无任何运行时可清启动区。
+- `event fault` 查最近持久化的板载或设备异常（`OFFLINE`、`FAULT`、`UNINIT`，含可选设备）或用户 `Error`。普通 `WARN`、许可变化和数值事件可用 `event list` 查看。`event last` 查最新持久化记录。`health` 显示当前健康状态。
+- 默认查当前运行。待机时默认查最近有效运行，尚无运行时查启动区。`event fault previous` 在新运行开始后查上一轮，待机时仍查最近一次运行。`event list startup` 查启动区（编号 0），其中的记录跨多次上电连续追加。`event list previous 2` 按新到旧看上一轮第 2 页，每页最多 6 条。`Count` 为当页条数。
+- 每个运行事件区最多 2432 条，启动区最多 128 条。写满后回收最旧的 64 条。`event status` 的 `saved` 为所选区有效条数，`remaining` 为容量减去有效条数，`invalid` 为扫描发现的无效槽数。`remaining=0` 时仍可轮换。
+- `pending` 和 `dropped` 分别统计各区共用队列的待写条数和入队或写入失败次数，参数校验失败不计入。`event clear` 仅擦除当前活动运行的事件区，尚无任何运行时可擦除启动区。成功清除还会丢弃开始清除前队列中的待写事件。
 
 #### 故障快照
 
-- 运动健康许可由允许转为禁止时自动请求 `HEALTH_STOP` 快照。启动等待、辅助告警和单独的文字消息不会触发。也可用 `SYS_Blackbox.Trigger("reason")` 或 `snapshot trigger test`。上一次尚未结束或间隔不足一秒时拒绝重复请求。
-- 默认故障前 5 秒、后 1 秒。窗口接口以毫秒计，前后各不超过 10000 ms，总和 1～12000 ms。后台按完整波形块复制，连续录波继续。快照按实际字节数占用整扇区，空间不足时回收最早快照。`snapshot list` 查看编号、运行、原因和长度。`Window` 列为 `full` 表示窗口完整，`partial` 提示窗口不足、缺帧或写入中断。无已提交数据的条目只保留触发信息。
-- 512 帧队列按约 40 ms 或块满提交，突发断电仍可能丢掉 RAM 和未提交块。存储繁忙会延长窗口。通过 `blackbox status` 查看 `dropped` 和 `high`。备份前等待 `snapshot_busy=0`，停机后可用 `blackbox off` 等到 `pushed=flushed` 且 `event status` 的 `pending=0`。
+- 健康巡检发现 `Safe_To_Run` 从允许变为禁止时自动请求 `HEALTH_STOP` 快照。启动等待、普通告警、用户 `Error` 都不会单独触发。仅因导出联锁或健康快照过期而关闭运动许可也不会触发。受理快照要求正在录波，快照忙或距上次受理不足一秒时拒绝新请求。
+- 手动请求用 `SYS_Blackbox.Trigger("motor stall")` 或 `snapshot trigger motor_stall`。原因上限 32 字节，不能含 ASCII 控制字符。CLI 只接受一个 ASCII 单词，省略时为 `MANUAL`。C++ 接口可传入带空格的文本和中文。
+- 默认保存触发前 5 秒、后 1 秒。窗口接口以毫秒计，前后各不超过 10000 ms，总和 1～12000 ms，仅在快照空闲时可修改。后台复制与窗口相交的完整波形块，连续录波可继续。快照按整扇区占用空间，回绕时回收旧快照。
+- `snapshot list` 从新到旧列出快照，每页最多 8 条。`Bytes` 只计已提交的波形载荷。`partial` 表示窗口覆盖不足、检测到缺帧或提交中断。`Bytes=0` 时只有触发信息。`full` 表示固件未检测到上述缺失，仍应检查实际采样时间，尤其是中途暂停过录波时。
+- 波形队列有 512 帧，通常等首帧约 40 ms 或积累 40 帧后处理。突发断电可能丢掉待写数据。`blackbox status` 的 `dropped` 为队列满而丢弃的帧数，`high` 为队列占用峰值（帧）。`rejected` 统计快照忙、冷却期拒绝和后台写入失败，未开始采集或原因非法等早期拒绝不计入。
 
 ### VirtualFAT 停机导出
 
-按住板载 Key 上电，或在运动许可关闭后执行 `msc on`。导出暂停采样，存储任务独占读锁。复制后先在主机弹出卷，再用 `msc off` 释放，单独拔线不会恢复写入。新布局导出 `HEALTH.TXT`、`PARAMS.TXT`、`CRASH.TXT`、`RUNS.TXT` 和以下 6 个二进制文件。`RUNS.TXT` 标明最近运行、所在区和上一轮编号。原始分区可能残留已复用运行的部分块，解析时使用目录或明确指定运行编号。
+使用默认 CherryUSB 时，可按住板载 Key 上电直接导出。若已经在运行，按以下步骤保留最新数据。
+
+1. 停机，确认 `health` 显示 `Motion blocked`。等 `blackbox status` 的 `snapshot_busy=0`，再执行 `blackbox off`，以便保留故障后的采样窗口。
+2. 确认未冻结且无写入错误。通常可等 `pushed`（已入队帧数）与 `flushed`（已写入帧数）相等，且 `event status` 的 `pending=0`。若曾用 `blackbox clear` 丢弃待写帧，两项累计帧数可能一直不等。
+3. 执行 `msc on`。复制完先在主机弹出卷，再用 `msc off` 释放读锁。单独拔线不会恢复写入。若此前执行过 `blackbox off`，继续录波需再执行 `blackbox on`。
+
+导出期间，存储任务独占读锁，暂停采样和后台刷写。`event status`、`event last`、`event fault` 与 `snapshot list` 仍可读取内存中的统计、记录或目录。`event list` 需要访问 Flash，此时会被拒绝。`crash show` 如提示存储忙，可查看卷内 `CRASH.TXT`。新事件可暂存 RAM 队列，当前导出卷不包含这些待写事件。
+
+导出卷含 `HEALTH.TXT`、`PARAMS.TXT`、`CRASH.TXT`、`RUNS.TXT` 和以下 6 个二进制文件。`HEALTH.TXT` 保留原有的 `WCET (us)` 表头，其中 `Max` 是计时槽的实测最大值。按 `RUNS.TXT` 的 `latest`、`bank` 和 `older` 选择要读取的运行及所在区。若只有一轮运行，只解析已有有效目录和采样数据的波形区。
 
 ```bash
 python3 tools/parse_blackbox.py WAVE_A.BIN --meta RUN_META.BIN -o a.csv
@@ -126,7 +148,9 @@ python3 tools/parse_blackbox.py SNAPSHOT.BIN --list-snapshots
 python3 tools/parse_blackbox.py SNAPSHOT.BIN --snapshot 1 -o snapshot.csv
 ```
 
-将示例中的 1 换成实际运行或快照编号。旧版 `LOG_RAW.BIN` 可用 `python3 tools/parse_blackbox.py LOG_RAW.BIN -o old.csv` 解析。[波形工具](../../tools/parse_blackbox.py) 识别 BB01、BB02 和 SNP2，[事件工具](../../tools/parse_events.py) 识别 EV01 和 EV02。
+将示例中的 1 替换为实际运行或快照编号。保留 `WAVE_A.BIN`、`WAVE_B.BIN` 原文件名时，`--meta RUN_META.BIN` 自动选择对应区的运行编号。改名后应另加 `--run <编号>`，以免误读旧运行数据。快照自带运行描述。解析器找到对应描述时才按通道名称、单位和 `scale` 输出 CSV，数值为原始值乘以 `scale`。
+
+旧版 `LOG_RAW.BIN` 可用 `python3 tools/parse_blackbox.py LOG_RAW.BIN -o old.csv` 解析。[波形工具](../../tools/parse_blackbox.py) 识别 BB01、BB02 和 SNP2，[事件工具](../../tools/parse_events.py) 识别 EV01 和 EV02。
 
 ### 在本机演示 CLI
 
@@ -144,7 +168,7 @@ cmake --build build/CLI
 | --- | --- |
 | `event list previous` | 按时间从新到旧看四条记录。顺着编号从 1 读到 4，可见掉线、撤销许可、恢复、重新放行。 |
 | `event fault previous` | 查看 `LAST FAULT`。上次运行第 6.060 秒，`0x202` 的反馈超时，状态从 `OK` 变为 `OFFLINE`。 |
-| `snapshot list` | 同一时刻触发了 `HEALTH_STOP` 快照，`Window` 为 `full` 表示采样窗口完整。 |
+| `snapshot list` | 同一时刻触发了 `HEALTH_STOP` 快照，`Window` 为 `full` 表示固件未检测到窗口缺失。 |
 | `motor list` | 当前两台电机都是 `OK`。模拟设备没有物理总线，`Bus` 显示 `-`。 |
 | `blackbox status` | `run=2 bank=B older=1`，当前正在写 B 区，上一轮记录仍在 A 区。 |
 
@@ -167,7 +191,7 @@ cmake --build build/CLI
   └──────┴──────────────┴───────┴────────────────┴───────────────────────────┘
 ```
 
-**第二步，输入 `event fault previous` 查看最近一次故障。** 详情使用本次上电以来的时分秒，时间带 3 位或 6 位小数。事件编号和快照编号各自计数。
+**第二步，输入 `event fault previous` 查看最近一次故障。** 事件列表、故障详情和快照中的时间都从记录所属那次上电时 TIM5 启动起算。详情中的 `Time` 以时分秒显示，秒带 3 位或 6 位小数。事件编号和快照编号各自计数。
 
 ```text
 CAT_BSP> event fault previous
@@ -189,7 +213,9 @@ CAT_BSP> event fault previous
   └────────────────────────────────────┘
 ```
 
-`Snapshot` 显示同一轮、同一微秒触发的 `HEALTH_STOP` 快照编号。若标记为 `(partial)`，可用 `snapshot list` 查看已提交字节数。显示 `-` 表示当前目录中没有匹配记录。快照仍在写入时，等 `blackbox status` 的 `snapshot_busy=0` 后再查。CLI 显示目录，原始波形保存在 `SNAPSHOT.BIN` 中。
+板载、设备和许可事件的详情中，`Snapshot` 按非零运行编号、同一微秒触发时间和 `HEALTH_STOP` 原因匹配。一次巡检中的多条事件可指向同一快照。用户文字和数值事件没有这一行，手动请求的快照请按原因和时间查找。
+
+`-` 表示当前目录中没有匹配记录。快照仍在写入时，等 `blackbox status` 的 `snapshot_busy=0` 后再查。若标记为 `(partial)`，可用 `snapshot list` 查看已提交字节数。原始波形保存在 `SNAPSHOT.BIN` 中。
 
 ```text
 CAT_BSP> snapshot list
@@ -225,7 +251,7 @@ less -S build/CLI/snapshot.csv
 
 1. 接入支持数据传输的 USB 线。默认 CherryUSB 提供 CDC0（EricTool）与 CDC1（CLI）。选择名为 `CLI` 的接口，串口号由主机分配。若只显示两个普通串口，分别发送 `help` 确认。
 2. 用终端打开 CDC1，选择 UTF-8 文本、等宽字体和至少 80 列，关闭本地回显。回车用 CR、LF 或 CRLF。可选 115200、8N1、无流控，虚拟串口不会按此波特率限速。已安装 pyserial 时，Linux 用 `python3 -m serial.tools.list_ports -v` 列出设备，再用 `python3 -m serial.tools.miniterm /dev/ttyACM1 115200` 连接。Windows 可用 `python -m serial.tools.miniterm COM8 115200`。端口名按实际设备替换。按 Ctrl+] 退出 miniterm。
-3. 直接键入命令并回车。下面是一次典型排查的示例。`CAT_BSP> ` 是提示符，输入命令时省略它。
+3. 即使错过了启动提示符，也可直接输入 `help` 并回车。`CAT_BSP>` 是终端提示符，输入下列命令时省略它。
 
 ```text
 CAT_BSP> motor list
@@ -252,7 +278,9 @@ CAT_BSP> snapshot list
 
 `help`、电机、健康、性能、IMU、黑匣子状态、事件和快照使用无颜色的 UTF-8 边框，表格最宽 78 列。快照、电机、事件、性能和 IMU 表格每个字段单独一列。长字段在原栏内续行，电压在事件列表和详情中均保留两位小数。使用中文字体时将框线设为单格宽。参数表保留 `key=value`，崩溃文本原样输出。脚本如按旧字段抓取 CLI 文本，需要同步调整。二进制日志和 CSV 的格式保持不变。
 
-[CLI 实现](../../User_File/System/CLI/sys_cli.cpp) 在 CDC1 和 RTT 各自的行缓冲中调用 embedded-cli 原位分词，帮助和执行共用一张只读命令表。带参数时须写全命令名。无参数的单个单词可按唯一前缀补全，存在多个候选时只显示候选。缓冲位于 `.ram_d1_data`。回车或换行提交，最多 126 个可打印 ASCII 字符。超长行整行丢弃。`help` 列出命令，`help sysid` 显示参数。ST CDC 兼容模式下通过 RTT 操作，MSC 和 WinUSB 不可用。构建参数 `-DH7_ENABLE_CLI=OFF` 同时移除 CLI 源码与 embedded-cli 库，保留 USB 设备配置、EricTool 遥测和业务层的辨识接口。
+[CLI 实现](../../User_File/System/CLI/sys_cli.cpp) 在 CDC1 和 RTT 各自的行缓冲中调用 embedded-cli 原位分词，帮助和执行共用一张只读命令表。带参数时须写全命令名。无参数的单个单词可按唯一前缀补全，存在多个候选时只显示候选。回车或换行提交，每行最多 126 个可打印 ASCII 字符，不支持双引号、反斜杠或制表符。超长或含非法字符时整行丢弃。`help` 列出命令，`help sysid`、`sysid -h` 和 `sysid --help` 可查参数。
+
+CLI 缓冲位于 `.ram_d1_data`。ST CDC 兼容模式下通过 RTT 操作，MSC 和 WinUSB 不可用。构建参数 `-DH7_ENABLE_CLI=OFF` 同时移除 CLI 源码与 embedded-cli 库，保留 USB 设备配置、EricTool 遥测和业务层的辨识接口。
 
 | 命令 | 参数或用途 |
 | --- | --- |
@@ -269,7 +297,7 @@ CAT_BSP> snapshot list
 | `msc` | `status`、`on`、`off` |
 | `eric` | `status`、`cdc`、`winusb`，仅切换遥测输出 |
 
-激励幅值和时长必须为正，分别不超过 10 和 30 秒。PRBS 分频为 1 至 65535 的整数。`log` 选择对数扫频。运动许可失效或进入导出时拒绝启动，已运行的激励在控制拍停止，恢复后需重新启动。
+激励幅值和时长必须为正，幅值上限为 10，时长上限为 30 秒。PRBS 分频为 1 至 65535 的整数。按默认 1 ms 控制拍，[扫频起止频率](../../User_File/Middleware/Algorithm/SysID/alg_sysid_excitation.cpp) 需满足 `0 < f0 ≤ f1 < 450 Hz`。默认线性扫频，末尾加 `log` 选择对数扫频。运动许可失效或进入导出时拒绝启动，已运行的激励在控制拍停止，恢复后需重新启动。
 
 ### IMU 集中设置整机参数
 
@@ -307,7 +335,7 @@ bool Feedback_Expired(uint64_t last_us, uint64_t timeout_us)
 
 ### Critical 统一复制共享快照
 
-包含 [sys_critical.h](../../User_File/System/Critical/sys_critical.h) 即可使用[快照复制接口](../../User_File/System/Critical/sys_atomic_copy.h)。适用范围为单核任务与可屏蔽中断之间的普通 RAM。写入方也要完整发布数据。
+包含 [sys_critical.h](../../User_File/System/Critical/sys_critical.h) 即可使用[快照复制接口](../../User_File/System/Critical/sys_atomic_copy.h)。C 和 C++ 均可复制字节块，按值返回的模板仅供 C++ 使用。适用范围为单核任务与可屏蔽中断之间的普通 RAM。写入方也要完整发布数据。
 
 | 需要的操作 | 入口 | 用法和边界 |
 | --- | --- | --- |
@@ -336,7 +364,7 @@ bool Feedback_Expired(uint64_t last_us, uint64_t timeout_us)
 
 ## 八个线程如何交接工作
 
-例如，电机反馈超时后，`Status_Task` 在巡检中记录掉线。若健康许可从允许变为禁止，它还会触发故障快照。`Control_Task` 在下一拍检查许可并执行应用的停机分支，继续采样。`Storage_Task` 把事件和快照写入 Flash。之后从终端输入 `event list previous` 时，`Transport_Task` 提交读取请求，等存储任务返回后再打印这一页。
+例如，电机反馈超时后，`Status_Task` 在巡检中记录掉线。若健康许可从允许变为禁止，它还会请求故障快照。`Control_Task` 在下一拍检查许可并执行应用的停机分支。若已开启录波，停机分支仍可继续采样。`Storage_Task` 将事件和已受理的快照写入 Flash。新一轮运行开始后，从终端输入 `event list previous`，`Transport_Task` 提交读取请求，等存储任务返回后再打印上一轮事件。
 
 改业务时打开下表中的源码。函数名对应 [user_task.h](../../User_File/Task/user_task.h) 的声明，[freertos.c](../../Core/Src/freertos.c) 负责创建线程。栈大小和优先级见[内存与调度](../architecture/memory_dma_rtos.md)。
 
@@ -349,7 +377,7 @@ bool Feedback_Expired(uint64_t last_us, uint64_t timeout_us)
 | [`TIM1msTask`](../../User_File/Task/TIM_1ms_Task.cpp) | 按 1 ms 绝对节拍调度，逾期后重排。 | 把短小的周期工作加到 `TIM_1ms_Callback_Table`。同一拍的回调依次执行，避免阻塞。主控制环由 TIM4 独立唤醒。 |
 | [`Status_Task`](../../User_File/Task/Status_Task.cpp) | 每 50 ms 巡检。 | 额外探针在循环前注册。[`SYS_Status.Update()`](../../User_File/System/Health/sys_status.cpp) 更新健康、观察状态变化并控制声光提示。短于巡检周期的异常可由检测方主动调用 `SYS_Event.Warn()` 等接口。 |
 | [`Storage_Task`](../../User_File/Task/Storage_Task.cpp) | 有积压时连续处理，空闲延时 5 个节拍，导出期间每轮延时 1 个节拍。 | 挂载前注册应用参数。[存储服务](../../User_File/System/Storage/sys_storage_service.cpp) 管理参数、崩溃归档、A/B 波形、事件和快照。导出期间持有读锁并轮询 MSC。 |
-| [`Transport_Task`](../../User_File/Task/Transport_Task.cpp) | 每轮处理结束后延时 1 个节拍。 | [`SYS_Transport`](../../User_File/System/Transport/sys_transport.cpp) 先处理 CLI，再按 `eric.div_ticks` 分频发送遥测。初始化后可替换通道或绑定串口回调。循环里宜分批解包，避免拖慢终端和遥测。 |
+| [`Transport_Task`](../../User_File/Task/Transport_Task.cpp) | 每轮处理结束后延时 1 个节拍。 | [`SYS_Transport`](../../User_File/System/Transport/sys_transport.cpp) 先处理 CLI，再按 `eric.div_ticks` 分频发送遥测。初始化后可替换遥测通道。硬件串口回调在 [`System_Init`](../../User_File/System/Init/sys_init.cpp) 首次调用对应的 `UART_Init` 时传入。循环里宜分批解包，避免拖慢终端和遥测。 |
 
 ### 自定义毫秒回调
 

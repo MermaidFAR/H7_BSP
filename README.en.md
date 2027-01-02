@@ -4,7 +4,7 @@
 
 **A real-time STM32H7 embedded framework for RoboMaster and robot control.**
 
-CAT_BSP (`H7_BSP` on GitHub) provides reusable board support, device drivers, control and estimation algorithms, and system services. The reference board is the **Damiao DM-MC02 (STM32H723VGT6 / Cortex-M7 at 480 MHz)**. The framework uses **STM32 HAL and FreeRTOS (CMSIS-RTOS V2)**, builds with **GNU Arm, CMake, and Ninja**, and follows a **C with Classes** style.
+CAT_BSP (`H7_BSP` on GitHub) provides reusable board support, device drivers, control and estimation algorithms, and system services. The reference board is the **Damiao DM-MC02 (STM32H723VGT6 / Cortex-M7 at 480 MHz)**. The framework uses **STM32 HAL and FreeRTOS (CMSIS-RTOS V2)** and builds with **GNU Arm, CMake, and Ninja**. Project-owned embedded firmware follows the **C with Classes** style.
 
 > [!WARNING]
 > Open [H7_BSP.ioc](H7_BSP.ioc) with **STM32CubeMX 6.15.0** and **STM32Cube FW_H7 V1.12.1**. If CubeMX displays a version prompt, select **Continue** to keep the existing firmware package. A migration can overwrite FreeRTOS V10.3.1 in `Middlewares/` and break compatibility with the SystemView trace macros and the patches in `User_Config/FreeRTOS_Patch/`.
@@ -14,7 +14,7 @@ CAT_BSP (`H7_BSP` on GitHub) provides reusable board support, device drivers, co
 - **STM32H7 memory and DMA** — A project-owned linker script and MPU configuration reserve `RAM_DMA` as a 64 KiB non-cacheable region. DMA1/DMA2 transmit and receive buffers live in `.dma_buffer`, avoiding D-cache coherency issues and placement in DTCM, which these controllers cannot access.
 - **Low-jitter three-bus CAN** — Each bus has an independent asynchronous command queue to avoid cross-bus head-of-line blocking, periodic slots keep the latest payload, and multiple receive callbacks can share a `(FDCAN, ID)` key (supporting shared `master_id` on Damiao motors). `Can_Tx_Task` wakes on events with a 1 ms fallback timeout.
 - **Tiered NVIC priorities** — The control and timestamp timers, IMU SPI/DMA/EXTI, FDCAN, auxiliary timers, UART DMA, OSPI/MDMA, and USB run at distinct priority levels matching `H7_BSP.ioc`.
-- **System health and live inspection** — `SYS_Health` aggregates initialization errors, IMU and flash health, supply voltage, and devices registered through `Sys_Health_Register_Device()` (built-in DJI, DM, and QD4310 drivers auto-register in `Init()`, while remotes, vision hosts, and custom sensors share the same probe API) at 20 Hz. `SYS_Control.Is_Safe()` reports the combined health and export interlock for the current tick, WS2812 and buzzer provide status cues, and Ozone or GDB can read a consistent snapshot via the sequence counters.
+- **System health and live inspection** — At 20 Hz, `SYS_Health` collects initialization errors, IMU and flash health, supply voltage, and registered device status. The DJI and DM `Init()` methods and `QD4310_Init()` register motor probes automatically. Use `Sys_Health_Register_Device()` for other peripherals. `SYS_Control.Is_Safe()` combines health and the export interlock for this tick. The WS2812 and buzzer signal status. Ozone and GDB can use the sequence counters to read a consistent snapshot.
 - **C with Classes** — C++ builds disable exceptions and RTTI. Timing-critical control and driver paths use fixed-size data structures. FreeRTOS allocates tasks and message queues from `heap_5` during startup.
 
 ## Quick Start
@@ -43,19 +43,19 @@ cmake --build --preset Release --parallel
 - **Flashing** — [User_Config/](User_Config) contains OpenOCD configurations and scripts for DAPLink and ST-Link probes.
 - **Source debugging** — Open [H7_BSP.jdebug](H7_BSP.jdebug) in SEGGER Ozone (or load the Debug ELF in GDB). Expand `SYS_Health` for system health and DWT timing slots, and `BSP_BMI088` for attitude and sensor state.
 - **Scheduling analysis** — Open [H7_BSP.SVPrj](H7_BSP.SVPrj) in SEGGER SystemView to inspect task preemption, interrupt timing, and stack high-water marks.
-- **Telemetry** — `EricTool_USB` and `EricTool_UART` support JustFloat plotting and `variable:value#` parameter commands. See [Transport_Task.cpp](User_File/Task/Transport_Task.cpp) for an example.
+- **Telemetry** — `EricTool_USB` and `EricTool_UART` support JustFloat. The default [USB channels](User_File/System/Transport/sys_transport.cpp) stream attitude. To process `variable:value#`, pass a variable name table to `Init()` and have the application read and validate the parsed index and value before applying changes. The [default USB setup](User_File/System/Init/sys_init.cpp) supplies no table.
 - **Composite USB and CLI** — CherryUSB provides CDC0 (EricTool), CDC1 (CLI), WinUSB, and read-only MSC by default. Enter `help` on CDC1 or RTT channel 0 for all twelve command families, `motor list` for registered motors, `health` for ABI v6 and eight DWT slots, and `eric winusb` / `eric cdc` to switch telemetry. Configure with `-DH7_USB_USE_CHERRYUSB=OFF` to fall back to ST single CDC with the CLI on RTT.
-- **Stop-mode log export** — Hold the board key on boot or run `msc on` with motion disabled. Copy the files from the read-only FAT16 volume. Eject it on the host and run `msc off` to release the storage lock.
+- **Log export with CherryUSB** — Hold the board key at boot or run `msc on` with motion disabled. Copy the run metadata, waveforms, snapshots, and events from the read-only FAT16 volume. Export blocks motion and SysID excitation. Eject the volume on the host, then run `msc off`.
 
-**Terminal** — Open CDC1 with UTF-8, a monospace font, at least 80 columns and CR or LF line endings. At the `CAT_BSP>` prompt, enter `motor list` to inspect motors, `event list previous` for the previous run or `event fault previous` for a single fault and its matching snapshot ID.
+**Terminal** — Open CDC1 with UTF-8, a monospace font, at least 80 columns, and CR or LF line endings. Type `help` and press Enter even if `CAT_BSP>` is missing. Use `motor list` for registered motors, `event list previous` for the previous run’s events, and `event fault previous` for its latest fault. For health faults, the snapshot field shows the ID of a `HEALTH_STOP` snapshot with the same run ID and exact trigger timestamp, or `Snapshot -` if none matches.
 
 **Host demo** — Build [Tests/CLI](Tests/CLI) with CMake and run `./build/CLI/cli_test demo` on Linux. The firmware CLI reads simulated motor feedback and an in-memory flash device. Try `event list previous` and `snapshot list` to trace a 200 ms outage. See the [snapshot walkthrough](docs/modules/system_and_apps.md#跟着一次掉线读快照) and [eight task entry points](docs/modules/system_and_apps.md#八个线程如何交接工作).
 
-**After a restart** — Recording starts after 250 ms of stable main power by default. A/B banks retain the latest two runs. Use `blackbox status`, `event fault previous`, `event list startup`, `snapshot list` and `crash show` to investigate. Each bank reclaims its old waveform space on first use. Export any logs you need before upgrading. See the [storage guide](docs/modules/system_and_apps.md).
+**After a restart** — By default, recording starts after 250 ms of stable main power. The A/B banks retain the two latest valid runs. If a crash record awaits archiving at startup, the storage service tries to switch to manual mode. An explicit start request already queued by the application takes precedence. Check `blackbox status` for mode and bank, `event list startup` for startup issues, `snapshot list` for snapshots, and `crash show` for the crash record. In manual mode, export the logs you need, exit export mode, and run `blackbox start` to request a new recording. Export old logs before upgrading because each bank reuses its waveform space on first use. See the [storage guide](docs/modules/system_and_apps.md).
 
 ### 3. Minimal Control Task Example
 
-`TIM4` wakes [Control_Task.cpp](User_File/Task/Control_Task.cpp) at 1 kHz. The [control service](User_File/System/Control/sys_control.cpp) checks motion permission before the application runs. Call `End()` once per tick, including on the stop path. This example records yaw on both paths.
+TIM4 wakes [Control_Task.cpp](User_File/Task/Control_Task.cpp) at 1 kHz. The [control service](User_File/System/Control/sys_control.cpp) updates motion permission in `Begin()`. Call `End()` once per tick on both the normal and stop paths to sample at the configured rate and measure execution time. The example replaces the existing `Control_Task` and tries to publish yaw on both paths. Compile only one definition of the task.
 
 ```cpp
 #include "bsp_bmi088.h"
@@ -89,9 +89,9 @@ extern "C" void Control_Task(void *argument)
 }
 ```
 
-Use channels 2–15 for application data. Call `SYS_Blackbox.Set_Value(channel, value)` to publish a value for the next sample or bind a persistent variable once with `SYS_Blackbox.Register(channel, &value)`. Use one method per channel. The [blackbox reference](docs/modules/system_and_apps.md) covers validity bits, stopping and export.
+Choose one method per application channel (2–15). `SYS_Blackbox.Set_Value(channel, value)` publishes a temporary value to an unbound `float` channel. The next sample for that channel takes the latest value. Publishing returns `false` before a run starts, while recording is disabled or frozen, or during export. For continuous sampling, bind a long-lived variable with `SYS_Blackbox.Register(channel, &value)` before recording starts. See the [blackbox reference](docs/modules/system_and_apps.md).
 
-Build with `-DH7_ENABLE_CLI=OFF` to omit the debug console. [SysID](User_File/System/Control/sys_identification.h), telemetry and blackbox capture remain available to application code. Hold the onboard key at boot to export logs without the console.
+Build with `-DH7_ENABLE_CLI=OFF` to omit the debug console. [SysID](User_File/System/Control/sys_identification.h), telemetry, and blackbox capture remain available to application code. With CherryUSB enabled, hold the board key at boot to export logs. The ST single-CDC build has no MSC interface.
 
 ### 4. Configure periodic callbacks
 
@@ -168,11 +168,11 @@ cmake/                      GNU Arm and Clang toolchains and CubeMX build integr
 | **Math and utilities** | Basic math, complex numbers, fixed-size matrices, quaternions, slew limiting, finite-state machines, queues, and pulse frequency division | [Algorithm](User_File/Middleware/Algorithm) |
 | **Application control** | SpinMode (gimbal/chassis coordinate transforms and spin-speed feedforward) and PowerControl (chassis power limiting and RLS identification) | [SpinMode](User_File/Application/SpinMode) · [PowerControl](User_File/Application/PowerControl) · [System & apps](docs/modules/system_and_apps.md) |
 | **Storage and export** | Parameters, crashes, A/B recordings, events, and snapshots on W25Q64JV, and stop-mode read-only Virtual FAT16 export | [Storage](User_File/System/Storage) · [Waveforms](tools/parse_blackbox.py) · [Events](tools/parse_events.py) |
-| **System and debugging** | Initialization, critical sections, callback dispatch, microsecond timestamps, health snapshots, DWT WCET, CmBacktrace, embedded-cli, and EricTool over USB or UART | [System](User_File/System) · [EricTool](User_File/Device/Peripheral/EricTool) |
+| **System and debugging** | Initialization, critical sections, callback dispatch, microsecond timestamps, health snapshots, DWT timing and observed maxima, CmBacktrace, embedded-cli, and EricTool over USB or UART | [System](User_File/System) · [EricTool](User_File/Device/Peripheral/EricTool) |
 
 ## Hardware and Real-Time Design
 
-**Timing and snapshots** — Use `SYS_Timestamp_Get_Microsecond()` in C and C++ for current time, or `SYS_Control.Get_Cycle_Start_us()` for the fixed start of this control cycle. Use `SYS_Atomic_Copy` for small trivially copyable values and `SYS_Atomic_Copy_Bytes` for bounded copies into an existing buffer.
+**Timing and snapshots** — In C and C++, use `SYS_Timestamp_Get_Microsecond()` for current time and `SYS_Atomic_Copy_Bytes` for short copies into an existing buffer. C++ also provides `SYS_Control.Get_Cycle_Start_us()` for the control tick’s start time and `SYS_Atomic_Copy` for small trivially copyable values. [Usage limits and legacy APIs](docs/modules/system_and_apps.md#timestamp-统一使用-64-位整数微秒)
 
 ### 1. STM32H7 Memory and DMA Layout
 
@@ -203,14 +203,14 @@ Lower numbers take precedence. Each interrupt below has subpriority `0`. See [H7
 
 ### 3. System Health and Status Indicators
 
-[Status_Task.cpp](User_File/Task/Status_Task.cpp) collects initialization errors, IMU and flash health, supply voltage, and devices registered via `Sys_Health_Register_Device()` (built-in DJI, DM, and QD4310 drivers auto-register in `Init()`, while non-motor peripherals share the same interface) at **20 Hz (50 ms)**. The default undervoltage threshold is `SYS_HEALTH_MIN_POWER_V = 18.0f`. For a consistent `SYS_Health` snapshot (`ABI_Version = 6`), check `ABI_Size` and confirm that `Sequence` and `Sequence_End` match, are even, and remain unchanged across the read.
+[Status_Task.cpp](User_File/Task/Status_Task.cpp) updates `SYS_Health` (`ABI_Version = 6`) every **50 ms (20 Hz)** with initialization errors, IMU and flash health, supply voltage, and registered device status. The default undervoltage threshold is `SYS_HEALTH_MIN_POWER_V = 18.0f`. Check `ABI_Size`, confirm `Sequence` and `Sequence_End` are equal and even, and verify that `Sequence` is unchanged across the read.
 
 | System State (`Overall_State`) | WS2812 LED | Buzzer | Typical Reasons (`Reason`) |
 | :--- | :--- | :--- | :--- |
-| `HEALTH_OK` | Solid green | Silent | All registered devices are online and supply voltage is normal. |
+| `HEALTH_OK` | Solid green | Silent | Supply voltage is normal, required devices are online, and no warnings are active. |
 | `HEALTH_STARTING` / `HEALTH_UNINIT` | Blinking cyan | Silent | Waiting for the first frame during the 1 s startup window, or a peripheral has yet to initialize. |
-| `HEALTH_WARN` | Blinking blue | Silent | Recoverable IMU issue such as SPI retries, outlier frames, or filter resets. |
-| `HEALTH_OFFLINE` | Slow blinking yellow | Brief 800 Hz tone on entry | A motor or sensor has yet to send data (`NO_DATA`) or has timed out (`STALE`). |
+| `HEALTH_WARN` | Blinking blue | Silent | Recoverable IMU issue, or an optional device is offline or faulty. A warning alone leaves motion permission intact. |
+| `HEALTH_OFFLINE` | Slow blinking yellow | Brief 800 Hz tone on entry | A required device missed the startup window (`NO_DATA`) or timed out (`STALE`). |
 | `HEALTH_FAULT` | Fast blinking red | 50 ms burst at 2400 Hz once per second | Hardware initialization failure (`INIT_FAILED`), undervoltage, a motor fault, or a timestamp anomaly. |
 
 - **Mute for debugging** — Set `SYS_Health_Buzzer_Mute` to `1` in Ozone or GDB, or call `Sys_Health_Set_Buzzer_Mute(true)`. The LED and safety decision continue running independently.
@@ -233,10 +233,10 @@ FreeRTOS creates the application tasks with the priorities and stack sizes set i
 
 ## Development Conventions
 
-- **C with Classes** — Use classes, member functions, and the existing fixed-size math templates. Avoid `auto`, lambdas, `std::initializer_list`, range-based `for` loops, `enum class`, `static_cast`, and `reinterpret_cast`. In new code, keep reserved double-underscore identifiers out, pass scalars by value, and use `fabsf()` and `sqrtf()` in single-precision paths.
+- **C with Classes** — Project-owned embedded firmware may use classes, member functions, and the existing fixed-size math templates. **Do not use** `auto`, lambdas, `std::initializer_list`, range-based `for` loops, `enum class`, `static_cast`, or `reinterpret_cast`. Keep reserved double-underscore identifiers out of new code, pass scalars by value, and use `fabsf()` and `sqrtf()` in single-precision paths.
 - **Concurrency and critical sections** — Use `SYS_Enter_Critical()` and `SYS_Exit_Critical(primask)` from [sys_critical.h](User_File/System/Critical/sys_critical.h). Keep critical sections short and keep RTOS calls and lengthy protocol processing outside them.
 - **Validation** — Validate inputs at public API entry points and check final actuator outputs. Avoid duplicate checks in private `static` functions and 1–2 kHz paths. Expose errors such as division by zero instead of silently returning the input.
-- **Using CAN** — `CAN_Tx_Perform()` updates a periodic slot and wakes `Can_Tx_Task`. `CAN_Tx_Submit()` enqueues a message in the corresponding bus FIFO. Multiple callbacks can share a `(FDCAN, ID)` key. Override the default capacity of 32 with the `MAX_CAN_CALLBACKS` build macro.
+- **Using CAN** — Use `CAN_Tx_Perform()` for periodic targets, `CAN_Tx_Submit()` for ordinary management commands and `CAN_Tx_SubmitMotion()` for one-time motion or enable commands. The [five transmit functions](docs/modules/bsp.md) also cover timestamped targets and all-zero stop frames. Multiple receive callbacks can share a `(FDCAN, ID)` key. The callback table defaults to `MAX_CAN_CALLBACKS = 32`.
 - **Adding a module** — Add sources in the appropriate layer, bind resources in `Init()`, and register the source and include paths in the root [CMakeLists.txt](CMakeLists.txt). User code builds with `-Wextra -Wdouble-promotion -Wshadow`. Check the DMA section and NVIC priority when routing a new peripheral.
 
 ## Documentation and References

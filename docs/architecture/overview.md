@@ -11,7 +11,7 @@ CAT_BSP 在 STM32H723VGT6 上运行。上电时，系统初始化负责装配总
 | 源码组 | 模块数 | 组成与责任 |
 | --- | ---: | --- |
 | Application | 2 | `PowerControl` 计算功率分配，`SpinMode` 处理旋转速度与坐标变换。应用拥有配置和目标，业务入口决定何时调用。 |
-| Task | 9 | `BMI088_Task`、`Can_Tx_Task`、`Control_Task`、`Ins_Task`、`Status_Task`、`Storage_Task`、`TIM_1ms_Task` 和 `Transport_Task` 提供八个执行入口。`user_task` 是独立的共享声明节点。 |
+| Task | 9 | 八个线程入口为 `BMI088_Task`、`Can_Tx_Task`、`Control_Task`、`Ins_Task`、`Status_Task`、`Storage_Task`、`TIM1msTask` 和 `Transport_Task`。其中 `TIM1msTask` 定义在 `TIM_1ms_Task.cpp`，线程名为 `TIM_1ms_Task`。`user_task.h` 汇总入口声明，在图中单列为一个节点。 |
 | Device | 10 | 板载模块为 `BMI088`、`Buzzer`、`Key`、`Power`、`W25Q64JV` 和 `WS2812`。外接模块为 `EricTool`、`DJImotor`、`DMmotor` 和 `QDrive`。各器件驱动拥有协议状态，并选择合适的总线接口。 |
 | Middleware/Algorithm | 30 | 控制与安全滤波包含 ADRC、CBF、DOB、ESO、Fuzzy、LQR、MPC、PID、SMC。估计与滤波包含 AlphaBeta、EKF、Frequency、IIR、Kalman、OneEuro、Polynomial、VQF、RLS。轨迹、策略与辨识包含 Trajectory、Slope、Policy、SysID。数学与容器包含 Basic、Complex、FSM、Matrix、Pulse、QP、Quaternion、Queue。[算法参考](../modules/algorithms.md) 逐项列出头文件与使用条件。 |
 | System | 12 | `Control` 管理控制周期与辨识，`Transport` 调度遥测，`CLI` 处理命令，`Profile` 统计耗时，`Fault` 捕获异常，`Storage` 管理参数、双区日志、独立快照和导出。`Init` 装配资源，`IMU` 设置惯性测量参数，`Callback` 路由硬件事件，`Health` 发布整车状态并统一处理运动许可，`Timestamp` 与 `Critical` 提供统一的微秒时间、临界区和有界快照复制。 |
@@ -60,6 +60,10 @@ TIM4 和 TIM5 在器件初始化期间已经启动。[回调分发](../../User_F
 
 ![NVIC 抢占优先级、异步通道和八个任务](../../Assets/Architecture/02_rtos_isr_dataflow.svg)
 
-陀螺仪采集和姿态解算分处两个上下文。回调处理传输和样本入队，随后设置线程标志。BMI088Task 获得调度后，根据标志继续传输，逐个取出陀螺仪样本并调用解算，处理完这一批再发布健康信息和欧拉角。TransportTask 读取遥测通道，StatusTask 按周期更新整车快照。二者均无需在采集中断里执行。
+**采集与遥测。** SPI2 回调把陀螺仪样本入队并设置线程标志。[BMI088Task](../../User_File/Task/BMI088_Task.cpp) 按标志处理续传，逐个取出样本并解算姿态。每批结束时尝试发布健康计数和欧拉角，[驱动](../../User_File/Device/Onboard/BMI088/bsp_bmi088.cpp) 要求两次发布至少间隔 5 ms。[TransportTask](../../User_File/Task/Transport_Task.cpp) 处理命令，按 `eric.div_ticks` 指定的循环次数发送遥测。连续两次发送可能读到同一批姿态数据。
 
-ControlTask 每拍调用 `SYS_Control.Begin()` 和 `SYS_Control.End()`。应用在 `Is_Safe()` 为真时计算并下发控制量，在停机分支复位控制器并提交设备失能指令。CanTxTask 独立维护三路总线的队列与周期帧，TIM_1ms_Task 分发后台外设回调。InsTask 当前等待扩展事件，StatusTask 观察主电源、设备状态和运动许可边沿。StorageTask 负责 A/B 区切换、参数、波形、事件、快照和导出。八个线程的触发源、入口与栈字节数见[内存与实时调度](memory_dma_rtos.md)，各业务入口的接入约束见[系统与应用](../modules/system_and_apps.md)。
+**控制与发送。** TIM4 每毫秒唤醒 ControlTask。模板在 `SYS_Control.Begin()` 检查运动许可，在 `SYS_Control.End()` 同步采样和统计耗时。应用在 `Is_Safe()` 为真时计算并提交控制量，在停机分支复位控制器并提交设备失能指令。CanTxTask 独立维护三路总线的队列与周期帧。`TIM_1ms_Task` 按内核节拍分发后台外设回调。InsTask 当前等待扩展事件。
+
+**健康与存储。** StatusTask 每 50 ms 更新整车快照，记录主电源连续正常的首个和最近一次采样时间，观察设备状态变化，在健康许可撤销时请求故障快照。StorageTask 根据[运行条件](../../User_File/System/Storage/sys_recording.cpp)决定是否开启新一轮记录并切换 A/B 区，同时负责参数、波形、事件、快照和崩溃归档。默认配置下，TransportTask 处理 `msc` 命令，StorageTask 在[导出期间](../../User_File/System/Storage/sys_virtual_fat.cpp)持有读锁并响应 U 盘读取。
+
+八个线程的触发源、入口与栈字节数见[内存与实时调度](memory_dma_rtos.md)，各业务入口的接入约束见[系统与应用](../modules/system_and_apps.md)。

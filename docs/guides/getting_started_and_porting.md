@@ -4,7 +4,9 @@
 
 ## Ubuntu 与 Windows 使用相同的构建预设
 
-工程需要 CMake 3.22 或更高版本、Ninja，以及提供 `arm-none-eabi-gcc`、`arm-none-eabi-g++`、`arm-none-eabi-objcopy` 和 `arm-none-eabi-size` 的 GNU Arm 工具链。Ubuntu 可用系统包管理器或已有 GNU Arm 安装提供这些工具，在 Bash 的工程根目录确认命令来源。若两个编译器来自不同安装，应先统一该终端的工具搜索路径。[构建清单](../../CMakeLists.txt) · [工具链配置](../../cmake/gcc-arm-none-eabi.cmake)
+工程需要 CMake 3.22 或更高版本、Ninja 和完整的 GNU Arm 裸机工具链。使用同一套安装中的 C/C++ 编译器、汇编器、链接器、标准库及配套工具。工程按 Cortex-M7 硬浮点 ABI 编译，并用 `--specs=nano.specs` 链接。安装发行版拆分的软件包时，还需确认 Arm 目标端的 C/C++ 头文件、newlib-nano 和 C++ 库齐全。[构建清单](../../CMakeLists.txt) · [工具链配置](../../cmake/gcc-arm-none-eabi.cmake)
+
+在 Ubuntu 的 Bash 中进入工程根目录，确认命令来源。
 
 ```bash
 command -v cmake ninja arm-none-eabi-gcc arm-none-eabi-g++ arm-none-eabi-objcopy arm-none-eabi-size
@@ -18,7 +20,15 @@ Get-Command cmake,ninja,arm-none-eabi-gcc,arm-none-eabi-g++,arm-none-eabi-objcop
 cmake --version
 ```
 
-以下命令在 Bash 和 PowerShell 中都可使用。先配置，再构建同名预设。Debug 用于源码调试，Release 用于核对发布配置下的代码尺寸和内存余量。[预设定义](../../CMakePresets.json)
+以下命令在 Bash 和 PowerShell 中都可使用。先检查项目所用浮点 ABI 对应的链接配置与库。每行都应返回可访问的文件路径。若只返回文件名，请补齐目标库或检查当前选中的工具链。
+
+```shell
+arm-none-eabi-g++ -mcpu=cortex-m7 -mfpu=fpv5-d16 -mfloat-abi=hard -print-file-name=nano.specs
+arm-none-eabi-g++ -mcpu=cortex-m7 -mfpu=fpv5-d16 -mfloat-abi=hard -print-file-name=libc_nano.a
+arm-none-eabi-g++ -mcpu=cortex-m7 -mfpu=fpv5-d16 -mfloat-abi=hard -print-file-name=libstdc++_nano.a
+```
+
+先配置，再构建同名预设。Debug 用于源码调试，Release 用于核对发布配置下的代码尺寸和内存余量。[预设定义](../../CMakePresets.json)
 
 ```shell
 cmake --preset Debug
@@ -27,7 +37,9 @@ cmake --preset Release
 cmake --build --preset Release --parallel
 ```
 
-输出分别位于 `build/Debug` 和 `build/Release`，每份 `H7_BSP.elf` 应配合同目录的 `H7_BSP.map` 使用。配置输出会给出项目链接脚本的位置。若重新生成工程后报链接器选项变化，应核对 CMake 选中的脚本是否仍为 `User_Config/Linker/h7_memory.ld`。回到默认脚本会让 DMA 缓冲失去专用区域。连接探针时按实物选择已有配置。[链接器接入](../../User_Config/Linker/h7_linker.cmake) · [DAPLink 配置](../../User_Config/daplink.cfg) · [ST-Link 配置](../../User_Config/stlink.cfg)
+输出分别位于 `build/Debug` 和 `build/Release`，每份 `H7_BSP.elf` 应配合同目录的 `H7_BSP.map` 使用。配置输出会给出项目链接脚本的位置。若重新生成工程后报链接器选项变化，应核对 CMake 选中的脚本是否仍为 [`User_Config/Linker/h7_memory.ld`](../../User_Config/Linker/h7_memory.ld)。回到默认脚本会让 DMA 缓冲失去专用区域。[链接器接入](../../User_Config/Linker/h7_linker.cmake)
+
+按实物选择 [DAPLink](../../User_Config/daplink.cfg) 或 [ST-Link](../../User_Config/stlink.cfg) 配置。核对调试工具识别的芯片型号与片内 Flash 容量，当前 STM32H723VG 链接布局为 1024 KiB。不同版本的 OpenOCD 目标脚本对配置变量的处理可能不同，下载前请确认实际探测结果。
 
 ## 重新生成 CubeMX 工程时选择 Continue
 
@@ -39,7 +51,9 @@ cmake --build --preset Release --parallel
 
 先确认台架对应的 FDCAN 句柄和设备 ID，给注册的实例分配覆盖运行期的存储。以 QD4310 为例，`QD4310_Init` 先调用 `Sys_Health_Register_Device` 绑定驱动的健康探针，再用 `BSP_CAN_RegisterCallback` 将反馈 ID 和上下文绑定到接收分发。后一步失败时驱动会撤销前一步。调用者应检查返回值。自有驱动或非电机外设（遥控器、视觉、传感器等）复用同一份通用注册契约，探针在 StatusTask 上下文里复制反馈时间、故障状态等数据；复制应有界，不能在探针里等待总线帧。[QD4310 注册与发送](../../User_File/Device/Peripheral/Motor/QDrive/qd4310.c) · [健康探针接口](../../User_File/System/Health/sys_health.h)
 
-日常业务使用 [1 kHz 控制模板](../../User_File/Task/Control_Task.cpp)。下面的独立台架示例为验证两节拍超时，自行等待标志并处理 CAN 门控，跳过常规模板的辨识、日志采样和计时。句柄选 `hfdcan1`，ID 选 0，接线时须改成台架的实际值。健康分支只提交零安培，用来核对反馈与故障路径；这里没有自动使能动作。应用接入非零控制量时，保持同样的许可判断，并在装机后另行确认使能条件、反馈新鲜度与执行器动作。
+**台架示例替换现有任务。** [构建清单](../../CMakeLists.txt) 已编入 [`User_File/Task/Control_Task.cpp`](../../User_File/Task/Control_Task.cpp)。下面的代码包含完整的 `Control_Task` 定义。使用时直接替换该文件的内容，或在构建清单里用新文件替换原文件。同时编入两个同名实现会导致重复定义。保留 [`Core/Src/freertos.c`](../../Core/Src/freertos.c) 中 CubeMX 生成的弱入口和线程创建代码。
+
+示例自行等待 TIM4 标志并处理 CAN 门控，用来验证连续两个内核节拍未收到标志时的停机路径。句柄选 `hfdcan1`，ID 选 0，接线时改成台架的实际值。许可有效时只提交零安培，电机使能由台架另行控制。示例跳过常规模板的系统辨识、同步录波和周期计时。日常业务保留 `SYS_Control.Begin()` 和 `SYS_Control.End()`，在模板预留位置接入控制计算与停机动作。接入非零控制量前，应逐项确认使能条件、反馈新鲜度与执行器动作。
 
 ```cpp
 #include "bsp_can.h"
@@ -80,6 +94,7 @@ extern "C" void Control_Task(void *argument)
             continue;
         }
 
+        // 同一临界区读取三项反馈，确保使能位和时间戳来自同一帧。
         const uint32_t primask = SYS_Enter_Critical();
         const bool received = bench_motor.feedback_received;
         const bool enabled = bench_motor.enabled;

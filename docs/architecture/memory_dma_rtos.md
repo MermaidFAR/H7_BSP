@@ -57,18 +57,18 @@
 
 | 线程名 | 实际入口 | CMSIS 优先级 | 栈字节 | 触发条件及当前职责 |
 | --- | --- | --- | ---: | --- |
-| BMI088Task | `BMI088_Task` | `osPriorityHigh2` | 8192 | 无限等待掩码 `0x0003` 的任一线程标志。收到续传请求后服务 SPI，把陀螺仪队列解算到空，再发布本批健康信息和姿态遥测。任务按事件运行。 |
-| ControlTask | `Control_Task` | `osPriorityHigh1` | 8192 | TIM4 每毫秒置位控制标志。任务检查整车健康，关闭运动时丢弃待发周期槽，安全时打开门控。具体控制计算和设备失能动作等待应用实现。 |
+| BMI088Task | `BMI088_Task` | `osPriorityHigh2` | 8192 | 无限等待掩码 `0x0003` 的任一线程标志。先处理续传请求，再逐个解算已入队的样本。每批结束时尝试发布健康计数和姿态遥测，两次发布至少间隔 5 ms。 |
+| ControlTask | `Control_Task` | `osPriorityHigh1` | 8192 | TIM4 每毫秒置位控制标志。每拍复核健康许可、快照时效和导出状态，关门时丢弃待发运动指令，周期末执行黑匣子采样与计时。控制计算和设备失能动作由应用实现。 |
 | CanTxTask | `Can_Tx_Task` | `osPriorityHigh` | 4096 | 处理总线恢复、异步队列和周期槽，随后等待 `BSP_CAN_TX_READY_FLAG`。若一个内核节拍仍未收到事件，就重新检查，覆盖 FIFO 忙等情况。 |
-| TransportTask | `Transport_Task` | `osPriorityNormal` | 8192 | 初始化 USB，处理 CLI 并绑定三个欧拉角通道。每次尝试发送后延时一个内核节拍，传输耗时与 USB 忙状态会影响实际吞吐量。 |
-| TIM_1ms_Task | `TIM1msTask` | `osPriorityLow` | 4096 | 用绝对节拍逐毫秒分发可配置的回调表，板载默认周期为 1、10、50 或 128 毫秒。遇到超期时从当前节拍重排下一次截止点，避免突发连发。 |
-| StatusTask | `Status_Task` | `osPriorityLow` | 2048 | 按 50 毫秒绝对周期汇总健康、检查事件边沿和主电源稳定时间并更新声光反馈。遇到超期会从当前时间重新安排下一次截止点。 |
+| TransportTask | `Transport_Task` | `osPriorityNormal` | 8192 | 启动 USB，绑定三个欧拉角通道。每轮服务已启用的 CLI，按 `eric.div_ticks` 对循环次数分频发送遥测。每轮结束延时一个内核节拍，实际间隔还包含处理耗时。 |
+| TIM_1ms_Task | `TIM1msTask` | `osPriorityLow` | 4096 | 用绝对节拍逐毫秒分发可配置的回调表，包括 W25Q64JV 自动轮询超时检查。板载默认周期为 1、10、50 或 128 毫秒。超期时从当前节拍重排下一次截止点。 |
+| StatusTask | `Status_Task` | `osPriorityLow` | 2048 | 每 50 ms 汇总健康，更新主电源检测时间，观察设备和运动许可变化并更新声光反馈。按绝对节拍等待，超期时重排下一次截止点。 |
 | InsTask | `Ins_Task` | `osPriorityLow` | 1024 | 无限等待应用标志，保留惯导扩展入口。当前姿态解算由 BMI088Task 承担。 |
-| StorageTask | `Storage_Task` | `osPriorityLow` | 4096 | 管理参数、崩溃归档、运行目录、波形、事件、故障快照与停机导出。W25Q64JV 的超时检查由毫秒任务维护。 |
+| StorageTask | `Storage_Task` | `osPriorityLow` | 4096 | 判断录波启动条件并切换 A/B 区，管理参数、崩溃归档、事件和波形快照。有积压时连续处理，空闲时延时 5 个节拍。U 盘导出期间独占 Flash 读锁，轮询 MSC，每轮延时 1 个节拍。 |
 
 ## NVIC 决定谁能打断谁
 
-本工程使用抢占优先级分组，数值越小越先获得响应。下面列出应用外设配置的完整阶梯，名称省略公共后缀 `_IRQn`，子优先级均为 0。清单还保留了 CubeMX 的系统异常配置；表中的 TIM4 和 TIM5 与 HAL 的 TIM2 时基承担不同职责。列表以各外设生成的初始化代码、USB 配置和 `.ioc` 对照生成。[中断配置](../../H7_BSP.ioc) · [外设初始化源文件](../../Core/Src) · [USB 中断初始化](../../USB_DEVICE/Target/usbd_conf.c)
+本工程使用抢占优先级分组，数值越小优先级越高。下表列出应用外设和 HAL 时基中断，名称省略公共后缀 `_IRQn`，子优先级均为 0。TIM4 唤醒控制任务，TIM5 提供微秒时间戳，TIM2 维护 HAL 毫秒时基。内核节拍由 SysTick 提供。[中断配置](../../H7_BSP.ioc) · [外设初始化](../../Core/Src) · [CherryUSB 中断初始化](../../User_File/BSP/USB/bsp_usb_cherry.cpp) · [ST USB 中断初始化](../../USB_DEVICE/Target/usbd_conf.c)
 
 | 抢占优先级 | 中断源 | 在本工程中的位置 |
 | ---: | --- | --- |
@@ -79,6 +79,7 @@
 | 9 | DMA1_Stream2 至 DMA1_Stream7，DMA2_Stream0 至 DMA2_Stream4，DMA2_Stream6、DMA2_Stream7，UART5、UART7、USART1、USART2、USART3、USART6、USART10 | 这里集中处理串口和其余列出的 DMA 数据流。 |
 | 10 | DMA2_Stream5、MDMA、OCTOSPI2 | 这一层覆盖 ADC 的 DMA 数据流和外部存储通道。 |
 | 11 | OTG_HS | 服务所选 USB 设备栈。 |
+| 15 | TIM2 | [HAL 时基初始化](../../Core/Src/stm32h7xx_hal_timebase_tim.c) 使用 [`TICK_INT_PRIORITY`](../../Core/Inc/stm32h7xx_hal_conf.h)。每毫秒更新一次 HAL 计数。 |
 
 `configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY` 为 5。需要从中断通知任务时，应选择 CMSIS 允许在 ISR 调用的函数，使用允许的优先级和超时参数。优先级数值小于 5 的外设中断不能调用内核服务。这个数值和线程的 `osPriorityHigh` 属于两个独立的调度体系。[FreeRTOS 配置](../../Core/Inc/FreeRTOSConfig.h) · [移植层中断断言](../../User_Config/FreeRTOS_Patch/port_patched.c)
 
@@ -92,7 +93,7 @@
 
 | 区域 | Release 静态占用 | Debug 静态占用 |
 | --- | ---: | ---: |
-| FLASH | 168732 B（16.09%） | 195552 B（18.65%） |
+| FLASH | 168708 B（16.09%） | 195576 B（18.65%） |
 | DTCMRAM | 108328 B（82.65%） | 108344 B（82.66%） |
 | RAM_DMA | 28352 B（43.26%） | 28352 B（43.26%） |
 | RAM_D1 | 183416 B（69.97%） | 183416 B（69.97%） |
