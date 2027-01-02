@@ -58,6 +58,10 @@ static int Write(long offset, const uint8_t *buf, size_t size)
     return (int) size;
 }
 
+// 仅允许在独占锁下对逐字节验证为空白的整区跳过首次重复擦除。
+static bool Already_Blank;
+void Storage_Skip_Blank_Erase(bool enable) { Already_Blank = enable; }
+
 static int Erase(long offset, size_t size)
 {
     if (!Valid_Range(offset, size) || offset % FAL_SECTOR_SIZE != 0 || size % FAL_SECTOR_SIZE != 0U)
@@ -66,7 +70,7 @@ static int Erase(long offset, size_t size)
     }
     for (size_t i = 0; i < size; i += FAL_SECTOR_SIZE)
     {
-        if (!BSP_W25Q64JV.Erase_Sector((uint32_t) offset + (uint32_t) i))
+        if (!Already_Blank && !BSP_W25Q64JV.Erase_Sector((uint32_t) offset + (uint32_t) i))
         {
             IO_Error = true;
             return -1;

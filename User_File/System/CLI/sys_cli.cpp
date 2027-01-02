@@ -10,6 +10,7 @@
 #include "erictool.h"
 #include "sys_blackbox.h"
 #include "sys_critical.h"
+#include "sys_event.h"
 #include "sys_health.h"
 #include "sys_identification.h"
 #include "sys_param.h"
@@ -25,7 +26,7 @@
 
 #define CLI_D1 __attribute__((section(".ram_d1_data"), aligned(32)))
 
-static CLI_D1 CLI_UINT CLI_Buffer[BYTES_TO_CLI_UINTS(1280)];
+static CLI_D1 CLI_UINT CLI_Buffer[BYTES_TO_CLI_UINTS(1536)];
 static CLI_D1 uint8_t Rx[256];
 static CLI_D1 uint8_t Tx[4608];
 static CLI_D1 char Line[192], Numbers[3][32];
@@ -43,6 +44,8 @@ static CLI_D1 bool Dropping;
 static CLI_D1 uint16_t Sent, Used;
 static CLI_D1 unsigned Retries;
 static CLI_D1 const char *Pending;
+static CLI_D1 Struct_Sys_Event_Page Event_Page;
+static const char Event_List[] = "event list";
 
 static void Write_Char(EmbeddedCli *, char c)
 {
@@ -196,9 +199,9 @@ static bool Parse(const char *s, float &value)
     return magnitude == 0.0 || value != 0.0f;
 }
 
-static void Submit(Enum_Sys_Storage_Request request, const char *name)
+static void Submit(Enum_Sys_Storage_Request request, const char *name, Struct_Sys_Event_Page *page = nullptr)
 {
-    if (Pending || Sys_Safety_Is_Exporting() || !Sys_Storage_Request(request))
+    if (Pending || Sys_Safety_Is_Exporting() || !Sys_Storage_Request(request, page))
     {
         Print("[ERR] storage busy or unavailable");
         return;
@@ -349,7 +352,7 @@ static void IMU(EmbeddedCli *, char *args, void *)
     }
 }
 
-static bool Divider(const char *text, uint16_t &value)
+static bool Parse_Positive_U16(const char *text, uint16_t &value)
 {
     uint32_t n = 0;
     while (*text >= '0' && *text <= '9')
@@ -395,7 +398,7 @@ static void SysID(EmbeddedCli *, char *args, void *)
         return;
     }
     const bool started = prbs ?
-        Divider(embeddedCliGetToken(args, 3), divider) && SYS_SysID.Start_PRBS(amp, divider, duration) :
+        Parse_Positive_U16(embeddedCliGetToken(args, 3), divider) && SYS_SysID.Start_PRBS(amp, divider, duration) :
         Parse(embeddedCliGetToken(args, 3), start) && Parse(embeddedCliGetToken(args, 4), end) &&
         SYS_SysID.Start_Chirp(amp, start, end, duration, logarithmic);
     if (started)
@@ -418,18 +421,33 @@ static void Blackbox(EmbeddedCli *, char *args, void *)
     {
         Struct_Sys_Blackbox_Stats stats;
         Sys_Blackbox_Get_Stats(&stats);
-        Print("blackbox enabled=%u frozen=%u pushed=%lu flushed=%lu dropped=%lu high=%lu bytes=%lu",
+        Print("blackbox enabled=%u frozen=%u pushed=%lu flushed=%lu dropped=%lu high=%lu bytes=%lu protected=%u hold_error=%u",
               (unsigned) stats.Enabled, (unsigned) stats.Frozen, (unsigned long) stats.Pushed_Count,
               (unsigned long) stats.Flushed_Count, (unsigned long) stats.Dropped_Count,
-              (unsigned long) stats.Ring_High_Water, (unsigned long) stats.TSDB_Used_Bytes);
+              (unsigned long) stats.Ring_High_Water, (unsigned long) stats.TSDB_Used_Bytes,
+              (unsigned) stats.Protected, (unsigned) stats.Hold_Error);
+        const auto r = Sys_Recording_Status();
+        Print("run=%lu bank=%s older=%lu active=%u mode=%s error=%u snapshot_busy=%u rejected=%lu",
+              (unsigned long)r.Run_Id, !r.Run_Id ? "-" : r.Bank ? "B" : "A", (unsigned long)r.Previous_Id,
+              r.Active, r.Manual ? "manual" : "auto", r.Error, r.Snapshot_Busy,
+              (unsigned long)r.Snapshot_Dropped);
     }
     else if (Sys_Safety_Is_Exporting() || Pending || !Sys_Storage_Is_Ready())
     {
         Print("[ERR] storage busy or unavailable");
     }
+    else if (Is(args, "start", 1))
+    {
+        if (Sys_Recording_Status().Active) Print("[OK] already active");
+        else Print(SYS_Blackbox.Start_Run() ? "[queued] blackbox start" : "[ERR] start rejected");
+    }
     else if (Is(args, "clear", 1))
     {
         Submit(SYS_STORAGE_CLEAR_BLACKBOX, "blackbox clear");
+    }
+    else if (Is(args, "unfreeze", 1) && Sys_Blackbox_Is_Protected())
+    {
+        Submit(SYS_STORAGE_RELEASE_BLACKBOX, "blackbox unfreeze");
     }
     else
     {
@@ -448,6 +466,128 @@ static void Blackbox(EmbeddedCli *, char *args, void *)
         }
         Print("[OK] blackbox %s", args);
     }
+}
+
+static void Snapshots(EmbeddedCli *, char *args, void *)
+{
+    if (Is(args, "trigger", 1) || Is(args, "trigger", 2))
+    {
+        const char *reason = Is(args,"trigger",1) ? "MANUAL" : embeddedCliGetToken(args,2);
+        Print(Sys_Blackbox_Trigger(reason) ? "[queued] snapshot trigger" : "[ERR] snapshot unavailable");
+        return;
+    }
+    if (!Is(args,"list",1) && !Is(args,"list",2))
+    {
+        Invalid();
+        return;
+    }
+    uint16_t page = 1;
+    if (Is(args,"list",2) && !Parse_Positive_U16(embeddedCliGetToken(args,2), page))
+    {
+        Invalid();
+        return;
+    }
+    Struct_Snapshot_Info entry;
+    for (unsigned i=0; i<8; ++i)
+    {
+        if (!Sys_Snapshot_Get((page-1U)*8+i, &entry))
+        {
+            if (!i) Print("No matching snapshot");
+            break;
+        }
+        Print("snapshot #%lu run=%lu t=%lu.%06lu bytes=%lu partial=%u %s",
+              (unsigned long)entry.Id, (unsigned long)entry.Run_Id, (unsigned long)(entry.Trigger_us/1000000U),
+              (unsigned long)(entry.Trigger_us%1000000U), (unsigned long)entry.Bytes, entry.Partial, entry.Reason);
+    }
+}
+
+static const char *Event_Reason(uint32_t reason)
+{
+    static const char *const labels[] = {
+        "NO_DATA", "STALE", "SPI", "RECOVERY", "SAMPLE_LOSS", "INVALID_SAMPLE", "TIMESTAMP",
+        "FILTER_RESET", "RECOVERING", "ADC", "UNDERVOLTAGE", "DEVICE_FAULT", "INIT_FAILED"};
+    for (unsigned i = 0; i < sizeof(labels) / sizeof(labels[0]); ++i)
+    {
+        if (reason & (1U << i))
+        {
+            return labels[i];
+        }
+    }
+    return "-";
+}
+
+static void Print_Event(const Struct_Sys_Event &item)
+{
+    const unsigned long session = item.Session, sequence = item.Sequence;
+    const unsigned long seconds = item.Timestamp_us / 1000000ULL;
+    const unsigned long micros = item.Timestamp_us % 1000000ULL;
+    char text[33];
+    int32_t argument;
+    if (Sys_Event_Read_Text(item,text,&argument))
+    {
+        const char *level = item.Kind == SYS_EVENT_INFO ? "INFO" : item.Kind == SYS_EVENT_WARN ? "WARN" : "ERROR";
+        if (item.Previous)
+            Print("#%lu session=%lu t=%lu.%06lu %s %s arg=%ld", sequence, session, seconds, micros,
+                  level, text, (long)argument);
+        else Print("#%lu session=%lu t=%lu.%06lu %s %s", sequence, session, seconds, micros, level, text);
+    }
+    else if (item.Kind == SYS_EVENT_USER)
+    {
+        Print("#%lu session=%lu t=%lu.%06lu USER code=%lu arg=%lu", sequence, session, seconds, micros,
+              (unsigned long) item.Code, (unsigned long) item.Argument);
+    }
+    else if (item.Kind == SYS_EVENT_PERMISSION)
+    {
+        Print("#%lu session=%lu t=%lu.%06lu SYSTEM %s V=%s", sequence, session, seconds, micros,
+              item.Current ? "HEALTH_ALLOWED" : "HEALTH_STOP", Number(item.Voltage_V));
+    }
+    else
+    {
+        Print("#%lu session=%lu t=%lu.%06lu %s %s id=0x%lx type=%u %s%s->%s %s 0x%08lx V=%s",
+              sequence, session, seconds, micros, item.Name, item.Bus, (unsigned long) item.Id,
+              (unsigned) item.Type, item.Kind == SYS_EVENT_OPTIONAL ? "optional " : "",
+              State((Enum_Sys_Health_State) item.Previous), State((Enum_Sys_Health_State) item.Current),
+              Event_Reason(item.Code), (unsigned long) item.Code, Number(item.Voltage_V));
+    }
+}
+
+static void Event(EmbeddedCli *, char *args, void *)
+{
+    const unsigned count = embeddedCliGetTokenCount(args);
+    if (!count) { Invalid(); return; }
+    const char *target = count>1 ? embeddedCliGetToken(args,2) : "";
+    const Enum_Event_View view = !strcmp(target,"previous") ? SYS_EVENT_PREVIOUS :
+                                 !strcmp(target,"startup") ? SYS_EVENT_STARTUP : SYS_EVENT_LATEST;
+    const unsigned keys = view == SYS_EVENT_LATEST ? 1U : 2U;
+    const auto stats = Sys_Event_Get_Stats(view);
+    if (Is(args,"status",keys))
+    {
+        Print("event ready=%u session=%lu saved=%lu remaining=%lu pending=%lu dropped=%lu invalid=%lu",
+              (unsigned)stats.Ready, (unsigned long)stats.Session, (unsigned long)stats.Saved,
+              (unsigned long)stats.Remaining, (unsigned long)stats.Pending, (unsigned long)stats.Dropped,
+              (unsigned long)stats.Invalid);
+    }
+    else if (!stats.Ready) Print("[ERR] event storage unavailable");
+    else if (Is(args,"clear",1)) Submit(SYS_STORAGE_CLEAR_EVENTS,"event clear");
+    else if (Is(args,"last",keys) || Is(args,"fault",keys))
+    {
+        Struct_Sys_Event item;
+        if (Sys_Event_Get_Last(&item,Is(args,"fault",keys),view)) Print_Event(item);
+        else Print("No matching event");
+    }
+    else if (Is(args,"list",keys) || Is(args,"list",keys+1))
+    {
+        uint16_t page = 1;
+        if (Pending) Print("[ERR] storage busy");
+        else if (count>keys && !Parse_Positive_U16(embeddedCliGetToken(args,keys+1),page)) Invalid();
+        else
+        {
+            Event_Page.Number=page;
+            Event_Page.View=view;
+            Submit(SYS_STORAGE_READ_EVENTS,Event_List,&Event_Page);
+        }
+    }
+    else Invalid();
 }
 
 static void Crash(EmbeddedCli *, char *args, void *)
@@ -536,7 +676,9 @@ static const CliCommandBinding Commands[] = {
     {"imu", "status | calib", true, nullptr, IMU},
     {"sysid", "status | stop | prbs <amp> <div_ticks> <dur_s> | chirp <amp> <f0_hz> <f1_hz> <dur_s> [log]",
      true, nullptr, SysID},
-    {"blackbox", "status | on | off | freeze | unfreeze | clear", true, nullptr, Blackbox},
+    {"blackbox", "status | start | on | off | freeze | unfreeze | clear", true, nullptr, Blackbox},
+    {"snapshot", "list [page] | trigger [reason]", true, nullptr, Snapshots},
+    {"event", "status|last|fault|list [previous|startup] [page] | clear", true, nullptr, Event},
     {"crash", "show | clear", true, nullptr, Crash},
     {"msc", "status | on | off (stop mode)", true, nullptr, MSC},
     {"eric", "status | cdc | winusb", true, nullptr, Eric}
@@ -722,6 +864,14 @@ void Sys_CLI_Process(void)
     if (Pending && Sys_Storage_Poll(&success))
     {
         Print("[%s] %s", success ? "OK" : "ERR", Pending);
+        if (success && Pending == Event_List)
+        {
+            Print("page=%lu count=%lu", (unsigned long) Event_Page.Number, (unsigned long) Event_Page.Count);
+            for (uint32_t i = 0U; i < Event_Page.Count; ++i)
+            {
+                Print_Event(Event_Page.Items[i]);
+            }
+        }
         Pending = nullptr;
     }
     // 每轮最多派发一条命令，交替优先级，避免持续输入饿死另一端。

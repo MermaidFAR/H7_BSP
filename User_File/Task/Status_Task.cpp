@@ -1,7 +1,7 @@
 /**
  * @file    Status_Task.cpp
  * @author  zzm
- * @brief   每 50 ms 汇总设备健康和性能统计，更新健康快照、指示灯和蜂鸣器
+ * @brief   每 50 ms 汇总设备健康和性能统计，更新健康快照、故障事件与声光指示
  */
 
 #include "sys_period.h"

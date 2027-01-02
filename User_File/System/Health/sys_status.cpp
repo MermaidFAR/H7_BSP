@@ -1,12 +1,13 @@
 /**
  * @file    sys_status.cpp
  * @author  zzm
- * @brief   健康巡检与默认声光指示
+ * @brief   健康巡检、事件边沿观测与默认声光指示
  */
 
 #include "sys_status.h"
 #include "bsp_buzzer.h"
 #include "bsp_ws2812.h"
+#include "sys_event.h"
 
 Class_Sys_Status SYS_Status;
 
@@ -68,6 +69,7 @@ void Class_Sys_Status::Init()
 Enum_Sys_Health_State Class_Sys_Status::Update()
 {
     Sys_Health_Update();
+    Sys_Event_Observe_Health(SYS_Health);
     const Enum_Sys_Health_State state = Sys_Health_Get_Overall_State();
     const bool changed = state != Previous_State;
     if (changed)

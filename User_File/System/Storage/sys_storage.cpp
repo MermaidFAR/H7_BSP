@@ -8,6 +8,8 @@
 #include "cmsis_os2.h"
 #include "storage_internal.h"
 #include "sys_blackbox.h"
+#include "bb02.h"
+#include "sys_safety.h"
 #include <string.h>
 
 static constexpr uint32_t Slots = 16U;
@@ -19,6 +21,7 @@ static bool Ready, Busy;
 static osThreadId_t Reader;
 static osThreadId_t Requester;
 static Enum_Sys_Storage_Request Request;
+static Struct_Sys_Event_Page *Event_Page;
 static bool Success;
 
 enum Enum_Request_State
@@ -209,7 +212,7 @@ bool Sys_Storage_Init(void)
     Storage_Reset_IO();
     State = EMPTY;
     Archive_Count = 0U;
-    if (!Storage_Flash_Ready() || fal_init() != 3)
+    if (!Storage_Flash_Ready() || fal_init() != 8)
     {
         return false;
     }
@@ -220,19 +223,20 @@ bool Sys_Storage_Init(void)
     {
         return false;
     }
-    // 非空 TSDB 损坏时保留导出、参数和显式清除通道，禁止自动格式化。
-    const bool mounted = Blackbox_Mount_Locked() &&
-                         (!pending || Blackbox_Anchor_Locked(Pending.Timestamp_us));
-    Sys_Blackbox_Set_Enabled(mounted);
+    Storage_Reset_IO();
+    const bool mounted = Recording_Mount_Locked();
+    // 崩溃后的再次上电只读保留现场，等待用户显式开始，避免连续异常复位推进两次轮换。
+    if (pending) Sys_Blackbox_Set_Mode(BLACKBOX_MANUAL);
     __atomic_store_n(&Ready, true, __ATOMIC_RELEASE);
     return mounted;
 }
 
-bool Sys_Storage_Request(Enum_Sys_Storage_Request request)
+bool Sys_Storage_Request(Enum_Sys_Storage_Request request, Struct_Sys_Event_Page *page)
 {
     uint32_t expected = EMPTY;
     const osThreadId_t id = osThreadGetId();
-    if ((request == SYS_STORAGE_PAUSE_FOR_MSC && Owns_Read()) ||
+    if ((request == SYS_STORAGE_READ_EVENTS && page == nullptr) ||
+        (request == SYS_STORAGE_PAUSE_FOR_MSC && Owns_Read()) ||
         request < SYS_STORAGE_SAVE_PARAMS || request > SYS_STORAGE_PAUSE_FOR_MSC ||
         id == nullptr || !Sys_Storage_Is_Ready() ||
         !__atomic_compare_exchange_n(&State, &expected, SUBMITTING, false, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED))
@@ -241,6 +245,7 @@ bool Sys_Storage_Request(Enum_Sys_Storage_Request request)
     }
     Requester = id;
     Request = request;
+    Event_Page = page;
     __atomic_store_n(&State, QUEUED, __ATOMIC_RELEASE);
     return true;
 }
@@ -264,9 +269,20 @@ bool Sys_Storage_Service(void)
     }
     if (__atomic_load_n(&State, __ATOMIC_ACQUIRE) != QUEUED)
     {
+        if (Sys_Safety_Is_Exporting())
+        {
+            Storage_Unlock();
+            return false;
+        }
+        const bool started = Recording_Service_Locked();
+        Storage_Reset_IO();
+        const bool events = Event_Flush_Locked();
+        Storage_Reset_IO();
         const bool flushed = Blackbox_Flush_Locked();
+        Storage_Reset_IO();
+        const bool snapshot = Storage_Run_Active() && Snapshot_Service_Locked();
         Storage_Unlock();
-        return flushed;
+        return started || events || flushed || snapshot;
     }
     switch (Request)
     {
@@ -278,6 +294,15 @@ bool Sys_Storage_Service(void)
         break;
     case SYS_STORAGE_CLEAR_BLACKBOX:
         Success = Blackbox_Clear_Locked();
+        break;
+    case SYS_STORAGE_RELEASE_BLACKBOX:
+        Success = Blackbox_Release_Locked();
+        break;
+    case SYS_STORAGE_READ_EVENTS:
+        Success = Event_Read_Page_Locked(Event_Page);
+        break;
+    case SYS_STORAGE_CLEAR_EVENTS:
+        Success = Event_Clear_Locked();
         break;
     case SYS_STORAGE_CLEAR_CRASH:
         Success = fal_partition_erase_all(Crash) == (int) Crash->len;

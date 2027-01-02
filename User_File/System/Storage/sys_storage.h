@@ -15,18 +15,22 @@ enum Enum_Sys_Storage_Request
     SYS_STORAGE_RESET_PARAMS,
     SYS_STORAGE_CLEAR_BLACKBOX,
     SYS_STORAGE_CLEAR_CRASH,
+    SYS_STORAGE_READ_EVENTS,
+    SYS_STORAGE_CLEAR_EVENTS,
+    SYS_STORAGE_RELEASE_BLACKBOX,
     SYS_STORAGE_PAUSE_FOR_MSC
 };
 
-/** @brief 仅在启动阶段挂载；Service 每次最多处理一个请求或一批帧。 */
+/** @brief 仅在启动阶段挂载；Service 每次处理一个异步请求，或推进运行边界、事件、波形与快照服务。 */
 bool Sys_Storage_Init(void);
 bool Sys_Storage_Service(void);
 
-/** @brief 返回仲裁与请求通道是否可用（Init 失败但通道可用时，TSDB 冻结等待导出或显式清除）。 */
+/** @brief 返回仲裁与请求通道是否可用（Init 返回 false 但通道可用时，记录冻结以保留现场供排查或导出）。 */
 bool Sys_Storage_Is_Ready(void);
 
-/** @brief 提交异步存储请求（单在途）；调用方通过 Poll 读取结果，暂停成功后须主动释放。 */
-bool Sys_Storage_Request(Enum_Sys_Storage_Request request);
+/** @brief 提交异步存储请求，调用方通过 Poll 读取结果，暂停成功后须主动释放。
+ *  @note 读取事件时传入页号与结果缓冲，保持有效至 Poll 完成。 */
+bool Sys_Storage_Request(Enum_Sys_Storage_Request request, struct Struct_Sys_Event_Page *page = nullptr);
 bool Sys_Storage_Poll(bool *success);
 bool Sys_Storage_Read_Latest_Crash(Struct_Sys_Crash_Record *out);
 uint32_t Sys_Storage_Get_Crash_Archive_Count(void);

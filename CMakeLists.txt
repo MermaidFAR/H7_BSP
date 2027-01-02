@@ -188,8 +188,13 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
         User_File/System/Storage/sys_storage_service.cpp
         User_File/System/Storage/fal_w25q64jv_port.cpp
         User_File/System/Storage/sys_param.cpp
+        User_File/System/Storage/sys_bb02.cpp
+        User_File/System/Storage/sys_recording.cpp
+        User_File/System/Storage/sys_snapshot.cpp
         User_File/System/Storage/sys_blackbox.cpp
         User_File/System/Storage/sys_blackbox_capture.cpp
+        User_File/System/Storage/sys_event.cpp
+        User_File/System/Storage/sys_event_health.cpp
         User_File/System/Storage/sys_storage.cpp
         User_File/System/Fault/sys_fault.cpp
         User_File/System/Fault/sys_fault_freertos.c

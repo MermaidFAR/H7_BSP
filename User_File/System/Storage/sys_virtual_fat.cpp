@@ -1,12 +1,14 @@
 /**
  * @file    sys_virtual_fat.cpp
  * @author  zzm
- * @brief   FAT16 超级软盘，文本快照与直读 TSDB
+ * @brief   只读 FAT16 虚拟卷，导出文本快照与波形、事件、快照原始分区
  */
 
 #include "sys_virtual_fat.h"
+#include "fal_cfg.h"
 #include "sys_storage.h"
 #include "sys_health.h"
+#include "sys_recording.h"
 #include "sys_param.h"
 #include <stdio.h>
 #include <string.h>
@@ -21,20 +23,29 @@ static constexpr uint32_t Clusters = 4120;
 static constexpr uint32_t FAT_Blocks = ((Clusters + 2) * 2 + Block - 1) / Block;
 static constexpr uint32_t Root = 1 + FAT_Blocks * 2, Data = Root + 1;
 static constexpr uint32_t Blocks = Data + Clusters * Per_Cluster;
-static constexpr uint32_t Log_Bytes = 7936U * 1024U, Log_First = 5;
-static constexpr uint32_t Log_End = Log_First + Log_Bytes / Cluster;
-static_assert(Clusters >= 4085 && Blocks <= 65535 && Log_End <= Clusters + 2, "FAT16 geometry");
-static_assert(Log_Bytes % Cluster == 0, "TSDB alignment");
+static_assert(Clusters >= 4085 && Blocks <= 65535, "FAT16 geometry");
 static const char Label[] = "CAT_BSP    ";
-static const char Names[][12] = {"HEALTH  TXT", "PARAMS  TXT", "CRASH   TXT", "LOG_RAW BIN"};
+struct File
+{
+    const char *Name, *Partition;
+    uint32_t First, Size;
+};
+static File Files[10];
+static unsigned Count;
+static uint32_t End_Cluster;
+static void Add(const char *name, const char *part, uint32_t bytes)
+{
+    Files[Count++] = {name,part,End_Cluster,bytes};
+    End_Cluster += (bytes+Cluster-1)/Cluster;
+}
 #define FAT_D1 __attribute__((section(".ram_d1_data"), aligned(32)))
-static FAT_D1 char Text[3][Cluster];
+static FAT_D1 char Text[4][Cluster];
 static FAT_D1 union
 {
     Struct_Sys_Health Health;
     Struct_Sys_Crash_Record Crash;
 } Snapshot;
-static uint32_t Sizes[4] = {0, 0, 0, Log_Bytes};
+
 static bool Ready, Boot;
 static uint32_t Volume_Id = 0x43415400U;
 
@@ -129,10 +140,25 @@ static bool Mount(bool enable)
     {
         return false;
     }
-    Sizes[0] = Format_Health(Text[0]);
-    Sizes[1] = Sys_Param_Format_All(Text[1], Cluster);
-    Sizes[2] = Format_Crash(Text[2]);
-    if (!Sizes[0] || Sizes[1] >= Cluster || !Sizes[2])
+    End_Cluster=2;
+    Count=0;
+    Add("HEALTH  TXT",nullptr,Format_Health(Text[0]));
+    Add("PARAMS  TXT",nullptr,Sys_Param_Format_All(Text[1],Cluster));
+    Add("CRASH   TXT",nullptr,Format_Crash(Text[2]));
+    const auto r=Sys_Recording_Status();
+    const int n=snprintf(Text[3],Cluster,
+        "active=%u latest=%lu bank=%s older=%lu error=%u snapshot_busy=%u\r\n",
+        r.Active,(unsigned long)r.Run_Id,!r.Run_Id ? "-" : r.Bank ? "B":"A",
+        (unsigned long)r.Previous_Id,r.Error,r.Snapshot_Busy);
+    Add("RUNS    TXT",nullptr,n>0 ? (unsigned)n : 0U);
+    Add("WAVE_A  BIN","wave_a",FAL_WAVE_BYTES);
+    Add("WAVE_B  BIN","wave_b",FAL_WAVE_BYTES);
+    Add("RUN_METABIN","run_meta",FAL_META_BYTES);
+    Add("EVENTS  BIN","event_log",FAL_EVENT_BYTES);
+    Add("STARTUP BIN","startup_log",FAL_STARTUP_BYTES);
+    Add("SNAPSHOTBIN","snapshot",FAL_SNAPSHOT_BYTES);
+    if (!Files[0].Size || Files[1].Size >= Cluster || !Files[2].Size || !Files[3].Size ||
+        Files[3].Size>=Cluster || End_Cluster>Clusters+2)
     {
         Sys_Storage_Release_External_Read();
         return false;
@@ -240,14 +266,14 @@ static void Directory(uint8_t *p)
 {
     memcpy(p, Label, 11);
     p[11] = 8;
-    for (unsigned i = 0; i < 4; ++i)
+    for (unsigned i = 0; i < Count; ++i)
     {
         p += 32;
-        memcpy(p, Names[i], 11);
+        memcpy(p, Files[i].Name, 11);
         p[11] = 1;
         Put16(p + 24, 0x21); // 1980-01-01
-        Put16(p + 26, Sizes[i] ? 2 + i : 0);
-        Put32(p + 28, Sizes[i]);
+        Put16(p + 26, Files[i].Size ? Files[i].First : 0);
+        Put32(p + 28, Files[i].Size);
     }
 }
 
@@ -256,22 +282,16 @@ static void FAT_Sector(uint8_t *p, uint32_t sector)
     for (unsigned i = 0; i < Block / 2; ++i)
     {
         const unsigned c = sector * (Block / 2) + i;
-        if (c >= Log_End)
+        if (c >= End_Cluster) break;
+        uint32_t next = c == 0 ? 0xfff8 : 0xffff;
+        for (unsigned j=0; j<Count; ++j)
         {
-            break;
-        }
-        uint32_t next = 0xffff;
-        if (c == 0)
-        {
-            next = 0xfff8;
-        }
-        else if (c >= 2 && c < Log_First && Sizes[c - 2] == 0)
-        {
-            next = 0;
-        }
-        else if (c >= Log_First && c + 1 < Log_End)
-        {
-            next = c + 1;
+            const auto &file=Files[j];
+            if (c >= file.First && c+1 < file.First+(file.Size+Cluster-1)/Cluster)
+            {
+                next=c+1;
+                break;
+            }
         }
         Put16(p + i * 2, next);
     }
@@ -279,11 +299,6 @@ static void FAT_Sector(uint8_t *p, uint32_t sector)
 
 static bool Read_One(uint32_t lba, uint8_t *buf)
 {
-    const uint32_t log_start = Data + (Log_First - 2) * Per_Cluster;
-    if (lba >= log_start && lba - log_start < Log_Bytes / Block)
-    {
-        return Sys_Storage_Read_Partition_Bytes("blackbox_tsdb", (lba - log_start) * Block, buf, Block);
-    }
     memset(buf, 0, Block);
     if (lba == 0)
     {
@@ -297,14 +312,20 @@ static bool Read_One(uint32_t lba, uint8_t *buf)
     {
         Directory(buf);
     }
-    else if (lba < log_start)
+    else
     {
-        const unsigned file = (lba - Data) / Per_Cluster;
-        const unsigned offset = (lba - Data) % Per_Cluster * Block;
-        if (offset < Sizes[file])
+        for (unsigned i=0; i<Count; ++i)
         {
-            const unsigned left = Sizes[file] - offset;
-            memcpy(buf, Text[file] + offset, left < Block ? left : Block);
+            const auto &file=Files[i];
+            const uint32_t start=Data+(file.First-2)*Per_Cluster;
+            if (lba < start) break;
+            const uint32_t offset=(lba-start)*Block;
+            if (offset >= file.Size) continue;
+            const uint32_t n=file.Size-offset < Block ? file.Size-offset : Block;
+            if (file.Partition)
+                return Sys_Storage_Read_Partition_Bytes(file.Partition,offset,buf,n);
+            memcpy(buf,Text[i]+offset,n);
+            break;
         }
     }
     return true;

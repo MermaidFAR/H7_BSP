@@ -28,6 +28,20 @@ bool Param_Reset_Locked(void);
 bool Blackbox_Mount_Locked(void);
 bool Blackbox_Clear_Locked(void);
 bool Blackbox_Flush_Locked(void);
-bool Blackbox_Anchor_Locked(uint64_t timestamp_us);
+uint32_t Storage_Run_Id();
+uint32_t Storage_Run_Bank();
+bool Storage_Run_Active();
+void Recording_Observe_Power(uint64_t now_us, bool powered);
+void Event_Disable_Locked();
+void Event_Start_Run_Locked();
+void Storage_Skip_Blank_Erase(bool enable);
+bool Blackbox_Release_Locked(void);
+
+void Event_Mount_Locked(void);
+bool Event_Flush_Locked(void);
+bool Event_Clear_Locked(void);
+bool Event_Read_Page_Locked(struct Struct_Sys_Event_Page *page);
+bool Event_Enqueue(const struct Struct_Sys_Event &event);
+void Snapshot_Trigger_Health(uint64_t now_us);
 
 #endif /* STORAGE_INTERNAL_H */

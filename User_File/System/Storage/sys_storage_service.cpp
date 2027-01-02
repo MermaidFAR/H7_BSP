@@ -48,6 +48,8 @@ bool Sys_Storage_Mount(void)
 
 bool Sys_Storage_Run_Background(void)
 {
+    // 按键导出在调度前已禁止写入，普通请求在当前一轮存储服务之后处理。
+    const bool serviced = Sys_Storage_Service();
 #ifdef H7_USB_USE_CHERRYUSB
     Sys_Virtual_FAT_Service();
     USB_MSC_Poll();
@@ -57,5 +59,5 @@ bool Sys_Storage_Run_Background(void)
         return true;
     }
 #endif
-    return Sys_Storage_Service();
+    return serviced;
 }

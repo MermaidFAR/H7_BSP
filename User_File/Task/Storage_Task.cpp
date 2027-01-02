@@ -1,7 +1,7 @@
 /**
  * @file    Storage_Task.cpp
  * @author  zzm
- * @brief   后台将控制任务采集的黑匣子数据写入 Flash，处理参数、崩溃归档和 U 盘导出
+ * @brief   后台处理参数、事件、BB02 波形、故障快照、崩溃归档与 U 盘导出
  */
 
 #include "sys_param.h"

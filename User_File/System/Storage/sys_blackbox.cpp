@@ -1,250 +1,250 @@
 /**
  * @file    sys_blackbox.cpp
  * @author  zzm
- * @brief   SPSC 发布协议和批量 TSDB 持久化
+ * @brief   单生产者环形队列与 A/B 双区 FlashDB 波形写入
  */
 
 #include "sys_blackbox.h"
+#include "bb02.h"
 #include "storage_internal.h"
 #include "sys_profile.h"
 #include "sys_timestamp.h"
+#include "sys_safety.h"
 #include <string.h>
 
 static constexpr uint32_t Mask = SYS_BLACKBOX_CAPACITY - 1U;
-// 每扇区容纳两个完整批次及其索引，每条 TSL 包含 1 至 30 个连续 BB01 帧。
-static constexpr uint32_t Batch = 30U;
-static STORAGE_D1 Struct_Sys_Blackbox_Frame Ring[SYS_BLACKBOX_CAPACITY];
-static STORAGE_D1 Struct_Sys_Blackbox_Frame Last;
+static STORAGE_D1 Struct_BB02_Sample Ring[SYS_BLACKBOX_CAPACITY];
 static STORAGE_D1 struct fdb_tsdb TS;
-static STORAGE_D1 uint8_t Sector[FAL_SECTOR_SIZE];
-static_assert(sizeof(Ring) == 32768U && (SYS_BLACKBOX_CAPACITY & Mask) == 0U, "SPSC capacity");
+static STORAGE_D1 uint8_t Buffer[FAL_SECTOR_SIZE];
+static_assert(sizeof(Ring) == 40960U && (SYS_BLACKBOX_CAPACITY & Mask) == 0U, "SPSC capacity");
 static_assert(__atomic_always_lock_free(4, nullptr), "Lock-free counters required");
-
-static uint32_t Head, Tail, Dropped, High_Water, Flushed, Used;
-static uint32_t First_Seq;
+static uint32_t Head, Tail, Dropped, High_Water, Flushed, Used, Next_Seq;
+static uint64_t Types;
 static bool Writable;
 
-bool Sys_Blackbox_Push(const Struct_Sys_Blackbox_Frame *frame)
+bool Sys_Blackbox_Is_Protected()
 {
-    if (frame == nullptr || !Sys_Blackbox_Is_Enabled() || Sys_Blackbox_Is_Frozen())
-    {
+    const Struct_Recording_Status state = Sys_Recording_Status();
+    return state.Error || (!state.Active && state.Run_Id);
+}
+
+bool Sys_Blackbox_Is_Held()
+{
+    return Sys_Blackbox_Is_Protected();
+}
+
+bool Blackbox_Release_Locked()
+{
+    const auto run = Sys_Recording_Status();
+    if (run.Error)
         return false;
-    }
-    const uint32_t head = __atomic_load_n(&Head, __ATOMIC_RELAXED);
-    // Cortex-M7 的 acquire/release 分别在读后、写前发出 DMB。仅生产者修改 Head。
-    const uint32_t depth = head - __atomic_load_n(&Tail, __ATOMIC_ACQUIRE);
-    if (depth >= SYS_BLACKBOX_CAPACITY)
-    {
-        __atomic_store_n(&Dropped, __atomic_load_n(&Dropped, __ATOMIC_RELAXED) + 1U, __ATOMIC_RELAXED);
-        return false;
-    }
-    Struct_Sys_Blackbox_Frame &slot = Ring[head & Mask];
-    slot = *frame;
-    slot.Magic = SYS_BLACKBOX_MAGIC;
-    slot.Seq = First_Seq + head;
-    if (depth + 1U > __atomic_load_n(&High_Water, __ATOMIC_RELAXED))
-    {
-        __atomic_store_n(&High_Water, depth + 1U, __ATOMIC_RELAXED);
-    }
-    __atomic_store_n(&Head, head + 1U, __ATOMIC_RELEASE);
-    return true;
-}
-
-void Sys_Blackbox_Get_Stats(Struct_Sys_Blackbox_Stats *out)
-{
-    if (out != nullptr)
-    {
-        out->Pushed_Count = __atomic_load_n(&Head, __ATOMIC_ACQUIRE);
-        out->Flushed_Count = __atomic_load_n(&Flushed, __ATOMIC_RELAXED);
-        out->Dropped_Count = __atomic_load_n(&Dropped, __ATOMIC_RELAXED);
-        out->Ring_High_Water = __atomic_load_n(&High_Water, __ATOMIC_RELAXED);
-        out->TSDB_Used_Bytes = __atomic_load_n(&Used, __ATOMIC_RELAXED);
-        out->Frozen = Sys_Blackbox_Is_Frozen();
-        out->Enabled = Sys_Blackbox_Is_Enabled();
-    }
-}
-
-static void Update_Usage(void)
-{
-    const uint32_t size = TS.parent.max_size;
-    const uint32_t full = (TS.cur_sec.addr + size - TS.parent.oldest_addr) % size;
-    const uint32_t current = TS.cur_sec.status == FDB_SECTOR_STORE_EMPTY ? 0U : TS.parent.sec_size - (uint32_t) TS.cur_sec.remain;
-    __atomic_store_n(&Used, full + current, __ATOMIC_RELAXED);
-}
-
-static fdb_time_t Clock(void)
-{
-    return (fdb_time_t) SYS_Timestamp_Get_Microsecond();
-}
-
-static bool Read_Last(fdb_tsl_t tsl, void *)
-{
-    if (tsl->status != FDB_TSL_WRITE || tsl->log_len < sizeof(Last) ||
-        tsl->log_len > Batch * sizeof(Last) || tsl->log_len % sizeof(Last) != 0U)
-    {
-        return false;
-    }
-    struct fdb_blob blob;
-    fdb_tsl_to_blob(tsl, fdb_blob_make(&blob, &Last, sizeof(Last)));
-    blob.saved.addr += tsl->log_len - sizeof(Last);
-    return fdb_blob_read(&TS.parent, &blob) == sizeof(Last) && Last.Magic == SYS_BLACKBOX_MAGIC;
-}
-
-static bool Mount_TS(bool protect)
-{
-    memset(&TS, 0, sizeof(TS));
-    fdb_tsdb_control(&TS, FDB_TSDB_CTRL_SET_NOT_FORMAT, &protect);
-    return fdb_tsdb_init(&TS, "blackbox", "blackbox_tsdb", Clock, Batch * sizeof(Last), nullptr) == FDB_NO_ERR &&
-           Storage_IO_Ok();
-}
-
-static bool Erased_Partition(void)
-{
-    const struct fal_partition *part = fal_partition_find("blackbox_tsdb");
-    for (uint32_t addr = 0; part != nullptr && addr < part->len; addr += sizeof(Sector))
-    {
-        if (fal_partition_read(part, addr, Sector, sizeof(Sector)) != (int) sizeof(Sector))
-        {
-            return false;
-        }
-        for (size_t i = 0; i < sizeof(Sector); i++)
-        {
-            if (Sector[i] != 0xffU)
-            {
-                return false;
-            }
-        }
-    }
-    return part != nullptr;
-}
-
-bool Blackbox_Mount_Locked(void)
-{
-    Writable = false;
-    Sys_Blackbox_Set_Frozen(true);
-    Head = Tail = Dropped = Flushed = High_Water = Used = 0U;
-    First_Seq = 1U;
-    // 上游在单个扇区头损坏时会格式化整个库，仅空白芯片允许自动格式化。
-    if (!Mount_TS(true) && (!Storage_IO_Ok() || !Erased_Partition() || !Mount_TS(false)))
-    {
-        return false;
-    }
-    memset(&Last, 0, sizeof(Last));
-    if (TS.last_time > 0 && TS.cur_sec.addr < TS.parent.max_size)
-    {
-        fdb_tsl_iter_reverse(&TS, Read_Last, nullptr);
-    }
-    if (!Storage_IO_Ok() || TS.cur_sec.addr >= TS.parent.max_size)
-    {
-        return false;
-    }
-    Writable = true;
-    First_Seq = Last.Seq + 1U;
-    Sys_Blackbox_Set_Frozen((Last.Flags & SYS_BLACKBOX_CRASH_ANCHOR) != 0U);
-    Update_Usage();
-    return true;
-}
-
-static bool Append(const Struct_Sys_Blackbox_Frame *frames, uint32_t count)
-{
-    struct fdb_blob blob;
-    // 跨重启保持索引单调，帧内保留原始开机微秒数。
-    if (TS.last_time == INT64_MAX)
-    {
-        Writable = false;
-        Sys_Blackbox_Set_Frozen(true);
-        return false;
-    }
-    const fdb_time_t sample = (fdb_time_t) frames[0].Timestamp_us;
-    const fdb_time_t stamp = sample > TS.last_time ? sample : TS.last_time + 1;
-    if (fdb_tsl_append_with_ts(&TS, fdb_blob_make(&blob, frames, count * sizeof(*frames)), stamp) != FDB_NO_ERR ||
-        !Storage_IO_Ok())
-    {
-        Writable = false;
-        Sys_Blackbox_Set_Frozen(true);
-        return false;
-    }
-    Update_Usage();
-    return true;
-}
-
-bool Blackbox_Anchor_Locked(uint64_t timestamp_us)
-{
-    memset(&Last, 0, sizeof(Last));
-    Last.Magic = SYS_BLACKBOX_MAGIC;
-    Last.Seq = First_Seq++;
-    Last.Timestamp_us = timestamp_us;
-    Last.Flags = SYS_BLACKBOX_CRASH_ANCHOR;
-    Sys_Blackbox_Set_Frozen(true);
-    return Append(&Last, 1U);
-}
-
-bool Blackbox_Flush_Locked(void)
-{
-    const uint32_t tail = __atomic_load_n(&Tail, __ATOMIC_RELAXED);
-    uint32_t count = __atomic_load_n(&Head, __ATOMIC_ACQUIRE) - tail;
-    if (!Writable || count == 0U || Sys_Blackbox_Is_Frozen())
-    {
-        return false;
-    }
-    const uint32_t index = tail & Mask;
-    if (count > Batch)
-    {
-        count = Batch;
-    }
-    if (count > SYS_BLACKBOX_CAPACITY - index)
-    {
-        count = SYS_BLACKBOX_CAPACITY - index;
-    }
-    const uint32_t start = Sys_Profile_Begin();
-    const bool ok = Append(&Ring[index], count);
-    Sys_Profile_End(SYS_PROFILE_SLOT_STORAGE_FLUSH, start, count * 2000U);
-    if (ok)
-    {
-        __atomic_store_n(&Tail, tail + count, __ATOMIC_RELEASE);
-        __atomic_store_n(&Flushed, __atomic_load_n(&Flushed, __ATOMIC_RELAXED) + count, __ATOMIC_RELAXED);
-    }
-    return ok;
-}
-
-bool Blackbox_Clear_Locked(void)
-{
-    Sys_Blackbox_Set_Frozen(true);
-    const bool recovering = !Writable;
-    Writable = false;
-    if (TS.parent.init_ok)
-    {
-        fdb_tsl_clean(&TS);
-    }
-    else if (!Mount_TS(false))
-    {
-        return false;
-    }
-    else if (TS.last_time != 0)
-    {
-        fdb_tsl_clean(&TS);
-    }
-    if (!Storage_IO_Ok())
-    {
-        return false;
-    }
-    __atomic_store_n(&Tail, __atomic_load_n(&Head, __ATOMIC_ACQUIRE), __ATOMIC_RELEASE);
-    Update_Usage();
-    Writable = true;
-    if (recovering)
-    {
-        Sys_Blackbox_Set_Enabled(true);
-    }
     Sys_Blackbox_Set_Frozen(false);
     return true;
 }
 
-bool Sys_Blackbox_Clear(void)
+bool Blackbox_Push_Sample(const Struct_BB02_Sample &frame)
 {
-    if (!Storage_Try_Lock())
+    if (!Storage_Run_Active() || !Sys_Blackbox_Is_Enabled() || Sys_Blackbox_Is_Frozen() ||
+        Sys_Safety_Is_Exporting())
+        return false;
+    const uint32_t head = __atomic_load_n(&Head, __ATOMIC_RELAXED);
+    const uint32_t depth = head - __atomic_load_n(&Tail, __ATOMIC_ACQUIRE);
+    const uint32_t seq = Next_Seq++;
+    if (depth >= SYS_BLACKBOX_CAPACITY)
     {
+        __atomic_fetch_add(&Dropped, 1U, __ATOMIC_RELAXED);
         return false;
     }
+    Struct_BB02_Sample &slot = Ring[head & Mask];
+    slot = frame;
+    slot.Seq = seq;
+    if (depth + 1U > __atomic_load_n(&High_Water, __ATOMIC_RELAXED))
+        __atomic_store_n(&High_Water, depth + 1U, __ATOMIC_RELAXED);
+    __atomic_store_n(&Head, head + 1U, __ATOMIC_RELEASE);
+    return true;
+}
+
+// 保留旧版手工提交 float 帧的入口，禁止按新类型重解释旧值。
+bool Sys_Blackbox_Push(const Struct_Sys_Blackbox_Frame *frame)
+{
+    if (!frame || !Storage_Run_Active() || frame->Channel_Mask & ~0x7ffU || frame->Flags & ~15U)
+        return false;
+    Struct_BB02_Sample out = {};
+    out.Timestamp_us = frame->Timestamp_us;
+    out.Channel_Mask = frame->Channel_Mask;
+    out.Flags = frame->Flags;
+    for (unsigned i = 0; i < SYS_BLACKBOX_CHANNEL_COUNT; ++i)
+        if ((out.Channel_Mask & (1U << i)) && ((Types >> (i * 4)) & 15U) != 8)
+            return false;
+    memcpy(out.Raw_Data, frame->Values, sizeof(frame->Values));
+    return Blackbox_Push_Sample(out);
+}
+
+void Sys_Blackbox_Get_Stats(Struct_Sys_Blackbox_Stats *out)
+{
+    if (!out)
+        return;
+    out->Pushed_Count = __atomic_load_n(&Head, __ATOMIC_ACQUIRE);
+    out->Flushed_Count = __atomic_load_n(&Flushed, __ATOMIC_RELAXED);
+    out->Dropped_Count = __atomic_load_n(&Dropped, __ATOMIC_RELAXED);
+    out->Ring_High_Water = __atomic_load_n(&High_Water, __ATOMIC_RELAXED);
+    out->TSDB_Used_Bytes = __atomic_load_n(&Used, __ATOMIC_RELAXED);
+    out->Frozen = Sys_Blackbox_Is_Frozen();
+    out->Enabled = Sys_Blackbox_Is_Enabled();
+    out->Protected = Sys_Blackbox_Is_Protected();
+    out->Hold_Error = Sys_Recording_Status().Error;
+}
+
+static void Update_Usage()
+{
+    const uint32_t size = TS.parent.max_size;
+    const uint32_t full = (TS.cur_sec.addr + size - TS.parent.oldest_addr) % size;
+    const uint32_t current =
+        TS.cur_sec.status == FDB_SECTOR_STORE_EMPTY ? 0U : TS.parent.sec_size - (uint32_t) TS.cur_sec.remain;
+    __atomic_store_n(&Used, full + current, __ATOMIC_RELAXED);
+}
+
+static fdb_time_t Clock()
+{
+    return (fdb_time_t) SYS_Timestamp_Get_Microsecond();
+}
+
+static bool Mount_TS(const char *part, bool protect)
+{
+    memset(&TS, 0, sizeof TS);
+    fdb_tsdb_control(&TS, FDB_TSDB_CTRL_SET_NOT_FORMAT, &protect);
+    return fdb_tsdb_init(&TS, "blackbox", part, Clock, BB02_BLOCK_LIMIT, nullptr) == FDB_NO_ERR && Storage_IO_Ok();
+}
+
+// 第一次使用时，旧单区 TSDB 内的物理索引不能直接用于 A/B 分区。
+// 仅回收本次选中的区，空白扇区不需要再擦一次。
+static bool Prepare_New_Bank(const char *name)
+{
+    const struct fal_partition *part = fal_partition_find(name);
+    if (!part)
+        return false;
+    for (uint32_t addr = 0; addr < part->len; addr += sizeof Buffer)
+    {
+        if (fal_partition_read(part, addr, Buffer, sizeof Buffer) != sizeof Buffer)
+            return false;
+        for (uint8_t byte : Buffer)
+        {
+            if (byte == 0xffU)
+                continue;
+            if (fal_partition_erase(part, addr, FAL_SECTOR_SIZE) != FAL_SECTOR_SIZE)
+                return false;
+            break;
+        }
+    }
+    return true;
+}
+
+bool Blackbox_Mount_Locked()
+{
+    Writable = false;
+    Sys_Blackbox_Set_Frozen(false);
+    Head = Tail = Dropped = Flushed = High_Water = Used = 0;
+    Next_Seq = 1U;
+    Types = 0;
+    Snapshot_Reset_History();
+    return true;
+}
+
+bool Blackbox_Start_Locked(const Struct_Run_Meta &meta)
+{
+    const char *name = meta.Bank ? "wave_b" : "wave_a";
+    if (meta.Run_Id <= 2U)
+    {
+        if (!Prepare_New_Bank(name))
+            return false;
+        Storage_Skip_Blank_Erase(true);
+        const bool ok = Mount_TS(name, false);
+        Storage_Skip_Blank_Erase(false);
+        if (!ok)
+            return false;
+    }
+    else if (!Mount_TS(name, true))
+        return false;
+    if (TS.cur_sec.addr >= TS.parent.max_size)
+        return false;
+    Types = 0;
+    for (unsigned i = 0; i < BB02_CHANNEL_COUNT; ++i)
+        Types |= (uint64_t) meta.Channel[i].Type << (4 * i);
+    Update_Usage();
+    Writable = true;
+    return true;
+}
+
+bool Blackbox_Pending_Through(uint64_t until)
+{
+    const uint32_t tail = __atomic_load_n(&Tail, __ATOMIC_RELAXED);
+    return tail != __atomic_load_n(&Head, __ATOMIC_ACQUIRE) && Ring[tail & Mask].Timestamp_us <= until;
+}
+
+bool Blackbox_Flush_Locked()
+{
+    const uint32_t tail = __atomic_load_n(&Tail, __ATOMIC_RELAXED);
+    uint32_t count = __atomic_load_n(&Head, __ATOMIC_ACQUIRE) - tail;
+    if (!Writable || !count || Sys_Blackbox_Is_Frozen())
+        return false;
+    const uint32_t index = tail & Mask;
+    const uint64_t now = SYS_Timestamp_Get_Microsecond();
+    const uint64_t first = Ring[index].Timestamp_us;
+    // 最迟在首帧 40 ms 后提交。急停取证、停录和积压时立即处理。
+    if (count < 40 && Sys_Blackbox_Is_Enabled() && !Snapshot_Force_Flush(first, now) && now >= first &&
+        now - first < 40000 && Ring[(tail + count - 1) & Mask].Timestamp_us - first < 40000)
+        return false;
+    if (count > SYS_BLACKBOX_CAPACITY - index)
+        count = SYS_BLACKBOX_CAPACITY - index;
+
+    uint32_t consumed = 0;
+    const uint32_t start = Sys_Profile_Begin();
+    const uint32_t length = BB02_Encode(Buffer, Storage_Run_Id(), Types, &Ring[index], count, &consumed);
+    struct fdb_blob blob;
+    const fdb_time_t stamp =
+        TS.last_time < INT64_MAX ? ((fdb_time_t) first > TS.last_time ? (fdb_time_t) first : TS.last_time + 1) : 0;
+    if (!length || !stamp ||
+        fdb_tsl_append_with_ts(&TS, fdb_blob_make(&blob, Buffer, length), stamp) != FDB_NO_ERR || !Storage_IO_Ok())
+    {
+        Writable = false;
+        Sys_Blackbox_Set_Frozen(true);
+        Recording_Fail();
+        return false;
+    }
+    // 当前 FlashDB 变长 blob 由扇区末尾倒排，成功提交后 empty_data 指向刚写完的块。
+    Snapshot_Append_Block(TS.cur_sec.empty_data, length, first, Ring[index + consumed - 1].Timestamp_us);
+    Update_Usage();
+    Sys_Profile_End(SYS_PROFILE_SLOT_STORAGE_FLUSH, start, consumed * (1000000U / Recording_Meta().Rate));
+    __atomic_store_n(&Tail, tail + consumed, __ATOMIC_RELEASE);
+    __atomic_store_n(&Flushed, Flushed + consumed, __ATOMIC_RELAXED);
+    return true;
+}
+
+bool Blackbox_Clear_Locked()
+{
+    if (!Storage_Run_Active() || Snapshot_Is_Busy() || !TS.parent.init_ok)
+        return false;
+    Sys_Blackbox_Set_Frozen(true);
+    Writable = false;
+    fdb_tsl_clean(&TS);
+    if (!Storage_IO_Ok())
+    {
+        Recording_Fail();
+        return false;
+    }
+    __atomic_store_n(&Tail, __atomic_load_n(&Head, __ATOMIC_ACQUIRE), __ATOMIC_RELEASE);
+    Update_Usage();
+    Snapshot_Reset_History();
+    Writable = true;
+    Recording_Reset_Error();
+    Sys_Blackbox_Set_Frozen(false);
+    return true;
+}
+
+bool Sys_Blackbox_Clear()
+{
+    if (!Storage_Try_Lock())
+        return false;
     const bool ok = Blackbox_Clear_Locked();
     Storage_Unlock();
     return ok;

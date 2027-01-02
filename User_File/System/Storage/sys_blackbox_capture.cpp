@@ -1,162 +1,260 @@
 /**
  * @file    sys_blackbox_capture.cpp
  * @author  zzm
- * @brief   用户通道发布、绑定及控制周期同步采样
+ * @brief   1 kHz 同步采样与通道注册管理（单次运行内数据类型与分频固定）
  */
 
 #include "sys_blackbox.h"
+#include "bb02.h"
+#include "storage_internal.h"
 #include "sys_critical.h"
 #include "sys_safety.h"
 #include <math.h>
+#include <string.h>
 
-static bool Frozen, Enabled;
 Class_Sys_Blackbox SYS_Blackbox;
-static constexpr uint32_t First_User = 2U;
-static constexpr uint32_t Channel_Count = SYS_BLACKBOX_CHANNEL_COUNT;
-static const volatile float *Sources[Channel_Count - First_User];
-static float Pending[Channel_Count - First_User];
+static bool Frozen, Enabled, Locked;
+static uint32_t Rate = 500, Tick;
+static bool Was_Active;
 static uint16_t Pending_Mask;
 
-bool Sys_Blackbox_Is_Enabled(void)
+struct Channel
+{
+    const volatile void *Source;
+    Struct_BB02_Channel Meta;
+    uint16_t Divider, Wait;
+    float Pending;
+};
+static Channel Channels[BB02_CHANNEL_COUNT];
+
+bool Sys_Blackbox_Is_Enabled()
 {
     return __atomic_load_n(&Enabled, __ATOMIC_ACQUIRE);
+}
+bool Sys_Blackbox_Is_Frozen()
+{
+    return __atomic_load_n(&Frozen, __ATOMIC_ACQUIRE);
 }
 
 static bool Recording()
 {
-    return Sys_Blackbox_Is_Enabled() && !Sys_Blackbox_Is_Frozen() && !Sys_Safety_Is_Exporting();
+    return Storage_Run_Active() && Sys_Blackbox_Is_Enabled() && !Sys_Blackbox_Is_Frozen() &&
+           !Sys_Safety_Is_Exporting();
 }
 
-bool Sys_Blackbox_Set_Value(uint32_t channel, float value)
+bool Sys_Blackbox_Set_Value(uint32_t ch, float value)
 {
-    if (channel < First_User || channel >= Channel_Count)
-    {
+    if (ch < 2 || ch >= BB02_CHANNEL_COUNT)
         return false;
-    }
-    const uint32_t index = channel - First_User;
-    const uint32_t mask = SYS_Enter_Critical();
-    const bool accepted = Sources[index] == nullptr && Recording();
-    if (accepted)
+    const uint32_t key = SYS_Enter_Critical();
+    Channel &c = Channels[ch];
+    const bool ok = Recording() && !c.Source && c.Meta.Type == 8;
+    if (ok)
     {
-        Pending[index] = value;
-        Pending_Mask |= (uint16_t) (1U << channel);
+        c.Pending = value;
+        Pending_Mask |= 1U << ch;
     }
-    SYS_Exit_Critical(mask);
-    return accepted;
+    SYS_Exit_Critical(key);
+    return ok;
 }
 
-bool Class_Sys_Blackbox::Register(uint32_t channel, const volatile float *source)
+bool Class_Sys_Blackbox::Set_Sample_Rate(uint32_t hz)
 {
-    if (channel < First_User || channel >= Channel_Count || source == nullptr)
-    {
+    if (!hz || hz > 1000 || 1000 % hz)
         return false;
-    }
-    const uint32_t index = channel - First_User;
-    const uint32_t mask = SYS_Enter_Critical();
-    const bool available = Sources[index] == nullptr && (Pending_Mask & (1U << channel)) == 0U;
-    if (available)
+    const uint32_t key = SYS_Enter_Critical();
+    bool ok = !Locked;
+    for (unsigned i = 2; ok && i < BB02_CHANNEL_COUNT; ++i)
     {
-        Sources[index] = source;
+        const Channel &c = Channels[i];
+        if (c.Source && !(c.Meta.Flags & 2U) && hz % c.Meta.Rate_Hz)
+            ok = false;
     }
-    SYS_Exit_Critical(mask);
-    return available;
+    if (ok)
+        Rate = hz;
+    SYS_Exit_Critical(key);
+    return ok;
 }
 
-bool Class_Sys_Blackbox::Unregister(uint32_t channel)
+bool Class_Sys_Blackbox::Bind(uint32_t ch, const volatile void *source, uint8_t type, uint32_t hz, const char *name,
+                              const char *unit, float scale)
 {
-    if (channel < First_User || channel >= Channel_Count)
-    {
+    Struct_BB02_Channel meta = {};
+    if (ch < 2 || ch >= BB02_CHANNEL_COUNT || !source || (uintptr_t) source % BB02_Width(type) || !name || !unit ||
+        !isfinite(scale) || scale == 0 || hz > 1000 || strnlen(name, sizeof(meta.Name)) >= sizeof(meta.Name) ||
+        strnlen(unit, sizeof(meta.Unit)) >= sizeof(meta.Unit))
         return false;
+    strcpy(meta.Name, name);
+    strcpy(meta.Unit, unit);
+    meta.Type = type;
+    meta.Scale = scale;
+    meta.Flags = hz ? 1U : 3U;
+    const uint32_t key = SYS_Enter_Critical();
+    Channel &c = Channels[ch];
+    meta.Rate_Hz = hz ? hz : Rate;
+    // 运行中仅允许绑定已经声明的类型及频率，避免一列数据改变含义。
+    const bool ok = !c.Source && !(Pending_Mask & (1U << ch)) && Rate % meta.Rate_Hz == 0 &&
+                    (!Locked || (type == c.Meta.Type && meta.Rate_Hz == c.Meta.Rate_Hz && scale == c.Meta.Scale &&
+                                 !memcmp(meta.Name, c.Meta.Name, sizeof meta.Name) &&
+                                 !memcmp(meta.Unit, c.Meta.Unit, sizeof meta.Unit)));
+    if (ok)
+    {
+        c.Source = source;
+        if (!Locked)
+            c.Meta = meta;
     }
-    const uint32_t index = channel - First_User;
-    const uint32_t mask = SYS_Enter_Critical();
-    const bool bound = Sources[index] != nullptr;
-    Sources[index] = nullptr;
-    SYS_Exit_Critical(mask);
+    SYS_Exit_Critical(key);
+    return ok;
+}
+
+bool Class_Sys_Blackbox::Unregister(uint32_t ch)
+{
+    if (ch < 2 || ch >= BB02_CHANNEL_COUNT)
+        return false;
+    const uint32_t key = SYS_Enter_Critical();
+    const bool bound = Channels[ch].Source != nullptr;
+    Channels[ch].Source = nullptr;
+    if (!Locked)
+        Channels[ch].Meta = {};
+    SYS_Exit_Critical(key);
     return bound;
 }
 
-void Class_Sys_Blackbox::Sample_1kHz(uint64_t now_us, bool safe, float voltage_v,
-                                     bool sysid_active, float sysid_out)
+void Blackbox_End_Capture()
 {
-    // 常规隔拍采样。激励首拍强制采样并重排相位。
-    static bool sample, was_active;
-    sample = !sample || (sysid_active && !was_active);
-    was_active = sysid_active;
-    if (!Recording())
+    const uint32_t key = SYS_Enter_Critical();
+    Locked = false;
+    Pending_Mask = 0;
+    SYS_Exit_Critical(key);
+}
+
+void Blackbox_Begin_Capture(Struct_Run_Meta &meta)
+{
+    const uint32_t key = SYS_Enter_Critical();
+    Locked = true;
+    SYS_Exit_Critical(key);
+    Tick = 0;
+    Was_Active = false;
+    meta.Rate = Rate;
+    for (unsigned i = 0; i < BB02_CHANNEL_COUNT; ++i)
     {
         const uint32_t mask = SYS_Enter_Critical();
-        Pending_Mask = 0U;
+        Channel &c = Channels[i];
+        if (!i)
+            c.Meta = {(uint16_t) (Rate % 20 == 0 ? 20U : Rate), 8, 1, 1, "voltage", "V"};
+        else if (i == 1)
+            c.Meta = {(uint16_t) Rate, 8, 3, 1, "excitation", ""};
+        else if (!c.Source)
+            c.Meta = {(uint16_t) Rate, 8, 2, 1, "", ""};
+        if (c.Meta.Flags & 2U)
+            c.Meta.Rate_Hz = Rate;
+        c.Divider = Rate / c.Meta.Rate_Hz;
+        c.Wait = 0;
+        meta.Channel[i] = c.Meta;
         SYS_Exit_Critical(mask);
+    }
+}
+
+static uint32_t Bits(float f)
+{
+    uint32_t bits;
+    memcpy(&bits, &f, sizeof(bits));
+    return bits;
+}
+
+static uint32_t Read(const Channel &c)
+{
+    switch (c.Meta.Type)
+    {
+    case 1:
+        return *(const volatile bool *) c.Source;
+    case 2:
+        return (uint8_t) *(const volatile int8_t *) c.Source;
+    case 3:
+        return *(const volatile uint8_t *) c.Source;
+    case 4:
+        return (uint16_t) *(const volatile int16_t *) c.Source;
+    case 5:
+        return *(const volatile uint16_t *) c.Source;
+    case 6:
+        return (uint32_t) *(const volatile int32_t *) c.Source;
+    case 7:
+        return *(const volatile uint32_t *) c.Source;
+    default:
+        return Bits(*(const volatile float *) c.Source);
+    }
+}
+
+void Class_Sys_Blackbox::Sample_1kHz(uint64_t now_us, bool safe, float voltage, bool active, float excitation)
+{
+    if (!Recording())
+    {
+        Pending_Mask = 0;
         return;
     }
-    if (!sample)
+    // 辨识激励首拍强制对齐采样，其余周期按全局采样率整数分频。
+    const bool force = active && !Was_Active;
+    Was_Active = active;
+    if (Tick && !force)
     {
+        --Tick;
         return;
     }
-
-    Struct_Sys_Blackbox_Frame frame = {};
-    frame.Timestamp_us = now_us;
-    frame.Flags = safe ? (uint16_t) SYS_BLACKBOX_SAFE : 0U;
-    frame.Channel_Mask = 1U;
-    frame.Values[0] = voltage_v;
-    if (sysid_active)
+    Tick = 1000U / Rate - 1U;
+    Struct_BB02_Sample sample = {};
+    sample.Timestamp_us = now_us;
+    sample.Flags = (safe ? SYS_BLACKBOX_SAFE : 0) | (active ? SYS_BLACKBOX_SYSID_ACTIVE : 0);
+    for (unsigned i = 0; i < BB02_CHANNEL_COUNT; ++i)
     {
-        frame.Flags |= SYS_BLACKBOX_SYSID_ACTIVE;
-        frame.Channel_Mask |= 1U << 1;
-        frame.Values[1] = sysid_out;
-    }
-
-    // 在同一短临界区内读完绑定源并取走本批临时值，提交环形队列时已恢复中断。
-    const uint32_t mask = SYS_Enter_Critical();
-    for (uint32_t ch = First_User; ch < Channel_Count; ++ch)
-    {
-        const uint32_t index = ch - First_User;
-        const volatile float *source = Sources[index];
-        if (source != nullptr || (Pending_Mask & (1U << ch)) != 0U)
+        Channel &c = Channels[i];
+        if (c.Wait)
         {
-            frame.Values[ch] = source != nullptr ? *source : Pending[index];
-            frame.Channel_Mask |= (uint16_t) (1U << ch);
+            --c.Wait;
+            continue;
         }
-    }
-    Pending_Mask = 0U;
-    SYS_Exit_Critical(mask);
-
-    // 解析器跳过含非有限值的整帧。只标记异常通道无效，保留同拍其他诊断数据。
-    for (uint32_t ch = 0; ch < Channel_Count; ++ch)
-    {
-        if (!isfinite(frame.Values[ch]))
+        c.Wait = c.Divider - 1U;
+        uint32_t value;
+        if (i == 0)
+            value = Bits(voltage);
+        else if (i == 1)
         {
-            frame.Values[ch] = 0.0f;
-            frame.Channel_Mask &= (uint16_t) ~(1U << ch);
+            if (!active)
+                continue;
+            value = Bits(excitation);
         }
+        else
+        {
+            const uint32_t key = SYS_Enter_Critical();
+            const bool valid = c.Source || (Pending_Mask & (1U << i));
+            value = c.Source ? Read(c) : Bits(c.Pending);
+            Pending_Mask &= ~(1U << i);
+            SYS_Exit_Critical(key);
+            if (!valid)
+                continue;
+        }
+        // IEEE 754 binary32 指数全 1（NaN/Inf）不写入，对应通道掩码位留空。
+        if (c.Meta.Type == 8 && (value & 0x7f800000U) == 0x7f800000U)
+            continue;
+        sample.Channel_Mask |= 1U << i;
+        sample.Raw_Data[i] = value;
     }
-    Sys_Blackbox_Push(&frame);
+    Blackbox_Push_Sample(sample);
 }
 
 void Sys_Blackbox_Set_Enabled(bool enabled)
 {
-    const uint32_t mask = SYS_Enter_Critical();
+    const uint32_t key = SYS_Enter_Critical();
     if (!enabled)
-    {
-        Pending_Mask = 0U;
-    }
+        Pending_Mask = 0;
     __atomic_store_n(&Enabled, enabled, __ATOMIC_RELEASE);
-    SYS_Exit_Critical(mask);
+    SYS_Exit_Critical(key);
 }
 
 void Sys_Blackbox_Set_Frozen(bool frozen)
 {
-    const uint32_t mask = SYS_Enter_Critical();
+    const uint32_t key = SYS_Enter_Critical();
     if (frozen)
-    {
-        Pending_Mask = 0U;
-    }
+        Pending_Mask = 0;
     __atomic_store_n(&Frozen, frozen, __ATOMIC_RELEASE);
-    SYS_Exit_Critical(mask);
-}
-
-bool Sys_Blackbox_Is_Frozen(void)
-{
-    return __atomic_load_n(&Frozen, __ATOMIC_ACQUIRE);
+    SYS_Exit_Critical(key);
 }
