@@ -15,4 +15,7 @@ void SYS_Exit_Critical(uint32_t saved);
 #ifdef __cplusplus
 }
 #endif
+
+#include "../../../../User_File/System/Critical/sys_atomic_copy.h"
+
 #endif

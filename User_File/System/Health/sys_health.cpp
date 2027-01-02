@@ -370,19 +370,16 @@ static void Health_Update_Devices(void)
 
     for (uint32_t i = 0; i < SYS_HEALTH_MAX_DEVICES; i++)
     {
-        const uint32_t primask = SYS_Enter_Critical();
-        const Sys_Health_Device_Probe_t probe = Health_Device_Probes[i].Probe;
-        void *const context = Health_Device_Probes[i].Context;
-        SYS_Exit_Critical(primask);
-
-        if (probe == nullptr)
+        // 探针和上下文必须来自同一次注册。离开临界区后再执行回调。
+        const auto entry = SYS_Atomic_Copy(Health_Device_Probes[i]);
+        if (entry.Probe == nullptr)
         {
             Health_Devices[i] = {};
             continue;
         }
 
         Struct_Sys_Health_Device_Sample sample = {};
-        if (probe(context, &sample))
+        if (entry.Probe(entry.Context, &sample))
         {
             Health_Add_Device((uint8_t) i, &sample);
         }
@@ -489,9 +486,8 @@ bool Sys_Health_GetSnapshot(Struct_Sys_Health *snapshot)
     {
         return false;
     }
-    const uint32_t primask = SYS_Enter_Critical();
-    memcpy(snapshot, (const void *) &SYS_Health, sizeof(*snapshot));
-    SYS_Exit_Critical(primask);
+    // 大快照直接写入调用方缓冲区，保留发布序号和 ABI 校验。
+    SYS_Atomic_Copy_Bytes(snapshot, (const void *) &SYS_Health, sizeof(*snapshot));
     return snapshot->ABI_Version == SYS_HEALTH_ABI_VERSION && snapshot->ABI_Size == sizeof(*snapshot) &&
            snapshot->Sequence == snapshot->Sequence_End && (snapshot->Sequence & 1U) == 0U;
 }

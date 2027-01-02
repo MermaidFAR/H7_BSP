@@ -28,4 +28,6 @@ static inline void SYS_Exit_Critical(uint32_t primask)
     __set_PRIMASK(primask);
 }
 
+#include "sys_atomic_copy.h"
+
 #endif

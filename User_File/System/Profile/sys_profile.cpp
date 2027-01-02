@@ -74,9 +74,7 @@ bool Sys_Profile_Get_Stat(Enum_Sys_Profile_Slot slot, Struct_Sys_Profile_Stat *o
     {
         return false;
     }
-    const uint32_t primask = SYS_Enter_Critical();
-    *out = Profile_Stats[slot];
-    SYS_Exit_Critical(primask);
+    *out = SYS_Atomic_Copy(Profile_Stats[slot]);
     return true;
 }
 
@@ -84,9 +82,7 @@ void Sys_Profile_Get_All(Struct_Sys_Profile_Stat out[SYS_PROFILE_MAX_SLOTS])
 {
     if (out != nullptr)
     {
-        const uint32_t primask = SYS_Enter_Critical();
-        memcpy(out, Profile_Stats, sizeof(Profile_Stats));
-        SYS_Exit_Critical(primask);
+        SYS_Atomic_Copy_Bytes(out, Profile_Stats, sizeof(Profile_Stats));
     }
 }
 

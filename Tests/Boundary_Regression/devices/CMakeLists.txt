@@ -33,3 +33,12 @@ target_include_directories(dob_adrc_eso_boundary PRIVATE
     ${PROJECT_STUBS}
     ${ALGORITHM}/Basic ${ALGORITHM}/DOB ${ALGORITHM}/ADRC ${ALGORITHM}/ESO)
 add_test(NAME dob_adrc_eso_boundary COMMAND dob_adrc_eso_boundary)
+
+# Exercise the production PRIMASK wrappers with immediate preemption on release.
+add_executable(atomic_snapshot atomic_snapshot.cpp atomic_snapshot_c.c)
+target_include_directories(atomic_snapshot PRIVATE
+    ${BSP_ROOT}/User_File/System/Critical ${BSP_ROOT}/Tests/System_HIL_Bench/stubs)
+target_include_directories(atomic_snapshot SYSTEM PRIVATE ${BSP_ROOT}/Drivers/CMSIS/Core/Include)
+target_compile_definitions(atomic_snapshot PRIVATE __PROGRAM_START=main)
+target_compile_options(atomic_snapshot PRIVATE -UNDEBUG)
+add_test(NAME atomic_snapshot_restore_and_preemption COMMAND atomic_snapshot)

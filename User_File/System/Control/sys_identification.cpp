@@ -53,10 +53,7 @@ void Class_Sys_Identification::Stop()
 
 Struct_SysID_Status Class_Sys_Identification::Get_Status() const
 {
-    const uint32_t mask = SYS_Enter_Critical();
-    const Struct_SysID_Status status = Status;
-    SYS_Exit_Critical(mask);
-    return status;
+    return SYS_Atomic_Copy(Status);
 }
 
 Struct_SysID_Status Class_Sys_Identification::Step_1kHz(bool safe)

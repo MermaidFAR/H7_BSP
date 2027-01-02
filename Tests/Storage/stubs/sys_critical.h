@@ -10,3 +10,5 @@ static inline uint32_t SYS_Enter_Critical()
 static inline void SYS_Exit_Critical(uint32_t)
 {
 }
+
+#include "../../../User_File/System/Critical/sys_atomic_copy.h"

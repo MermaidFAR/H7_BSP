@@ -341,10 +341,7 @@ void Class_DJIMotor::Set_Outer_Loop(Enum_DJIMotor_Loop loop)
 /** @brief 在临界区内读取 64 位时间戳，防止 32 位 MCU 读取一半时被接收中断更新。 */
 uint64_t Class_DJIMotor::Get_Last_Feedback_Timestamp_Us() const
 {
-    uint32_t interrupt_state = SYS_Enter_Critical();
-    uint64_t timestamp_us = last_feedback_timestamp_us;
-    SYS_Exit_Critical(interrupt_state);
-    return timestamp_us;
+    return SYS_Atomic_Copy(last_feedback_timestamp_us);
 }
 
 /**

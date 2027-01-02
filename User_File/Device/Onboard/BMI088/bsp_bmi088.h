@@ -13,7 +13,7 @@
 #include "Gyro/bsp_bmi088_gyro.h"
 #include "alg_filter_vqf.h"
 #include "alg_quaternion.h"
-#include "sys_critical.h"
+#include "bsp_bmi088_snapshot.h"
 
 extern "C"
 {
@@ -175,9 +175,6 @@ class Class_BMI088
     inline float Get_VQF_Accel_Correction_Rate() const;
 
   protected:
-    template <typename Data_Type>
-    inline Data_Type Get_Atomic_Copy(const Data_Type &source) const;
-
     Struct_SPI_Manage_Object *SPI_Manage_Object = nullptr;
 
     static constexpr uint32_t TRANSFERING_TIMEOUT = 1000U;
@@ -275,28 +272,19 @@ extern Class_BMI088 BSP_BMI088;
 
 /* Exported functions --------------------------------------------------------*/
 
-template <typename Data_Type>
-inline Data_Type Class_BMI088::Get_Atomic_Copy(const Data_Type &source) const
-{
-    const uint32_t primask = SYS_Enter_Critical();
-    const Data_Type data = source;
-    SYS_Exit_Critical(primask);
-    return data;
-}
-
 inline Class_Matrix_f32<3, 1> Class_BMI088::Get_Original_Accel() const
 {
-    return Get_Atomic_Copy(Vector_Original_Accel);
+    return BMI088_Copy_Components(Vector_Original_Accel);
 }
 
 inline Class_Matrix_f32<3, 1> Class_BMI088::Get_Original_Gyro() const
 {
-    return Get_Atomic_Copy(Vector_Original_Gyro);
+    return BMI088_Copy_Components(Vector_Original_Gyro);
 }
 
 inline Class_Matrix_f32<3, 1> Class_BMI088::Get_Fixed_Corrected_Gyro() const
 {
-    return Get_Atomic_Copy(Vector_Fixed_Corrected_Gyro);
+    return BMI088_Copy_Components(Vector_Fixed_Corrected_Gyro);
 }
 
 inline Class_Matrix_f32<3, 1> Class_BMI088::Get_Fixed_Gyro_Offset() const
@@ -316,42 +304,42 @@ inline Class_Matrix_f32<3, 3> Class_BMI088::Get_Mount_Rotation() const
 
 inline Class_Matrix_f32<3, 1> Class_BMI088::Get_Euler_Angle() const
 {
-    return Get_Atomic_Copy(Vector_Euler_Angle);
+    return BMI088_Copy_Components(Vector_Euler_Angle);
 }
 
 inline Class_Matrix_f32<3, 3> Class_BMI088::Get_Rotation_Matrix() const
 {
-    return Get_Atomic_Copy(Matrix_Rotation);
+    return BMI088_Copy_Components(Matrix_Rotation);
 }
 
 inline Class_Matrix_f32<4, 1> Class_BMI088::Get_Axis_Angle() const
 {
-    return Get_Atomic_Copy(Vector_Axis_Angle);
+    return BMI088_Copy_Components(Vector_Axis_Angle);
 }
 
 inline Class_Quaternion_f32 Class_BMI088::Get_Quaternion() const
 {
-    return Get_Atomic_Copy(Quarternion);
+    return BMI088_Copy_Components(Quarternion);
 }
 
 inline Class_Matrix_f32<3, 1> Class_BMI088::Get_Accel_Body() const
 {
-    return Get_Atomic_Copy(Vector_Accel_Body);
+    return BMI088_Copy_Components(Vector_Accel_Body);
 }
 
 inline Class_Matrix_f32<3, 1> Class_BMI088::Get_Gyro_Body() const
 {
-    return Get_Atomic_Copy(Vector_Gyro_Body);
+    return BMI088_Copy_Components(Vector_Gyro_Body);
 }
 
 inline Class_Matrix_f32<3, 1> Class_BMI088::Get_Accel() const
 {
-    return Get_Atomic_Copy(Vector_Accel);
+    return BMI088_Copy_Components(Vector_Accel);
 }
 
 inline Class_Matrix_f32<3, 1> Class_BMI088::Get_Gyro() const
 {
-    return Get_Atomic_Copy(Vector_Gyro);
+    return BMI088_Copy_Components(Vector_Gyro);
 }
 
 inline float Class_BMI088::Get_Accel_Norm() const
@@ -421,12 +409,12 @@ inline float Class_BMI088::Get_D_T() const
 
 inline uint64_t Class_BMI088::Get_Last_Sample_Timestamp_Us() const
 {
-    return Get_Atomic_Copy(VQF_Pre_Timestamp);
+    return SYS_Atomic_Copy(VQF_Pre_Timestamp);
 }
 
 inline uint64_t Class_BMI088::Get_Calculating_Time() const
 {
-    return Get_Atomic_Copy(Calculating_Time);
+    return SYS_Atomic_Copy(Calculating_Time);
 }
 
 inline uint32_t Class_BMI088::Get_VQF_Reset_Counter() const

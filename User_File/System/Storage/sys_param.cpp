@@ -125,9 +125,7 @@ static void Copy_Value(void *dst, const void *src, uint16_t size)
 {
     if (size == 4U)
     {
-        const uint32_t mask = SYS_Enter_Critical();
-        memcpy(dst, src, 4U);
-        SYS_Exit_Critical(mask);
+        SYS_Atomic_Copy_Bytes(dst, src, 4U);
     }
     else
     {

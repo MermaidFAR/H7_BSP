@@ -134,10 +134,7 @@ extern Class_EricTool_UART EricTool_UART;
  */
 inline int32_t Class_EricTool_UART::Get_Variable_Index() const
 {
-    const uint32_t primask = SYS_Enter_Critical();
-    const int32_t index = Variable_Index;
-    SYS_Exit_Critical(primask);
-    return (index);
+    return SYS_Atomic_Copy(Variable_Index);
 }
 
 /**
@@ -147,10 +144,7 @@ inline int32_t Class_EricTool_UART::Get_Variable_Index() const
  */
 inline float Class_EricTool_UART::Get_Variable_Value() const
 {
-    const uint32_t primask = SYS_Enter_Critical();
-    const float value = Variable_Value;
-    SYS_Exit_Critical(primask);
-    return (value);
+    return SYS_Atomic_Copy(Variable_Value);
 }
 
 /**
@@ -185,10 +179,7 @@ inline void Class_EricTool_UART::Set_Data(int Number, ...)
  */
 inline int32_t Class_EricTool_USB::Get_Variable_Index() const
 {
-    const uint32_t primask = SYS_Enter_Critical();
-    const int32_t index = Variable_Index;
-    SYS_Exit_Critical(primask);
-    return (index);
+    return SYS_Atomic_Copy(Variable_Index);
 }
 
 /**
@@ -198,10 +189,7 @@ inline int32_t Class_EricTool_USB::Get_Variable_Index() const
  */
 inline float Class_EricTool_USB::Get_Variable_Value() const
 {
-    const uint32_t primask = SYS_Enter_Critical();
-    const float value = Variable_Value;
-    SYS_Exit_Critical(primask);
-    return (value);
+    return SYS_Atomic_Copy(Variable_Value);
 }
 
 /**

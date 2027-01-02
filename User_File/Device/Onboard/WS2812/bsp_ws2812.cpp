@@ -67,9 +67,7 @@ void Class_WS2812::Init(uint8_t red, uint8_t green, uint8_t blue)
  */
 void Class_WS2812::TIM_10ms_Write_PeriodElapsedCallback()
 {
-    const uint32_t primask = SYS_Enter_Critical();
-    const Struct_WS2812_Color color = Color;
-    SYS_Exit_Critical(primask);
+    const Struct_WS2812_Color color = SYS_Atomic_Copy(Color);
     if (Has_Written_Color &&
         color.Red == Last_Written_Color.Red &&
         color.Green == Last_Written_Color.Green &&

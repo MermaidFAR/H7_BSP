@@ -20,7 +20,7 @@
 #include "bsp_power.h"
 #include "bsp_spi.h"
 #include "stm32h7xx_hal.h"
-#include "sys_critical.h"
+#include "../bsp_bmi088_snapshot.h"
 
 /* Exported macros -----------------------------------------------------------*/
 
@@ -221,10 +221,7 @@ inline bool Class_BMI088_Accel::Get_Valid_Flag() const
  */
 inline Class_Matrix_f32<3, 1> Class_BMI088_Accel::Get_Raw_Accel() const
 {
-    const uint32_t primask = SYS_Enter_Critical();
-    const Class_Matrix_f32<3, 1> accel = Vector_Raw_Accel;
-    SYS_Exit_Critical(primask);
-    return accel;
+    return BMI088_Copy_Components(Vector_Raw_Accel);
 }
 
 /**

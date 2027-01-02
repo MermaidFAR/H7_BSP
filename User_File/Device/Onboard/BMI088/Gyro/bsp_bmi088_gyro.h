@@ -18,7 +18,7 @@
 #include "bsp_bmi088_gyro_register.h"
 #include "bsp_spi.h"
 #include "stm32h7xx_hal.h"
-#include "sys_critical.h"
+#include "../bsp_bmi088_snapshot.h"
 
 /* Exported macros -----------------------------------------------------------*/
 
@@ -249,10 +249,7 @@ inline bool Class_BMI088_Gyro::Get_Valid_Flag() const
  */
 inline Class_Matrix_f32<3, 1> Class_BMI088_Gyro::Get_Raw_Gyro() const
 {
-    const uint32_t primask = SYS_Enter_Critical();
-    const Class_Matrix_f32<3, 1> gyro = Vector_Raw_Gyro;
-    SYS_Exit_Critical(primask);
-    return gyro;
+    return BMI088_Copy_Components(Vector_Raw_Gyro);
 }
 
 inline uint16_t Class_BMI088_Gyro::Get_Queue_Depth() const
@@ -327,10 +324,7 @@ inline void Class_BMI088_Gyro::Reset_Transfer_State()
 
 inline uint64_t Class_BMI088_Gyro::Get_FIFO_Last_Interrupt_Timestamp_Us() const
 {
-    const uint32_t primask = SYS_Enter_Critical();
-    const uint64_t timestamp_us = FIFO_Last_Interrupt_Timestamp_Us;
-    SYS_Exit_Critical(primask);
-    return timestamp_us;
+    return SYS_Atomic_Copy(FIFO_Last_Interrupt_Timestamp_Us);
 }
 
 #endif

@@ -138,9 +138,7 @@ inline void Class_WS2812::Set_Blue(uint8_t blue)
 inline void Class_WS2812::Set_RGB(uint8_t red, uint8_t green, uint8_t blue)
 {
     const Struct_WS2812_Color next_color = {red, green, blue};
-    const uint32_t primask = SYS_Enter_Critical();
-    Color = next_color;
-    SYS_Exit_Critical(primask);
+    SYS_Atomic_Copy_Bytes(&Color, &next_color, sizeof(Color));
 }
 
 /**

@@ -91,9 +91,7 @@ void Publish(unsigned sector, const Header &h, const Footer &f)
     info.Bytes = f.Bytes;
     info.Partial = f.Partial || !f.Blocks;
     memcpy(info.Reason, h.Reason, 32);
-    const uint32_t key = SYS_Enter_Critical();
-    Directory[sector] = info;
-    SYS_Exit_Critical(key);
+    SYS_Atomic_Copy_Bytes(&Directory[sector], &info, sizeof(info));
 }
 
 bool Trigger(const char *reason, uint64_t now)
@@ -270,9 +268,7 @@ bool Sys_Snapshot_Get(uint32_t index, Struct_Snapshot_Info *out)
         const auto &item = Directory[(start + Sectors - n) % Sectors];
         if (!item.Id || index--)
             continue;
-        const uint32_t key = SYS_Enter_Critical();
-        *out = item;
-        SYS_Exit_Critical(key);
+        SYS_Atomic_Copy_Bytes(out, &item, sizeof(item));
         return out->Id != 0;
     }
     return false;
