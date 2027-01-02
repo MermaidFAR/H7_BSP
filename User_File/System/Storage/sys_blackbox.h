@@ -23,7 +23,6 @@ extern "C"
 
 #include "sys_recording.h"
 #include <stddef.h>
-#include <type_traits>
 
 class Class_Sys_Blackbox
 {
@@ -61,19 +60,9 @@ class Class_Sys_Blackbox
     bool Register(uint32_t channel, const volatile T *source, uint32_t hz = 0, const char *name = "",
                   const char *unit = "", float scale = 1.0f)
     {
-        constexpr uint8_t type = std::is_same<T, bool>::value       ? 1
-                                 : std::is_same<T, int8_t>::value   ? 2
-                                 : std::is_same<T, uint8_t>::value  ? 3
-                                 : std::is_same<T, int16_t>::value  ? 4
-                                 : std::is_same<T, uint16_t>::value ? 5
-                                 : std::is_same<T, int32_t>::value  ? 6
-                                 : std::is_same<T, uint32_t>::value ? 7
-                                 : std::is_same<T, float>::value    ? 8
-                                                                    : 0;
-        static_assert(type != 0, "BB02 requires bool, fixed-width 8/16/32-bit integer or float");
-        return Bind(channel, source, type, hz, name, unit, scale);
+        return Bind(channel, source, Get_Type(source), hz, name, unit, scale);
     }
-    bool Register(uint32_t, decltype(nullptr)) { return false; }
+    bool Register(uint32_t, nullptr_t) { return false; }
 
     /** @brief 释放变量前先解绑。配置锁定前解绑会清除通道描述，锁定后保留。
      *  @note 锁定后重新绑定时，类型、实际频率、比例、名称和单位都须与原描述一致。
@@ -81,7 +70,17 @@ class Class_Sys_Blackbox
     bool Unregister(uint32_t channel);
 
   private:
-    bool Bind(uint32_t channel, const volatile void *source, uint8_t type, uint32_t hz, const char *name,
+    // 仅按指针类型选择重载，不读取变量。不支持的类型在编译时拒绝。
+    static Enum_BB02_Type Get_Type(const volatile bool *)     { return BB02_TYPE_BOOL; }
+    static Enum_BB02_Type Get_Type(const volatile int8_t *)   { return BB02_TYPE_INT8; }
+    static Enum_BB02_Type Get_Type(const volatile uint8_t *)  { return BB02_TYPE_UINT8; }
+    static Enum_BB02_Type Get_Type(const volatile int16_t *)  { return BB02_TYPE_INT16; }
+    static Enum_BB02_Type Get_Type(const volatile uint16_t *) { return BB02_TYPE_UINT16; }
+    static Enum_BB02_Type Get_Type(const volatile int32_t *)  { return BB02_TYPE_INT32; }
+    static Enum_BB02_Type Get_Type(const volatile uint32_t *) { return BB02_TYPE_UINT32; }
+    static Enum_BB02_Type Get_Type(const volatile float *)    { return BB02_TYPE_FLOAT32; }
+
+    bool Bind(uint32_t channel, const volatile void *source, Enum_BB02_Type type, uint32_t hz, const char *name,
               const char *unit, float scale);
     friend class Class_Sys_Control;
     void Sample_1kHz(uint64_t now_us, bool safe, float voltage_v, bool sysid_active, float sysid_out);

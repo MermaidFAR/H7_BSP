@@ -48,7 +48,7 @@ bool Sys_Blackbox_Set_Value(uint32_t ch, float value)
         return false;
     const uint32_t key = SYS_Enter_Critical();
     Channel &c = Channels[ch];
-    const bool ok = Recording() && !c.Source && c.Meta.Type == 8;
+    const bool ok = Recording() && !c.Source && c.Meta.Type == BB02_TYPE_FLOAT32;
     if (ok)
     {
         c.Pending = value;
@@ -76,11 +76,12 @@ bool Class_Sys_Blackbox::Set_Sample_Rate(uint32_t hz)
     return ok;
 }
 
-bool Class_Sys_Blackbox::Bind(uint32_t ch, const volatile void *source, uint8_t type, uint32_t hz, const char *name,
-                              const char *unit, float scale)
+bool Class_Sys_Blackbox::Bind(uint32_t ch, const volatile void *source, Enum_BB02_Type type, uint32_t hz,
+                              const char *name, const char *unit, float scale)
 {
     Struct_BB02_Channel meta = {};
-    if (ch < 2 || ch >= BB02_CHANNEL_COUNT || !source || (uintptr_t) source % BB02_Width(type) || !name || !unit ||
+    const uint32_t width = BB02_Width(type);
+    if (ch < 2 || ch >= BB02_CHANNEL_COUNT || !source || !width || (uintptr_t) source % width || !name || !unit ||
         !isfinite(scale) || scale == 0 || hz > 1000 || strnlen(name, sizeof(meta.Name)) >= sizeof(meta.Name) ||
         strnlen(unit, sizeof(meta.Unit)) >= sizeof(meta.Unit))
         return false;
@@ -141,11 +142,11 @@ void Blackbox_Begin_Capture(Struct_Run_Meta &meta)
         const uint32_t mask = SYS_Enter_Critical();
         Channel &c = Channels[i];
         if (!i)
-            c.Meta = {(uint16_t) (Rate % 20 == 0 ? 20U : Rate), 8, 1, 1, "voltage", "V"};
+            c.Meta = {(uint16_t) (Rate % 20 == 0 ? 20U : Rate), BB02_TYPE_FLOAT32, 1, 1, "voltage", "V"};
         else if (i == 1)
-            c.Meta = {(uint16_t) Rate, 8, 3, 1, "excitation", ""};
+            c.Meta = {(uint16_t) Rate, BB02_TYPE_FLOAT32, 3, 1, "excitation", ""};
         else if (!c.Source)
-            c.Meta = {(uint16_t) Rate, 8, 2, 1, "", ""};
+            c.Meta = {(uint16_t) Rate, BB02_TYPE_FLOAT32, 2, 1, "", ""};
         if (c.Meta.Flags & 2U)
             c.Meta.Rate_Hz = Rate;
         c.Divider = Rate / c.Meta.Rate_Hz;
@@ -166,21 +167,21 @@ static uint32_t Read(const Channel &c)
 {
     switch (c.Meta.Type)
     {
-    case 1:
+    case BB02_TYPE_BOOL:
         return *(const volatile bool *) c.Source;
-    case 2:
+    case BB02_TYPE_INT8:
         return (uint8_t) *(const volatile int8_t *) c.Source;
-    case 3:
+    case BB02_TYPE_UINT8:
         return *(const volatile uint8_t *) c.Source;
-    case 4:
+    case BB02_TYPE_INT16:
         return (uint16_t) *(const volatile int16_t *) c.Source;
-    case 5:
+    case BB02_TYPE_UINT16:
         return *(const volatile uint16_t *) c.Source;
-    case 6:
+    case BB02_TYPE_INT32:
         return (uint32_t) *(const volatile int32_t *) c.Source;
-    case 7:
+    case BB02_TYPE_UINT32:
         return *(const volatile uint32_t *) c.Source;
-    default:
+    default: // Bind 已检查类型，其余合法通道均为 BB02_TYPE_FLOAT32。
         return Bits(*(const volatile float *) c.Source);
     }
 }
@@ -233,7 +234,7 @@ void Class_Sys_Blackbox::Sample_1kHz(uint64_t now_us, bool safe, float voltage, 
                 continue;
         }
         // IEEE 754 指数全 1 对应 NaN / Inf，仅该通道的有效位保持为 0。
-        if (c.Meta.Type == 8 && (value & 0x7f800000U) == 0x7f800000U)
+        if (c.Meta.Type == BB02_TYPE_FLOAT32 && (value & 0x7f800000U) == 0x7f800000U)
             continue;
         sample.Channel_Mask |= 1U << i;
         sample.Raw_Data[i] = value;

@@ -15,6 +15,20 @@ enum Enum_Blackbox_Mode
     BLACKBOX_MANUAL
 };
 
+/** @brief BB02 通道类型码。数值写入运行目录和波形块，须与历史日志一致。 */
+enum Enum_BB02_Type : uint8_t
+{
+    BB02_TYPE_NONE = 0,
+    BB02_TYPE_BOOL = 1,
+    BB02_TYPE_INT8 = 2,
+    BB02_TYPE_UINT8 = 3,
+    BB02_TYPE_INT16 = 4,
+    BB02_TYPE_UINT16 = 5,
+    BB02_TYPE_INT32 = 6,
+    BB02_TYPE_UINT32 = 7,
+    BB02_TYPE_FLOAT32 = 8
+};
+
 /** @brief Run_Id 是最近的有效运行编号，非零时 Bank=0/1 对应 A/B。
  *  @note Active 表示本次启动已建立运行。采样还要求 Enabled、未冻结且未处于导出模式。
  */

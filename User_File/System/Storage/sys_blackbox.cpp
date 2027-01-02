@@ -74,7 +74,7 @@ bool Sys_Blackbox_Push(const Struct_Sys_Blackbox_Frame *frame)
     out.Channel_Mask = frame->Channel_Mask;
     out.Flags = frame->Flags;
     for (unsigned i = 0; i < SYS_BLACKBOX_CHANNEL_COUNT; ++i)
-        if ((out.Channel_Mask & (1U << i)) && ((Types >> (i * 4)) & 15U) != 8)
+        if ((out.Channel_Mask & (1U << i)) && ((Types >> (i * 4)) & 15U) != BB02_TYPE_FLOAT32)
             return false;
     memcpy(out.Raw_Data, frame->Values, sizeof(frame->Values));
     return Blackbox_Push_Sample(out);

@@ -495,7 +495,7 @@ static void Events()
     Command("blackbox format","[ERR] invalid");
 }
 
-static Struct_BB02_Sample Fetch(unsigned sequence)
+static Struct_BB02_Sample Fetch(unsigned sequence, uint64_t *types = nullptr)
 {
     Now+=40000;
     Flush_Storage();
@@ -507,6 +507,7 @@ static Struct_BB02_Sample Fetch(unsigned sequence)
         Struct_BB02_Block block;
         assert(i+bytes<=0x31000 && BB02_Decode(NOR+i,bytes,&block));
         if (sequence<block.First_Seq || sequence-block.First_Seq>=block.Count) continue;
+        if (types) *types = block.Types;
         unsigned offset=i+32;
         for (unsigned n=0;n<block.Count;++n)
         {
@@ -546,9 +547,11 @@ static Struct_Sys_Blackbox_Frame Recorded(unsigned sequence)
 static void Typed()
 {
     int8_t a=-1; uint8_t b=255; int16_t c=-523; uint16_t d=65535;
-    int32_t e=INT32_MIN; uint32_t f=UINT32_MAX;
-    bool g=true;
-    float h=-0.25f;
+    int32_t e=INT32_MIN; const uint32_t f=UINT32_MAX;
+    volatile bool g=true;
+    const volatile float h=-0.25f;
+    const volatile float *missing = nullptr;
+    assert(!SYS_Blackbox.Register(2, missing));
     assert(!SYS_Blackbox.Set_Sample_Rate(333) && SYS_Blackbox.Set_Sample_Rate(500));
     assert(!SYS_Blackbox.Register(2,&a,200));
     assert(!SYS_Blackbox.Register(2,&a,0,"abcdefghijklmnop"));
@@ -568,7 +571,10 @@ static void Typed()
     assert(!SYS_Blackbox.Set_Sample_Rate(1000));
     assert(!SYS_Blackbox.Register(12,&d));
     Control(21);
-    const auto first=Fetch(1);
+    // 直接对照旧版 BB02 中的 4 位类型码，避免同宽有符号和无符号类型对调后仍通过。
+    uint64_t types = 0;
+    const auto first=Fetch(1, &types);
+    assert(types == 0x8888888176543288ULL);
     assert(first.Channel_Mask==0x81fd);
     assert(first.Raw_Data[2]==255 && first.Raw_Data[3]==255 && first.Raw_Data[4]==(uint16_t)c);
     assert(first.Raw_Data[5]==65535 && first.Raw_Data[6]==0x80000000 && first.Raw_Data[7]==UINT32_MAX);

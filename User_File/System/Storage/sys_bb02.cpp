@@ -11,7 +11,8 @@
 uint32_t BB02_Width(uint32_t type)
 {
     static constexpr uint8_t width[] = {0, 1, 1, 1, 2, 2, 4, 4, 4};
-    return type <= 8 ? width[type] : 0;
+    static_assert(sizeof(width) == BB02_TYPE_FLOAT32 + 1, "BB02 width table");
+    return type <= BB02_TYPE_FLOAT32 ? width[type] : 0;
 }
 
 static uint32_t Frame_Size(uint16_t mask, uint64_t types)
@@ -100,8 +101,8 @@ bool BB02_Decode(const uint8_t *src, uint32_t length, Struct_BB02_Block *info)
     memcpy(&b.Types, src + 24, 8);
     if (!b.Run_Id || b.First_Seq > UINT32_MAX - (count - 1U))
         return false;
-    for (unsigned i = 0; i < 16; ++i)
-        if (((b.Types >> (4 * i)) & 15U) > 8)
+    for (unsigned i = 0; i < BB02_CHANNEL_COUNT; ++i)
+        if (((b.Types >> (4 * i)) & 15U) > BB02_TYPE_FLOAT32)
             return false;
     unsigned pos = 32;
     for (unsigned n = 0; n < count; ++n)
@@ -119,12 +120,12 @@ bool BB02_Decode(const uint8_t *src, uint32_t length, Struct_BB02_Block *info)
             return false;
         b.Last_us = b.First_us + delta;
         pos += 8;
-        for (unsigned i = 0; i < 16; ++i)
+        for (unsigned i = 0; i < BB02_CHANNEL_COUNT; ++i)
         {
             if (!(mask & (1U << i)))
                 continue;
             const uint32_t type = (b.Types >> (4 * i)) & 15;
-            if (type == 1 && src[pos] > 1)
+            if (type == BB02_TYPE_BOOL && src[pos] > 1)
                 return false;
             pos += BB02_Width(type);
         }
