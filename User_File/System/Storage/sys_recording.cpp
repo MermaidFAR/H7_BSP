@@ -192,7 +192,7 @@ bool Recording_Service_Locked()
     Candidate.Run_Id = Current_Run.Run_Id + 1;
     Blackbox_Begin_Capture(Candidate);
     const bool mounted = Candidate.Run_Id && Blackbox_Start_Locked(Candidate);
-    // 首次建库可能耗时。写目录前必须再次确认主电源，防止拔掉主电后还推进运行编号。
+    // 首次建库可能耗时。写目录前复核启动条件，自动启动还须确认主电源持续稳定。
     if (mounted && !Start_Allowed())
     {
         Blackbox_End_Capture();

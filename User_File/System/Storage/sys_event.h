@@ -72,6 +72,9 @@ struct Struct_Sys_Event
 };
 static_assert(sizeof(Struct_Sys_Event) == 64U, "EV02 layout");
 
+/** @brief Session、Saved、Remaining、Invalid 对应所选事件区，Pending、Dropped 来自共用写队列。
+ *  @note 文本格式错误会在入队前被拒绝，不计入 Dropped。
+ */
 struct Struct_Sys_Event_Stats
 {
     uint32_t Session;
@@ -83,7 +86,7 @@ struct Struct_Sys_Event_Stats
     bool Ready;
 };
 
-/** @brief PREVIOUS 在待机时指最近运行，活动时指上一轮。STARTUP 独立使用 session=0。 */
+/** @brief PREVIOUS 在待机时指最近运行，活动时指上一轮。尚无运行时两个视图都读取 STARTUP（session=0）。 */
 enum Enum_Event_View
 {
     SYS_EVENT_LATEST,
@@ -100,7 +103,9 @@ struct Struct_Sys_Event_Page
 };
 
 Struct_Sys_Event_Stats Sys_Event_Get_Stats(Enum_Event_View view = SYS_EVENT_LATEST);
-/** @brief 读取已校验的最近一条持久化事件。fault_only 包含设备、板载故障及用户 Error。 */
+/** @brief 读取最近一条已持久化的事件。fault_only 选取用户 Error 以及板载、必选或可选设备
+ *         进入 OFFLINE、FAULT、UNINIT 的事件，不含 Warn 和系统许可变化。
+ */
 bool Sys_Event_Get_Last(Struct_Sys_Event *out, bool fault_only = false, Enum_Event_View view = SYS_EVENT_LATEST);
 bool Sys_Event_Read_Text(const Struct_Sys_Event &event, char (&text)[33], int32_t *arg);
 

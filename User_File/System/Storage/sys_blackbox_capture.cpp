@@ -92,7 +92,7 @@ bool Class_Sys_Blackbox::Bind(uint32_t ch, const volatile void *source, uint8_t 
     const uint32_t key = SYS_Enter_Critical();
     Channel &c = Channels[ch];
     meta.Rate_Hz = hz ? hz : Rate;
-    // 运行中仅允许绑定已经声明的类型及频率，避免一列数据改变含义。
+    // 目录锁定后，重新绑定须保持类型、实际频率、比例、名称和单位一致。
     const bool ok = !c.Source && !(Pending_Mask & (1U << ch)) && Rate % meta.Rate_Hz == 0 &&
                     (!Locked || (type == c.Meta.Type && meta.Rate_Hz == c.Meta.Rate_Hz && scale == c.Meta.Scale &&
                                  !memcmp(meta.Name, c.Meta.Name, sizeof meta.Name) &&

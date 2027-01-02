@@ -225,7 +225,7 @@ bool Sys_Storage_Init(void)
     }
     Storage_Reset_IO();
     const bool mounted = Recording_Mount_Locked();
-    // 崩溃后的再次上电只读保留现场，等待用户显式开始，避免连续异常复位推进两次轮换。
+    // 归档崩溃后尝试改为手动启动，避免自动轮换。已提交的显式启动请求仍优先。
     if (pending) Sys_Blackbox_Set_Mode(BLACKBOX_MANUAL);
     __atomic_store_n(&Ready, true, __ATOMIC_RELEASE);
     return mounted;

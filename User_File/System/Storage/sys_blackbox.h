@@ -15,7 +15,7 @@ extern "C"
 {
 #endif
 
-    /** @brief C 设备驱动发布通道值，与 SYS_Blackbox.Set_Value 共用通道缓存。 */
+    /** @brief 采样期间向未绑定变量的 float 通道 CH2～15 发布临时值，与 SYS_Blackbox.Set_Value 共用缓存。 */
     bool Sys_Blackbox_Set_Value(uint32_t channel, float value);
 
 #ifdef __cplusplus
@@ -31,13 +31,15 @@ class Class_Sys_Blackbox
     /** @brief 启动请求前选择模式。自动模式要求主电源连续稳定至少 250 ms。 */
     bool Set_Mode(Enum_Blackbox_Mode mode) { return Sys_Blackbox_Set_Mode(mode); }
 
-    /** @brief 请求开始记录。重复请求不会切区，用 Sys_Recording_Status().Active 确认已开始。 */
+    /** @brief 异步请求建立运行。重复请求不会切区，冻结或关闭采样时 Active 仍可为真。 */
     bool Start_Run() { return Sys_Blackbox_Start_Run(); }
 
-    /** @brief 申请快照，原因最多 32 字节。未采集、快照繁忙或冷却中会返回 false。 */
+    /** @brief 采样期间申请快照。原因限 1～32 字节，禁止 ASCII 控制字符。
+     *  @note 同时只能处理一个快照，两次受理至少间隔 1 s。返回 true 表示已受理。
+     */
     bool Trigger(const char *reason) { return Sys_Blackbox_Trigger(reason); }
 
-    /** @brief 前后窗口各 0～10000 ms，合计 1～12000 ms。 */
+    /** @brief 快照空闲时设置前后窗口，各 0～10000 ms，合计 1～12000 ms。 */
     bool Set_Snapshot_Window(uint32_t before_ms, uint32_t after_ms)
     {
         return Sys_Blackbox_Set_Window(before_ms, after_ms);
@@ -46,7 +48,9 @@ class Class_Sys_Blackbox
     /** @brief 运行前设置频率，须整除 1000 Hz 且为每个固定通道频率的整数倍。 */
     bool Set_Sample_Rate(uint32_t hz);
 
-    /** @brief CH2～15 临时 float 值在下一有效采样拍消费。多次发布取最新值。 */
+    /** @brief 采样期间仅接受 CH2～15 中未绑定变量的 float 通道。该通道下次采样只取最新值。
+     *  @note 返回 true 表示临时值已缓存。冻结或关闭采样会清空待采值。
+     */
     bool Set_Value(uint32_t channel, float value) { return Sys_Blackbox_Set_Value(channel, value); }
 
     /** @brief CH2～15 绑定自然对齐的长期变量，hz=0 继承全局采样率。
@@ -71,7 +75,9 @@ class Class_Sys_Blackbox
     }
     bool Register(uint32_t, decltype(nullptr)) { return false; }
 
-    /** @brief 释放变量前先解绑。本轮已登记的类型、频率和比例保持不变。 */
+    /** @brief 释放变量前先解绑。配置锁定前解绑会清除通道描述，锁定后保留。
+     *  @note 锁定后重新绑定时，类型、实际频率、比例、名称和单位都须与原描述一致。
+     */
     bool Unregister(uint32_t channel);
 
   private:
@@ -92,6 +98,7 @@ enum Enum_Sys_Blackbox_Flag
 {
     SYS_BLACKBOX_SAFE = 1U,
     SYS_BLACKBOX_SYSID_ACTIVE = 2U,
+    // 以下两位由兼容入口 Sys_Blackbox_Push 传入，常规采样不会自动置位。
     SYS_BLACKBOX_POLICY_ACTIVE = 4U,
     SYS_BLACKBOX_CRASH_ANCHOR = 8U
 };
@@ -129,7 +136,9 @@ bool Sys_Blackbox_Is_Frozen(void);
 /** @brief 待机时保留历史运行或存储异常时返回 true，独立于手动冻结。 */
 bool Sys_Blackbox_Is_Protected(void);
 bool Sys_Blackbox_Is_Held(void);
-/** @brief 只清当前活动波形区。正在写快照时拒绝。 */
+/** @brief 快照空闲时清除当前活动波形区，保留另一区和独立快照。
+ *  @note 成功时丢弃待写帧并解除冻结，累计采集和刷写计数保留。
+ */
 bool Sys_Blackbox_Clear(void);
 void Sys_Blackbox_Get_Stats(Struct_Sys_Blackbox_Stats *out);
 

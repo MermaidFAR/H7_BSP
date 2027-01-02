@@ -25,7 +25,7 @@ enum Enum_Sys_Storage_Request
 bool Sys_Storage_Init(void);
 bool Sys_Storage_Service(void);
 
-/** @brief 检查 Flash 仲裁和请求通道。采集和故障状态另查 Sys_Recording_Status()。 */
+/** @brief 存储服务已开放仲裁。Flash 仍可能忙，录波挂载结果另查 Sys_Recording_Status().Error。 */
 bool Sys_Storage_Is_Ready(void);
 
 /** @brief 提交异步存储请求，调用方通过 Poll 读取结果，暂停成功后须主动释放。
