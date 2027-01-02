@@ -1,5 +1,5 @@
 {
-  "commit": "e0757e0b2fcc",
+  "commit": "953dc45c55c7",
   "modules": [
     {
       "id": "Application/PowerControl",
@@ -3473,7 +3473,7 @@
             "Struct_Sys_Blackbox_Stats"
           ],
           "signatures": [
-            "bool Register(uint32_t, decltype(nullptr))",
+            "bool Register(uint32_t, nullptr_t)",
             "bool Set_Mode(Enum_Blackbox_Mode mode)",
             "bool Set_Sample_Rate(uint32_t hz);",
             "bool Set_Snapshot_Window(uint32_t before_ms, uint32_t after_ms)",
@@ -3540,6 +3540,7 @@
         },
         "User_File/System/Storage/sys_recording.h": {
           "symbols": [
+            "Enum_BB02_Type",
             "Enum_Blackbox_Mode",
             "Struct_Recording_Status",
             "Struct_Snapshot_Info"
@@ -3597,6 +3598,7 @@
       "symbols": [
         "Class_Sys_Blackbox",
         "Class_Sys_Event",
+        "Enum_BB02_Type",
         "Enum_Blackbox_Mode",
         "Enum_Event_View",
         "Enum_Sys_Blackbox_Flag",
@@ -3641,7 +3643,7 @@
         "bool Record(uint32_t code, uint32_t argument = 0U)",
         "bool Recording_Mount_Locked();",
         "bool Recording_Service_Locked();",
-        "bool Register(uint32_t, decltype(nullptr))",
+        "bool Register(uint32_t, nullptr_t)",
         "bool Set_Mode(Enum_Blackbox_Mode mode)",
         "bool Set_Sample_Rate(uint32_t hz);",
         "bool Set_Snapshot_Window(uint32_t before_ms, uint32_t after_ms)",
