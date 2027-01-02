@@ -15,7 +15,7 @@ class Class_Sys_Control
     /** @brief 等待 TIM4 节拍，更新运动许可与辨识激励。只在 Control_Task 中调用。 */
     void Begin();
 
-    /** @brief 返回本拍综合运动许可（健康快照与导出联锁均允许时为 true）。 */
+    /** @brief Begin 时的综合运动许可，已计入健康快照有效期与导出联锁。 */
     bool Is_Safe() const { return Safe; }
 
     /** @brief 返回 Begin() 唤醒后记录的周期起始时间（μs），本轮内保持不变。 */

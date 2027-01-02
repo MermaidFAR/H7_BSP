@@ -1,7 +1,7 @@
 /**
  * @file    TIM_1ms_Task.cpp
  * @author  zzm
- * @brief   1 ms 后台任务，板载服务和应用回调共用下方周期表
+ * @brief   按内核节拍调度板载服务和应用回调。TIM4 驱动的控制环在 Control_Task 中执行。
  */
 
 #include "alg_pulse.h"
@@ -19,8 +19,8 @@ extern "C" void W25Q64JV_AutoPolling_Callback(void)
     BSP_W25Q64JV.TIM_1ms_AutoPollingTimeout_PeriodElapsedCallback();
 }
 
-// 每行填写 {周期 ms, 回调函数}。从第 0 拍开始，同拍按表中顺序执行，周期为 0 时跳过。
-// 可直接调整、替换或追加回调。回调内避免阻塞，调整板载周期时同步核对驱动时序。
+// 每行填写 {周期 ms, 回调函数}。从第 0 拍开始，同拍按表中顺序执行，周期为 0 或空回调时跳过。
+// 在表末添加应用回调，签名为 void f(void)。所有回调串行执行，阻塞会推迟后面的服务。
 static const PulseEntry_t TIM_1ms_Callback_Table[] = {
     {1, W25Q64JV_AutoPolling_Callback},                       // Flash 自动轮询超时
     {1, BSP_Key_TIM_1ms_Process_PeriodElapsedCallback},       // 按键边沿
@@ -47,6 +47,7 @@ extern "C" void TIM1msTask(void *argument)
     for (;;)
     {
         Pulse_Dispatch(TIM_1ms_Callback_Table, count, tick_ms);
+        // 逻辑节拍每轮只加一。超期后 Wait 从当前时刻重排，下轮不会补跑错过的回调。
         ++tick_ms;
         period.Wait();
     }

@@ -1,7 +1,7 @@
 /**
  * @file    sys_status.cpp
  * @author  zzm
- * @brief   健康巡检、事件边沿观测与默认声光指示
+ * @brief   发布健康快照、观察供电及故障边沿并更新声光指示
  */
 
 #include "sys_status.h"

@@ -1,39 +1,19 @@
 /**
- * @file BMI088_Task.cpp
- * @brief 板级驱动后台任务（一般无需修改）：BMI088 高优先级姿态解算任务。
- * @author zzm
- *
- * @details
- * 陀螺仪 SPI 接收回调在 FIFO 状态机需要续传或样本入队后置位线程标志。本任务
- * 被唤醒后在任务上下文继续传输并逐帧调用 Calculate() 清空队列，避免约 2 kHz
- * 的陀螺仪数据积压；完成本批解算后更新健康诊断与欧拉角遥测。任务使用 CMSIS-RTOS v2
- * 接口，不直接依赖 FreeRTOS 原生 API。
+ * @file    BMI088_Task.cpp
+ * @author  zzm
+ * @brief   SPI2 接收完成后续读陀螺仪 FIFO，并在任务中逐样本执行 VQF 解算。
+ * @note    本任务优先级高于控制环。轮速、视觉等上层融合放在 Ins_Task。
  */
 
-/* Includes ------------------------------------------------------------------*/
 #include "bsp_bmi088.h"
 #include "user_task.h"
 #include "sys_profile.h"
 
-/* Private macros ------------------------------------------------------------*/
-
-/* Private types -------------------------------------------------------------*/
-
-/* Private variables ---------------------------------------------------------*/
-
-/* Function prototypes -------------------------------------------------------*/
-/**
- * @brief 执行 BMI088 FIFO 样本的高优先级姿态解算任务。
- * @details
- * 任务阻塞等待 SPI 接收回调发出的续传或样本就绪标志。每次唤醒后先继续传输，
- * 再持续解算直到陀螺仪单生产者/单消费者队列为空；由此将中断中的短时数据接收
- * 与任务中的VQF运算分离。
- */
 extern "C" void BMI088_Task(void *)
 {
-    // RTOS 以 osPriorityHigh2 创建本任务，降低陀螺仪 FIFO 排队延迟。
     for (;;)
     {
+        // 位 0 表示样本已入队，位 1 表示 FIFO 需要续传。两位可同时到达，先续传。
         const uint32_t flags =
             osThreadFlagsWait(0x0003, osFlagsWaitAny, osWaitForever);
 
@@ -42,6 +22,7 @@ extern "C" void BMI088_Task(void *)
             BSP_BMI088.BMI088_Service_Transfer(true);
         }
 
+        // 同一标志可合并多次通知。以队列深度决定解算次数，500 µs 预算按单帧统计。
         if (BSP_BMI088.BMI088_Gyro.Get_Queue_Depth() != 0U)
         {
             do
@@ -51,6 +32,7 @@ extern "C" void BMI088_Task(void *)
                 Sys_Profile_End(SYS_PROFILE_SLOT_BMI088_VQF, start_cycles, 500U);
             } while (BSP_BMI088.BMI088_Gyro.Get_Queue_Depth() != 0U);
 
+            // 每批结束尝试发布健康计数和欧拉角，驱动内部限制两次发布至少间隔 5 ms。
             BSP_BMI088.Publish_Health_And_Telemetry();
         }
     }
