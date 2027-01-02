@@ -248,6 +248,50 @@ void test_complex_basic(bench::Suite &s)
         s.metric("complex_max_abs_error", worst, "absolute");
         s.check(worst < 2e-6, "agreement with standard double complex arithmetic");
     });
+    s.run("Complex", "division_across_scales", [&] {
+        using Z = Class_Complex_f32;
+        const Z one(1.0f, 0.0f);
+        const Z zero(0.0f, -0.0f);
+        const auto invalid = [](const Z &z) {
+            return std::isnan(z.Get_Real()) && std::isnan(z.Get_Imaginary());
+        };
+        s.check(std::abs((one / Z(0.0005f)).Get_Real() - 2000.0f) < 0.001f,
+                "a nonzero divisor below the old squared-norm cutoff is valid");
+        Z assigned = one;
+        assigned /= zero;
+        s.check(invalid(one / zero) && invalid(assigned) && invalid(zero.Get_Inverse()) && invalid(zero / zero),
+                "zero division and inverse must be visible to the caller");
+        s.check(invalid(Z(1e30f) / Z(1e-30f)) && invalid(one / Z(NAN, 1.0f)),
+                "reject unrepresentable and nonfinite quotients");
+        const auto identity = zero.Get_Rotation_Matrix();
+        s.check(identity[0][0] == 1 && identity[0][1] == 0 && identity[1][0] == 0 && identity[1][1] == 1,
+                "zero keeps the identity rotation fallback");
+
+        double worst = 0;
+        for (float scale : {1e-30f, 0.0005f, 1.0f, 1e30f}) {
+            const Z a(0.25f, -0.75f), b(-scale, 2.0f * scale);
+            const std::complex<double> x(a.Get_Real(), a.Get_Imaginary()), y(b.Get_Real(), b.Get_Imaginary());
+            const auto compare = [&](const Z &z, std::complex<double> truth) {
+                const std::complex<double> result(z.Get_Real(), z.Get_Imaginary());
+                peak(worst, std::abs(result - truth) / std::abs(truth));
+            };
+            compare(a / b, x / y);
+            compare(b.Get_Inverse(), 1.0 / y);
+            assigned = a;
+            assigned /= b;
+            compare(assigned, x / y);
+            assigned = b;
+            assigned /= assigned;
+            compare(assigned, 1.0);
+            const Z imaginary(0.0f, scale);
+            compare(one / imaginary, {0.0, -1.0 / scale});
+            const auto rotation = imaginary.Get_Rotation_Matrix();
+            s.check(rotation[0][0] == 0 && rotation[0][1] == -1 && rotation[1][0] == 1 && rotation[1][1] == 0,
+                    "a positive imaginary value rotates by a quarter turn at any scale");
+        }
+        s.metric("complex_division_max_relative_error", worst, "relative");
+        s.check(worst <= 2 * std::numeric_limits<float>::epsilon(), "complex quotients agree with double reference");
+    });
     const Class_Complex_f32 divisor(0.7f, -0.4f);
     s.timing("Complex", "complex_division", 200000, [&](int i) {
         const Class_Complex_f32 z(2, i % 37);

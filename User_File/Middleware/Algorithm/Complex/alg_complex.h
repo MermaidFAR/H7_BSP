@@ -24,11 +24,11 @@
  * @brief Reusable, 复数运算, 由于不涉及批处理因此用硬算版本即可
  *
  *
- * 按实部、虚部存储 \f$ z=a+ib,\ t=c+id \f$。令 \f$ \varepsilon=\mathrm{Matrix\_Compare\_Epsilon} \f$，除数模平方不大于该值时返回被除数。
+ * 按实部、虚部存储 \f$ z=a+ib,\ t=c+id \f$。复数除零或商超出 float 有限范围时，两分量均返回 NaN。
  * \f[
  * \begin{aligned}
  * zt&=(ac-bd)+i(ad+bc) \\
- * z/t&=\frac{ac+bd+i(bc-ad)}{c^2+d^2},\qquad c^2+d^2>\varepsilon
+ * z/t&=\frac{ac+bd+i(bc-ad)}{c^2+d^2},\qquad t\ne 0
  * \end{aligned}
  * \f]
  */
@@ -97,21 +97,21 @@ class Class_Complex_f32 : public Class_Matrix_f32<2, 1>
 
     inline Class_Complex_f32 operator/(const Class_Complex_f32 &Complex) const
     {
-        Class_Complex_f32 result;
-        Class_Complex_f32 divisor = Complex;
-        float modulus_square = divisor.Data[0] * divisor.Data[0] + divisor.Data[1] * divisor.Data[1];
-        if (modulus_square <= Matrix_Compare_Epsilon)
+        // 先扩精度再相乘，覆盖任意有限 float 分量的平方和及交叉乘积。
+        const double a = Data[0], b = Data[1];
+        const double c = Complex.Data[0], d = Complex.Data[1];
+        const double denominator = c * c + d * d;
+        if (denominator == 0.0)
         {
-            return (*this);
+            return Class_Complex_f32(NAN, NAN);
         }
-        modulus_square = 1.0f / modulus_square;
-        float c0c0 = Data[0] * divisor.Data[0];
-        float c0c1 = Data[0] * -divisor.Data[1];
-        float c1c0 = Data[1] * divisor.Data[0];
-        float c1c1 = Data[1] * -divisor.Data[1];
-        result.Data[0] = (c0c0 - c1c1) * modulus_square;
-        result.Data[1] = (c0c1 + c1c0) * modulus_square;
-        return (result);
+        const double real = (a * c + b * d) / denominator;
+        const double imaginary = (b * c - a * d) / denominator;
+        if (!(fabs(real) <= (double) FLT_MAX && fabs(imaginary) <= (double) FLT_MAX))
+        {
+            return Class_Complex_f32(NAN, NAN);
+        }
+        return Class_Complex_f32((float) real, (float) imaginary);
     }
 
     using Class_Matrix_f32<2, 1>::operator+=;
@@ -140,19 +140,7 @@ class Class_Complex_f32 : public Class_Matrix_f32<2, 1>
 
     inline Class_Complex_f32 &operator/=(const Class_Complex_f32 &Complex)
     {
-        Class_Complex_f32 divisor = Complex;
-        float modulus_square = divisor.Data[0] * divisor.Data[0] + divisor.Data[1] * divisor.Data[1];
-        if (modulus_square <= Matrix_Compare_Epsilon)
-        {
-            return (*this);
-        }
-        modulus_square = 1.0f / modulus_square;
-        float c0c0 = Data[0] * divisor.Data[0];
-        float c0c1 = Data[0] * -divisor.Data[1];
-        float c1c0 = Data[1] * divisor.Data[0];
-        float c1c1 = Data[1] * -divisor.Data[1];
-        Data[0] = (c0c0 - c1c1) * modulus_square;
-        Data[1] = (c0c1 + c1c0) * modulus_square;
+        *this = *this / Complex;
         return (*this);
     }
 
@@ -167,7 +155,7 @@ class Class_Complex_f32 : public Class_Matrix_f32<2, 1>
     inline Class_Complex_f32 Get_Conjugate() const;
 
     /**
-     * \f$ \bar z=a-ib,\ z^{-1}=\bar z/(a^2+b^2) \f$；模平方不大于 Matrix_Compare_Epsilon 时逆返回 \f$ 1+0i \f$。
+     * \f$ \bar z=a-ib,\ z^{-1}=\bar z/(a^2+b^2) \f$。零的逆与复数除零一样返回两个 NaN。
      */
     inline Class_Complex_f32 Get_Inverse() const;
 
@@ -180,7 +168,7 @@ class Class_Complex_f32 : public Class_Matrix_f32<2, 1>
     inline Class_Matrix_f32<2, 2> Get_Self_Matrix() const;
 
     /**
-     * Self_Matrix 是左乘矩阵 M；Rotation_Matrix 去掉模长，模平方不大于 Matrix_Compare_Epsilon 时返回单位阵。
+     * Self_Matrix 是左乘矩阵 M。Rotation_Matrix 去掉模长，仅在零向量没有方向时沿用单位阵。
      * \f[
      * M=\begin{bmatrix}
      * a&-b\\
@@ -266,16 +254,7 @@ inline Class_Complex_f32 Class_Complex_f32::Get_Conjugate() const
  */
 inline Class_Complex_f32 Class_Complex_f32::Get_Inverse() const
 {
-    Class_Complex_f32 result;
-    float modulus_square = Data[0] * Data[0] + Data[1] * Data[1];
-    if (modulus_square <= Matrix_Compare_Epsilon)
-    {
-        return (Class_Complex_f32(1.0f, 0.0f));
-    }
-    modulus_square = 1.0f / modulus_square;
-    result.Data[0] = Data[0] * modulus_square;
-    result.Data[1] = -Data[1] * modulus_square;
-    return (result);
+    return Class_Complex_f32(1.0f, 0.0f) / *this;
 }
 
 /**
@@ -311,14 +290,15 @@ inline Class_Matrix_f32<2, 2> Class_Complex_f32::Get_Self_Matrix() const
 inline Class_Matrix_f32<2, 2> Class_Complex_f32::Get_Rotation_Matrix() const
 {
     Class_Matrix_f32<2, 2> result;
-    float modulus_square = Data[0] * Data[0] + Data[1] * Data[1];
-    if (modulus_square <= Matrix_Compare_Epsilon)
+    const double a = Data[0], b = Data[1];
+    const double modulus_square = a * a + b * b;
+    if (modulus_square == 0.0)
     {
         return (Namespace_ALG_Matrix::Identity<2, 2>());
     }
-    float modulus = 1.0f / sqrtf(modulus_square);
-    float cos_theta = Data[0] * modulus;
-    float sin_theta = Data[1] * modulus;
+    const double modulus = sqrt(modulus_square);
+    const float cos_theta = (float) (a / modulus);
+    const float sin_theta = (float) (b / modulus);
     result[0][0] = cos_theta;
     result[0][1] = -sin_theta;
     result[1][0] = sin_theta;
