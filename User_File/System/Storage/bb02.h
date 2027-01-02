@@ -4,16 +4,14 @@
  * @brief   BB02 采集队列、运行目录与内部存储协议
  */
 
-#ifndef BB02_H
-#define BB02_H
-
-#include "sys_recording.h"
+#pragma once
 #include <stdint.h>
+#include "sys_recording.h"
 
 constexpr unsigned BB02_CHANNEL_COUNT = 16;
 constexpr unsigned BB02_BLOCK_LIMIT = 1920;
 
-/** @brief 运行目录中的单通道描述（32 B，Flags 低两位为已配置与跟随全局频率）。 */
+/** @brief RUN2 通道描述。Flags 的 bit0 表示已配置，bit1 表示跟随全局频率。 */
 struct Struct_BB02_Channel
 {
     uint16_t Rate_Hz;
@@ -22,7 +20,7 @@ struct Struct_BB02_Channel
     char Name[16], Unit[8];
 };
 
-/** @brief 采样环形队列中的单拍原始样本（80 B）。 */
+/** @brief RAM 中的定长样本。Raw_Data 按原位保存，只有 Channel_Mask 置位的值会进入 BB02。 */
 struct Struct_BB02_Sample
 {
     uint64_t Timestamp_us;
@@ -31,7 +29,7 @@ struct Struct_BB02_Sample
     uint32_t Raw_Data[BB02_CHANNEL_COUNT];
 };
 
-/** @brief A/B 运行目录记录（RUN2，532 B，含 16 路通道元数据与末尾 CRC32）。 */
+/** @brief RUN2 目录按区保存。Crc32 覆盖它之前的全部字段。 */
 struct Struct_Run_Meta
 {
     uint32_t Magic, Run_Id, Bank, Rate;
@@ -40,14 +38,14 @@ struct Struct_Run_Meta
 };
 static_assert(sizeof(Struct_BB02_Sample) == 80 && sizeof(Struct_Run_Meta) == 532, "BB02 layout");
 
-/** @brief 已校验 BB02 数据块的元信息摘要。 */
+/** @brief 解码成功后得到的批次摘要。时间戳均为本次上电的绝对微秒数。 */
 struct Struct_BB02_Block
 {
     uint64_t First_us, Last_us, Types;
     uint32_t Run_Id, First_Seq, Count;
 };
 
-/* BB02 编解码与采集队列内部接口 */
+/** @brief dst 至少有 BB02_BLOCK_LIMIT 字节。返回编码字节数，consumed 输出已打包帧数。 */
 uint32_t BB02_Encode(uint8_t *dst, uint32_t run_id, uint64_t types, const Struct_BB02_Sample *samples,
                      uint32_t count, uint32_t *consumed);
 bool BB02_Decode(const uint8_t *src, uint32_t length, Struct_BB02_Block *info);
@@ -58,7 +56,7 @@ bool Blackbox_Start_Locked(const Struct_Run_Meta &meta);
 bool Blackbox_Pending_Through(uint64_t until);
 uint32_t BB02_Width(uint32_t type);
 
-/* 独立故障快照与运行目录内部接口（Locked 函数要求持有存储总线） */
+// 以下 Locked 入口仅供持有 Flash 访问权的存储任务使用。
 bool Snapshot_Mount_Locked();
 bool Snapshot_Service_Locked();
 void Snapshot_Append_Block(uint32_t addr, uint32_t length, uint64_t first, uint64_t last);
@@ -71,5 +69,3 @@ bool Recording_Service_Locked();
 bool Recording_Mount_Locked();
 void Recording_Fail();
 void Recording_Reset_Error();
-
-#endif /* BB02_H */

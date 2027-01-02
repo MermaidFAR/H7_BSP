@@ -21,11 +21,11 @@ enum Enum_Sys_Storage_Request
     SYS_STORAGE_PAUSE_FOR_MSC
 };
 
-/** @brief 仅在启动阶段挂载；Service 每次处理一个异步请求，或推进运行边界、事件、波形与快照服务。 */
+/** @brief 启动时挂载。Service 每轮处理一个请求，或推进运行切换、事件、波形与快照。 */
 bool Sys_Storage_Init(void);
 bool Sys_Storage_Service(void);
 
-/** @brief 返回仲裁与请求通道是否可用（Init 返回 false 但通道可用时，记录冻结以保留现场供排查或导出）。 */
+/** @brief 检查 Flash 仲裁和请求通道。采集和故障状态另查 Sys_Recording_Status()。 */
 bool Sys_Storage_Is_Ready(void);
 
 /** @brief 提交异步存储请求，调用方通过 Poll 读取结果，暂停成功后须主动释放。

@@ -192,7 +192,7 @@ void Class_Sys_Blackbox::Sample_1kHz(uint64_t now_us, bool safe, float voltage, 
         Pending_Mask = 0;
         return;
     }
-    // 辨识激励首拍强制对齐采样，其余周期按全局采样率整数分频。
+    // 首次激励与本拍强制对齐，之后回到全局整数分频。
     const bool force = active && !Was_Active;
     Was_Active = active;
     if (Tick && !force)
@@ -232,7 +232,7 @@ void Class_Sys_Blackbox::Sample_1kHz(uint64_t now_us, bool safe, float voltage, 
             if (!valid)
                 continue;
         }
-        // IEEE 754 binary32 指数全 1（NaN/Inf）不写入，对应通道掩码位留空。
+        // IEEE 754 指数全 1 对应 NaN / Inf，仅该通道的有效位保持为 0。
         if (c.Meta.Type == 8 && (value & 0x7f800000U) == 0x7f800000U)
             continue;
         sample.Channel_Mask |= 1U << i;

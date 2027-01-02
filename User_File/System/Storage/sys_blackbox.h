@@ -28,28 +28,31 @@ extern "C"
 class Class_Sys_Blackbox
 {
   public:
-    /** @brief 设置自动/手动启动模式，运行开始前生效。 */
+    /** @brief 启动请求前选择模式。自动模式要求主电源连续稳定至少 250 ms。 */
     bool Set_Mode(Enum_Blackbox_Mode mode) { return Sys_Blackbox_Set_Mode(mode); }
 
-    /** @brief 请求启动本次上电的新一轮记录（由 Storage_Task 异步执行）。 */
+    /** @brief 请求开始记录。重复请求不会切区，用 Sys_Recording_Status().Active 确认已开始。 */
     bool Start_Run() { return Sys_Blackbox_Start_Run(); }
 
-    /** @brief 手动触发一次独立故障快照（reason 最长 32 B 可打印字符）。 */
+    /** @brief 申请快照，原因最多 32 字节。未采集、快照繁忙或冷却中会返回 false。 */
     bool Trigger(const char *reason) { return Sys_Blackbox_Trigger(reason); }
 
-    /** @brief 配置故障快照前后窗口（ms，各不超过 10000，总和 1～12000）。 */
+    /** @brief 前后窗口各 0～10000 ms，合计 1～12000 ms。 */
     bool Set_Snapshot_Window(uint32_t before_ms, uint32_t after_ms)
     {
         return Sys_Blackbox_Set_Window(before_ms, after_ms);
     }
 
-    /** @brief 设置全局采样率（Hz，须整除 1000 且可整除已绑定的慢通道频率，运行开始后冻结）。 */
+    /** @brief 运行前设置频率，须整除 1000 Hz 且为每个固定通道频率的整数倍。 */
     bool Set_Sample_Rate(uint32_t hz);
 
-    /** @brief 发布 CH2～15 单次 float 数值；每拍取最后一次写入，未续写则留空。 */
+    /** @brief CH2～15 临时 float 值在下一有效采样拍消费。多次发布取最新值。 */
     bool Set_Value(uint32_t channel, float value) { return Sys_Blackbox_Set_Value(channel, value); }
 
-    /** @brief 绑定 CH2～15 静态变量（bool、8/16/32 位定宽整数或 float）；源须长期有效且自然对齐，hz=0 继承全局频率。 */
+    /** @brief CH2～15 绑定自然对齐的长期变量，hz=0 继承全局采样率。
+     *  @note 支持 bool、8/16/32 位定宽整数和 float。名称最多 15 B，单位最多 7 B。
+     *        每路仅保证单个标量读取，多路同拍一致性由调用者在发布时保证。
+     */
     template <typename T>
     bool Register(uint32_t channel, const volatile T *source, uint32_t hz = 0, const char *name = "",
                   const char *unit = "", float scale = 1.0f)
@@ -68,7 +71,7 @@ class Class_Sys_Blackbox
     }
     bool Register(uint32_t, decltype(nullptr)) { return false; }
 
-    /** @brief 解绑 CH2～15 静态源；释放原变量前须先解绑。 */
+    /** @brief 释放变量前先解绑。本轮已登记的类型、频率和比例保持不变。 */
     bool Unregister(uint32_t channel);
 
   private:
@@ -117,18 +120,16 @@ struct Struct_Sys_Blackbox_Stats
     bool Hold_Error;
 };
 
-/** @brief BB01 兼容输入接口，仅供单一采样端推送 float 帧；业务层优先使用 Set_Value 或 Register。 */
+/** @brief 兼容 BB01 的单生产者 float 输入，内部转换为 BB02 样本。业务层使用 Set_Value 或 Register。 */
 bool Sys_Blackbox_Push(const Struct_Sys_Blackbox_Frame *frame);
 void Sys_Blackbox_Set_Enabled(bool enabled);
 bool Sys_Blackbox_Is_Enabled(void);
 void Sys_Blackbox_Set_Frozen(bool frozen);
 bool Sys_Blackbox_Is_Frozen(void);
-
-/** @brief 处于待机保护（保留上一轮数据）或存储异常时返回 true。 */
+/** @brief 待机时保留历史运行或存储异常时返回 true，独立于手动冻结。 */
 bool Sys_Blackbox_Is_Protected(void);
 bool Sys_Blackbox_Is_Held(void);
-
-/** @brief 清除当前活动运行波形区（须在活动态且无进行中快照时调用）。 */
+/** @brief 只清当前活动波形区。正在写快照时拒绝。 */
 bool Sys_Blackbox_Clear(void);
 void Sys_Blackbox_Get_Stats(Struct_Sys_Blackbox_Stats *out);
 

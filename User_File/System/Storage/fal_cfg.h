@@ -6,7 +6,6 @@
 
 #ifndef FAL_CFG_H
 #define FAL_CFG_H
-
 #define FAL_PRINTF(...) ((void) 0)
 #define FAL_PART_HAS_TABLE_CFG
 #define FAL_NOR_SIZE (8U * 1024U * 1024U)
@@ -29,5 +28,4 @@ extern const struct fal_flash_dev Fal_W25Q64JV;
         {FAL_PART_MAGIC_WORD, "event_log", "w25q64jv", 0x7b0000, FAL_EVENT_BYTES, 0}, \
         {FAL_PART_MAGIC_WORD, "run_meta", "w25q64jv", 0x7fc000, FAL_META_BYTES, 0}, \
         {FAL_PART_MAGIC_WORD, "startup_log", "w25q64jv", 0x7fe000, FAL_STARTUP_BYTES, 0}}
-
-#endif /* FAL_CFG_H */
+#endif

@@ -1,7 +1,7 @@
 /**
  * @file    sys_virtual_fat.cpp
  * @author  zzm
- * @brief   只读 FAT16 虚拟卷，导出文本快照与波形、事件、快照原始分区
+ * @brief   只读 FAT16 虚拟卷，导出文本、A/B 波形、事件、运行目录和快照
  */
 
 #include "sys_virtual_fat.h"
