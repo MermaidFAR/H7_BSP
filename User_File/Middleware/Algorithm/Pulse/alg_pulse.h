@@ -20,6 +20,7 @@ extern "C"
         void (*callback)(void);
     } PulseEntry_t;
 
+    /** @brief 按表序执行本拍到期的回调。周期为 0 或回调为空时跳过该项。 */
     void Pulse_Dispatch(const PulseEntry_t *entries, size_t entry_count, uint32_t tick_ms);
 
 #ifdef __cplusplus

@@ -379,6 +379,12 @@ void test_containers(bench::Suite &s)
         s.check(pulse_a == 12 && pulse_b == 8, "repeat call on a due tick");
         Pulse_Dispatch(entries, 2, UINT32_MAX);
         s.check(pulse_a == 13 && pulse_b == 9, "largest uint32 tick");
+        const PulseEntry_t custom[] = {{0, count_a}, {1, nullptr}, {5, count_b}, {0, nullptr}};
+        Pulse_Dispatch(nullptr, 1, 0);
+        Pulse_Dispatch(custom, 4, 0);
+        Pulse_Dispatch(custom, 4, 1);
+        Pulse_Dispatch(custom, 4, 5);
+        s.check(pulse_a == 13 && pulse_b == 11, "disabled rows do not affect active callbacks");
     });
     s.timing("Pulse", "dispatch_two_periods", 200000, [&](int i) {
         Pulse_Dispatch(entries, 2, (uint32_t)i);

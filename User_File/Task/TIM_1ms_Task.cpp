@@ -1,7 +1,7 @@
 /**
  * @file    TIM_1ms_Task.cpp
  * @author  zzm
- * @brief   1 ms 周期任务分发器（用户只需向上方周期表追加回调）
+ * @brief   1 ms 后台任务，板载服务和应用回调共用下方周期表
  */
 
 #include "alg_pulse.h"
@@ -11,93 +11,43 @@
 #include "bsp_uart.h"
 #include "bsp_w25q64jv.h"
 #include "bsp_ws2812.h"
+#include "sys_period.h"
 #include "user_task.h"
 
-/* User periodic table -------------------------------------------------------*/
+extern "C" void W25Q64JV_AutoPolling_Callback(void)
+{
+    BSP_W25Q64JV.TIM_1ms_AutoPollingTimeout_PeriodElapsedCallback();
+}
 
-// [1] 在此追加用户慢速周期回调（单位 ms），例如按键交互、遥控心跳、低频业务轮询；
-//     勿放阻塞或长耗时运算。示例：{10, User_10ms_Callback},
-static const PulseEntry_t User_1ms_Callback_Table[] = {
-    {0, nullptr},
+// 每行填写 {周期 ms, 回调函数}。从第 0 拍开始，同拍按表中顺序执行，周期为 0 时跳过。
+// 可直接调整、替换或追加回调。回调内避免阻塞，调整板载周期时同步核对驱动时序。
+static const PulseEntry_t TIM_1ms_Callback_Table[] = {
+    {1, W25Q64JV_AutoPolling_Callback},                       // Flash 自动轮询超时
+    {1, BSP_Key_TIM_1ms_Process_PeriodElapsedCallback},       // 按键边沿
+    {1, BMI088_TIM_1ms_Service_PeriodElapsedCallback},        // IMU 传输维护
+    {1, UART_TIM_1ms_Recover_PeriodElapsedCallback},          // 串口接收恢复
+
+    {10, BSP_WS2812_TIM_10ms_Write_PeriodElapsedCallback},    // 灯带刷新
+    {10, ADC_TIM_10ms_PeriodElapsedCallback},                 // 电压采样
+    {50, BSP_Key_TIM_50ms_Process_PeriodElapsedCallback},     // 按键电平采样
+    {128, BMI088_TIM_128ms_Calculate_PeriodElapsedCallback},  // 温控 PID 的步长为 0.128 s
+
+    // {5, User_5ms_Callback},
+    // {20, User_20ms_Callback},
 };
-
-/* Private function declarations ---------------------------------------------*/
-
-static void TIM_1ms_Run_Board_Services(uint32_t tick_ms);
-static void TIM_1ms_Run_User_Services(uint32_t tick_ms);
-static void TIM_1ms_Wait_Next_Tick(uint32_t *next_wake_tick);
-
-/* Task entry ----------------------------------------------------------------*/
 
 extern "C" void TIM1msTask(void *argument)
 {
     (void) argument;
-
-    uint32_t next_wake_tick = osKernelGetTickCount();
-    uint32_t pulse_tick_ms = 0U;
+    Class_Sys_Period period;
+    period.Init(1U);
+    uint32_t tick_ms = 0U;
+    const size_t count = sizeof(TIM_1ms_Callback_Table) / sizeof(TIM_1ms_Callback_Table[0]);
 
     for (;;)
     {
-        // 框架保底：Flash 超时、按键、BMI088 维护/温控、UART 恢复、WS2812、ADC 采样。
-        TIM_1ms_Run_Board_Services(pulse_tick_ms);
-
-        // [2] 执行上方 User_1ms_Callback_Table 中注册的用户周期回调。
-        TIM_1ms_Run_User_Services(pulse_tick_ms);
-
-        pulse_tick_ms++;
-        TIM_1ms_Wait_Next_Tick(&next_wake_tick);
+        Pulse_Dispatch(TIM_1ms_Callback_Table, count, tick_ms);
+        ++tick_ms;
+        period.Wait();
     }
-}
-
-/* ==================== 框架内部辅助实现（一般无需修改） ==================== */
-
-extern "C"
-{
-    void W25Q64JV_AutoPolling_Callback(void)
-    {
-        BSP_W25Q64JV.TIM_1ms_AutoPollingTimeout_PeriodElapsedCallback();
-    }
-}
-
-static const PulseEntry_t Board_1ms_Callback_Table[] = {
-    {1, W25Q64JV_AutoPolling_Callback},
-    {1, BSP_Key_TIM_1ms_Process_PeriodElapsedCallback},
-    {1, BMI088_TIM_1ms_Service_PeriodElapsedCallback},
-    {1, UART_TIM_1ms_Recover_PeriodElapsedCallback},
-    {10, BSP_WS2812_TIM_10ms_Write_PeriodElapsedCallback},
-    {10, ADC_TIM_10ms_PeriodElapsedCallback},
-    {50, BSP_Key_TIM_50ms_Process_PeriodElapsedCallback},
-    {128, BMI088_TIM_128ms_Calculate_PeriodElapsedCallback},
-};
-
-static void TIM_1ms_Run_Board_Services(uint32_t tick_ms)
-{
-    Pulse_Dispatch(Board_1ms_Callback_Table,
-                   sizeof(Board_1ms_Callback_Table) / sizeof(Board_1ms_Callback_Table[0]),
-                   tick_ms);
-}
-
-static void TIM_1ms_Run_User_Services(uint32_t tick_ms)
-{
-    const size_t count = sizeof(User_1ms_Callback_Table) / sizeof(User_1ms_Callback_Table[0]);
-    for (size_t i = 0; i < count; ++i)
-    {
-        if (User_1ms_Callback_Table[i].period_ms != 0U &&
-            User_1ms_Callback_Table[i].callback != nullptr)
-        {
-            Pulse_Dispatch(&User_1ms_Callback_Table[i], 1U, tick_ms);
-        }
-    }
-}
-
-static void TIM_1ms_Wait_Next_Tick(uint32_t *next_wake_tick)
-{
-    const uint32_t period_ticks = 1U;
-    *next_wake_tick += period_ticks;
-    const uint32_t now_tick = osKernelGetTickCount();
-    if ((int32_t) (now_tick - *next_wake_tick) >= 0)
-    {
-        *next_wake_tick = now_tick + period_ticks;
-    }
-    osDelayUntil(*next_wake_tick);
 }

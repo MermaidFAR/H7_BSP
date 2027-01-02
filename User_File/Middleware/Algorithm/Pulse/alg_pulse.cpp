@@ -8,11 +8,16 @@
 
 void Pulse_Dispatch(const PulseEntry_t *entries, size_t entry_count, uint32_t tick_ms)
 {
+    if (entries == nullptr)
+    {
+        return;
+    }
     for (size_t index = 0; index < entry_count; index++)
     {
-        if (tick_ms % entries[index].period_ms == 0)
+        const PulseEntry_t *entry = &entries[index];
+        if (entry->period_ms != 0U && entry->callback != nullptr && tick_ms % entry->period_ms == 0U)
         {
-            entries[index].callback();
+            entry->callback();
         }
     }
 }
