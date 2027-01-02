@@ -31,7 +31,7 @@ target_compile_definitions(cli_test PRIVATE H7_USB_USE_CHERRYUSB=1 H7_HOST_TEST=
 target_compile_features(cli_test PRIVATE cxx_std_17)
 target_compile_options(cli_test PRIVATE -UNDEBUG -Wall -Wextra -Wdouble-promotion -Wshadow -Werror)
 target_link_libraries(cli_test PRIVATE FlashDB EmbeddedCLI)
-foreach(scenario typed health_profile_imu param sysid_blackbox crash_msc eric_transport input channels control_services task_services events)
+foreach(scenario motor_list typed health_profile_imu param sysid_blackbox crash_msc eric_transport input channels control_services task_services events)
     add_test(NAME cli_${scenario} COMMAND cli_test ${scenario})
     set_tests_properties(cli_${scenario} PROPERTIES TIMEOUT 10)
 endforeach()

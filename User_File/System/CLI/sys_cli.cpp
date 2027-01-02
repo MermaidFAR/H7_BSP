@@ -24,19 +24,17 @@
 #include <stdio.h>
 #include <string.h>
 
-#define CLI_D1 __attribute__((section(".ram_d1_data"), aligned(32)))
+// CDC/RTT 由 CPU 复制，CLI 私有对象按自然边界排列。
+#define CLI_D1 __attribute__((section(".ram_d1_data")))
 
-static CLI_D1 CLI_UINT CLI_Buffer[BYTES_TO_CLI_UINTS(1536)];
 static CLI_D1 uint8_t Rx[256];
 static CLI_D1 uint8_t Tx[4608];
-static CLI_D1 char Line[192], Numbers[3][32];
+static CLI_D1 char Numbers[3][32];
 static CLI_D1 union
 {
     Struct_Sys_Health Health;
     Struct_Sys_Crash_Record Crash;
-    char Params[4096];
 } Snapshot;
-static CLI_D1 EmbeddedCli *CLI;
 static CLI_D1 Sys_CLI_Read_Callback Reader;
 static CLI_D1 Sys_CLI_Write_Callback Writer;
 static CLI_D1 uint32_t Head, Tail;
@@ -46,8 +44,9 @@ static CLI_D1 unsigned Retries;
 static CLI_D1 const char *Pending;
 static CLI_D1 Struct_Sys_Event_Page Event_Page;
 static const char Event_List[] = "event list";
+static const char Prompt[] = "CAT_BSP> ";
 
-static void Write_Char(EmbeddedCli *, char c)
+static void Write_Char(char c)
 {
     if (Used < sizeof(Tx))
     {
@@ -95,20 +94,207 @@ static void Flush(bool mirror)
     Retries = 0;
 }
 
+static void Write_Text(const char *text)
+{
+    while (*text) Write_Char(*text++);
+}
+
+// 直接在本轮 TX 缓冲中排版。每条命令及每页异步回复分别占用一轮，避免逐行重绘提示符。
 static void Print(const char *format, ...) __attribute__((format(printf, 1, 2)));
 static void Print(const char *format, ...)
 {
+    const size_t room = sizeof(Tx) - Used;
+    if (!room) return;
     va_list args;
     va_start(args, format);
-    vsnprintf(Line, sizeof(Line), format, args);
+    const int size = vsnprintf((char *) Tx + Used, room, format, args);
     va_end(args);
-    embeddedCliPrint(CLI, Line);
+    if (size > 0)
+        Used += (size_t) size < room ? (size_t) size : room - 1U;
+    Write_Text("\r\n");
 }
+
+// 每个表格只保存一组列宽，负数表示数字右对齐。边框、表头、数据和续行共用布局。
+// 表格单元格两侧各留一格，外框及缩进合计四格。普通详情仍用两格留白。
+struct CLI_Grid
+{
+    static constexpr unsigned Max_Columns = 8;
+    uint8_t Count;
+    uint8_t Title_Column;
+    int8_t Cell[Max_Columns];
+
+    constexpr bool Valid() const
+    {
+        if (Count > Max_Columns || Title_Column >= Count) return false;
+        unsigned width = 3U; // 行首缩进和第一个竖线
+        for (unsigned i = 0; i < Count; ++i)
+        {
+            const unsigned n = Cell[i] < 0 ? -Cell[i] : Cell[i];
+            if (n < 2U) return false;
+            width += n + 3U;
+        }
+        return width <= 78U;
+    }
+};
+
+static constexpr CLI_Grid Events_Grid    = {5, 0, {-4, -12, -5, 14, 25}};
+static constexpr CLI_Grid Snapshots_Grid = {6, 2, {-5, -5, -12, -8, 7, 20}};
+static constexpr CLI_Grid Motors_Grid    = {8, 4, {-2, 8, 5, 6, 8, 3, -6, 13}};
+static constexpr CLI_Grid Profile_Grid   = {6, 0, {15, -8, -8, -8, -8, -10}};
+static constexpr CLI_Grid IMU_Grid       = {4, 0, {17, -13, -13, -13}};
+static constexpr CLI_Grid Summary_Grid   = {2, 1, {10, 59}};
+static_assert(Events_Grid.Valid() && Snapshots_Grid.Valid() && Motors_Grid.Valid() &&
+              Profile_Grid.Valid() && IMU_Grid.Valid() && Summary_Grid.Valid(), "Invalid CLI grid");
+
+class CLI_Box
+{
+    const unsigned Width;
+    const CLI_Grid *Grid = nullptr;
+
+    // 只输出重复的框线单元，固件中无需存放整行横线。
+    static void Rule(unsigned length)
+    {
+        while (length--) Write_Text("─");
+    }
+
+    unsigned Columns() const { return Grid ? Grid->Count : 1U; }
+
+    unsigned Cell_Width(unsigned i) const
+    {
+        if (!Grid) return Width;
+        const int n = Grid->Cell[i];
+        return (unsigned) (n < 0 ? -n : n);
+    }
+
+    void Edge(const char *joint, const char *title = nullptr) const
+    {
+        for (unsigned i = 0; i < Columns(); ++i)
+        {
+            if (i) Write_Text(joint);
+            const unsigned width = Cell_Width(i) + (Grid ? 2U : 4U);
+            if (title && (!Grid || i == Grid->Title_Column))
+            {
+                const size_t length = strnlen(title, width - 2U);
+                const unsigned space = width - 2U - length;
+                Rule(space / 2U);
+                Write_Char(' ');
+                for (unsigned j = 0; j < length; ++j) Write_Char(title[j]);
+                Write_Char(' ');
+                Rule(space - space / 2U);
+            }
+            else
+                Rule(width);
+        }
+    }
+
+  public:
+    explicit CLI_Box(unsigned width = 70U) : Width(width) {}
+
+    void Open(const char *title, const CLI_Grid *grid = nullptr)
+    {
+        Grid = grid;
+        Write_Text("\r\n  ┌");
+        Edge("┬", title);
+        Write_Text("┐\r\n");
+    }
+
+    void Divider(const char *joint = "┼") const
+    {
+        Write_Text("  ├");
+        Edge(joint);
+        Write_Text("┤\r\n");
+    }
+
+    void Begin_Columns(const CLI_Grid &grid)
+    {
+        Grid = &grid;
+        Divider("┬");
+    }
+
+    void End_Columns()
+    {
+        Divider("┴");
+        Grid = nullptr;
+    }
+
+    void Close() const
+    {
+        Write_Text("  └");
+        Edge("┴");
+        Write_Text("┘\r\n\r\n");
+    }
+
+    void Row(const char *format, ...) const __attribute__((format(printf, 2, 3)))
+    {
+        char line[144];
+        va_list args;
+        va_start(args, format);
+        const int size = vsnprintf(line, sizeof(line), format, args);
+        va_end(args);
+        if (size < 0) return;
+        if ((size_t) size >= sizeof(line))
+        {
+            size_t end = sizeof(line) - 4U;
+            while (end && ((uint8_t) line[end] & 0xc0U) == 0x80U) --end;
+            memcpy(line + end, "...", 4);
+        }
+
+        // 每列只存一个字节的行内偏移。长字段逐列续行，制表符不送到终端。
+        static_assert(sizeof(line) <= 256U, "CLI row offset exceeds one byte");
+        uint8_t offset[CLI_Grid::Max_Columns] = {};
+        char *next = line;
+        const unsigned count = Columns();
+        for (unsigned i = 1; i < count; ++i)
+        {
+            while (*next && *next != '\t') ++next;
+            if (*next) *next++ = '\0';
+            offset[i] = (uint8_t) (next - line);
+        }
+        bool more;
+        do
+        {
+            more = false;
+            Write_Text(Grid ? "  │ " : "  │  ");
+            for (unsigned i = 0; i < count; ++i)
+            {
+                if (i) Write_Text(" │ ");
+                unsigned left = Cell_Width(i);
+                const char *p = line + offset[i];
+                // 右对齐仅用于数字及 ASCII 列名，其字节数即显示宽度。
+                if (Grid && Grid->Cell[i] < 0)
+                {
+                    const unsigned n = strlen(p);
+                    while (left > n) { Write_Char(' '); --left; }
+                }
+                while (*p && left)
+                {
+                    const unsigned cells = (uint8_t) *p >= 0xe3U ? 2U : 1U;
+                    if (cells > left) break;
+                    left -= cells;
+                    do { Write_Char(*p++); } while (((uint8_t) *p & 0xc0U) == 0x80U);
+                }
+                offset[i] = (uint8_t) (p - line);
+                while (left--) Write_Char(' ');
+                more |= *p != '\0';
+            }
+            Write_Text(Grid ? " │\r\n" : "  │\r\n");
+        } while (more);
+    }
+};
 
 static const char *Number(float value, unsigned index = 0)
 {
     Sys_Param_Format_Number(Numbers[index], sizeof(Numbers[index]), (double) value);
     return Numbers[index];
+}
+
+// 复用数字暂存区，事件列表与详情统一按 0.01 V 显示，不引入浮点 printf。
+static const char *Event_Voltage(float voltage)
+{
+    if (!(voltage >= 0.0f && voltage < 1000.0f)) return Number(voltage);
+    const unsigned cv = (unsigned) (voltage * 100.0f + 0.5f);
+    snprintf(Numbers[0], sizeof(Numbers[0]), "%u.%02u", cv / 100, cv % 100);
+    return Numbers[0];
 }
 
 static bool Is(const char *args, const char *word, unsigned count)
@@ -212,7 +398,10 @@ static void Submit(Enum_Sys_Storage_Request request, const char *name, Struct_Sy
 
 static void Show_Profile(const Struct_Sys_Profile_Stat *snapshot = nullptr)
 {
-    Print("name last/avg/max/budget us overrun");
+    CLI_Box box;
+    box.Open("PROFILE (us)", &Profile_Grid);
+    box.Row("Slot\tLast\tAvg\tMax\tBudget\tOverruns");
+    box.Divider();
     for (unsigned i = 0; i < SYS_PROFILE_MAX_SLOTS; ++i)
     {
         const Enum_Sys_Profile_Slot slot = (Enum_Sys_Profile_Slot) i;
@@ -225,19 +414,20 @@ static void Show_Profile(const Struct_Sys_Profile_Stat *snapshot = nullptr)
         {
             Sys_Profile_Get_Stat(slot, &stat);
         }
-        Print("%s %lu/%lu/%lu/%lu us %lu", Sys_Profile_Slot_Name(slot),
+        box.Row("%s\t%lu\t%lu\t%lu\t%lu\t%lu", Sys_Profile_Slot_Name(slot),
               (unsigned long) stat.Last_us, (unsigned long) stat.Avg_us, (unsigned long) stat.Max_us,
               (unsigned long) stat.Budget_us, (unsigned long) stat.Overrun_Count);
     }
+    box.Close();
 }
 
 static const char *State(Enum_Sys_Health_State state)
 {
-    static const char *const names[] = {"disabled", "starting", "ok", "warn", "offline", "fault", "uninit"};
-    return (unsigned) state < sizeof(names) / sizeof(names[0]) ? names[state] : "unknown";
+    static const char *const names[] = {"DISABLED", "STARTING", "OK", "WARN", "OFFLINE", "FAULT", "UNINIT"};
+    return (unsigned) state < sizeof(names) / sizeof(names[0]) ? names[state] : "UNKNOWN";
 }
 
-static void Health(EmbeddedCli *, char *args, void *)
+static void Health(char *args)
 {
     Struct_Sys_Health &h = Snapshot.Health;
     if (embeddedCliGetTokenCount(args))
@@ -250,17 +440,23 @@ static void Health(EmbeddedCli *, char *args, void *)
     }
     else
     {
-        Print("Health ABI v%u state=%s safe=%u voltage=%s V", (unsigned) h.ABI_Version,
-              State(h.Overall_State), (unsigned) Sys_Safety_Is_Safe(), Number(h.Power_Voltage_V));
-        Print("IMU=%s Flash=%s Power=%s", State(h.IMU.State), State(h.Flash.State), State(h.Power.State));
-        Print("devices online=%u offline=%u total=%lu crash pending=%u boot=%u",
-              (unsigned) h.Online_Device_Count, (unsigned) h.Offline_Device_Count, (unsigned long) h.Device_Count,
-              (unsigned) h.Crash_Record_Pending, (unsigned) h.Crash_Boot_Count);
+        const bool safe = Sys_Safety_Is_Safe();
+        CLI_Box box;
+        box.Open("SYSTEM HEALTH", &Summary_Grid);
+        box.Row("State\t%-9s  Motion %-8s   ABI v%u",
+                State(h.Overall_State), safe ? "allowed" : "blocked", (unsigned) h.ABI_Version);
+        box.Row("Board\tIMU %-8s  Flash %-8s  Power %s",
+                State(h.IMU.State), State(h.Flash.State), State(h.Power.State));
+        box.Row("Voltage\t%s V", Number(h.Power_Voltage_V));
+        box.Row("Devices\t%u online   %u offline   %lu total", (unsigned) h.Online_Device_Count,
+                (unsigned) h.Offline_Device_Count, (unsigned long) h.Device_Count);
+        box.Row("Crash\tpending=%u  boot=%u", (unsigned) h.Crash_Record_Pending, (unsigned) h.Crash_Boot_Count);
+        box.Close();
         Show_Profile(h.Profile);
     }
 }
 
-static void Profile(EmbeddedCli *, char *args, void *)
+static void Profile(char *args)
 {
     if (Is(args, "show", 1))
     {
@@ -277,7 +473,7 @@ static void Profile(EmbeddedCli *, char *args, void *)
     }
 }
 
-static void Param(EmbeddedCli *, char *args, void *)
+static void Param(char *args)
 {
     const char *key = embeddedCliGetToken(args, 2);
     float value;
@@ -288,11 +484,9 @@ static void Param(EmbeddedCli *, char *args, void *)
     else if (Is(args, "list", 1))
     {
         Print("parameters=%u", (unsigned) Sys_Param_Get_Count());
-        const size_t size = Sys_Param_Format_All(Snapshot.Params, sizeof(Snapshot.Params));
-        for (size_t i = 0; i < size; ++i)
-        {
-            Write_Char(CLI, Snapshot.Params[i]);
-        }
+        // 参数列表直接写入剩余发送区，预留提示符和格式化结尾。
+        if (Used + sizeof(Prompt) < sizeof(Tx))
+            Used += Sys_Param_Format_All((char *) Tx + Used, sizeof(Tx) - Used - sizeof(Prompt));
     }
     else if (Is(args, "get", 2) && Sys_Param_Get_By_Name(key, &value))
     {
@@ -317,13 +511,14 @@ static void Param(EmbeddedCli *, char *args, void *)
     }
 }
 
-static void Triple(const char *label, float x, float y, float z)
+static void Triple(const CLI_Box &box, const char *label, float x, float y, float z)
 {
-    Print("%s %s %s %s", label, Number(x), Number(y, 1), Number(z, 2));
+    box.Row("%s\t%s\t%s\t%s", label, Number(x), Number(y, 1), Number(z, 2));
 }
 
-static void IMU(EmbeddedCli *, char *args, void *)
+static void IMU(char *args)
 {
+    CLI_Box box;
     if (Is(args, "status", 1))
     {
         const Struct_BMI088_Euler_Telemetry &e = BSP_BMI088.Get_Euler_Telemetry();
@@ -331,20 +526,27 @@ static void IMU(EmbeddedCli *, char *args, void *)
         const float yaw = e.Yaw_rad, pitch = e.Pitch_rad, roll = e.Roll_rad;
         SYS_Exit_Critical(mask);
         constexpr float deg = 57.2957795f;
-        Print("initialized=%u yaw pitch roll", (unsigned) BSP_BMI088.Is_Initialized());
-        Triple("rad", yaw, pitch, roll);
-        Triple("deg", yaw * deg, pitch * deg, roll * deg);
+        box.Open(BSP_BMI088.Is_Initialized() ? "IMU / READY" : "IMU / NOT READY", &IMU_Grid);
+        box.Row("Unit\tYaw\tPitch\tRoll");
+        box.Divider();
+        Triple(box, "rad", yaw, pitch, roll);
+        Triple(box, "deg", yaw * deg, pitch * deg, roll * deg);
+        box.Close();
     }
     else if (Is(args, "calib", 1))
     {
         const Struct_BMI088_Calibration c = BSP_BMI088.Get_Calibration();
         const Class_Matrix_f32<3, 3> mount = BSP_BMI088.Get_Mount_Rotation();
-        Triple("accel bias g", c.Accel_Bias_G[0], c.Accel_Bias_G[1], c.Accel_Bias_G[2]);
-        Triple("gyro zero", c.Gyro_Zero_Offset[0], c.Gyro_Zero_Offset[1], c.Gyro_Zero_Offset[2]);
+        box.Open("IMU CALIBRATION", &IMU_Grid);
+        box.Row("Axis\tX\tY\tZ");
+        box.Divider();
+        Triple(box, "accel bias g", c.Accel_Bias_G[0], c.Accel_Bias_G[1], c.Accel_Bias_G[2]);
+        Triple(box, "gyro zero", c.Gyro_Zero_Offset[0], c.Gyro_Zero_Offset[1], c.Gyro_Zero_Offset[2]);
         for (unsigned i = 0; i < 3; ++i)
         {
-            Triple("mount", mount[i][0], mount[i][1], mount[i][2]);
+            Triple(box, "mount", mount[i][0], mount[i][1], mount[i][2]);
         }
+        box.Close();
     }
     else
     {
@@ -367,7 +569,7 @@ static bool Parse_Positive_U16(const char *text, uint16_t &value)
     return n && !*text;
 }
 
-static void SysID(EmbeddedCli *, char *args, void *)
+static void SysID(char *args)
 {
     if (Is(args, "status", 1))
     {
@@ -415,22 +617,26 @@ static void SysID(EmbeddedCli *, char *args, void *)
     }
 }
 
-static void Blackbox(EmbeddedCli *, char *args, void *)
+static void Blackbox(char *args)
 {
     if (Is(args, "status", 1))
     {
         Struct_Sys_Blackbox_Stats stats;
         Sys_Blackbox_Get_Stats(&stats);
-        Print("blackbox enabled=%u frozen=%u pushed=%lu flushed=%lu dropped=%lu high=%lu bytes=%lu protected=%u hold_error=%u",
-              (unsigned) stats.Enabled, (unsigned) stats.Frozen, (unsigned long) stats.Pushed_Count,
-              (unsigned long) stats.Flushed_Count, (unsigned long) stats.Dropped_Count,
-              (unsigned long) stats.Ring_High_Water, (unsigned long) stats.TSDB_Used_Bytes,
-              (unsigned) stats.Protected, (unsigned) stats.Hold_Error);
         const auto r = Sys_Recording_Status();
-        Print("run=%lu bank=%s older=%lu active=%u mode=%s error=%u snapshot_busy=%u rejected=%lu",
-              (unsigned long)r.Run_Id, !r.Run_Id ? "-" : r.Bank ? "B" : "A", (unsigned long)r.Previous_Id,
-              r.Active, r.Manual ? "manual" : "auto", r.Error, r.Snapshot_Busy,
-              (unsigned long)r.Snapshot_Dropped);
+        CLI_Box box;
+        box.Open("BLACKBOX", &Summary_Grid);
+        box.Row("Session\trun=%lu bank=%s older=%lu active=%u mode=%s",
+            (unsigned long) r.Run_Id, !r.Run_Id ? "-" : r.Bank ? "B" : "A", (unsigned long) r.Previous_Id,
+            r.Active, r.Manual ? "manual" : "auto");
+        box.Row("Capture\tenabled=%u frozen=%u protected=%u hold_error=%u error=%u",
+              (unsigned) stats.Enabled, (unsigned) stats.Frozen, (unsigned) stats.Protected,
+              (unsigned) stats.Hold_Error, r.Error);
+        box.Row("Samples\tpushed=%lu flushed=%lu dropped=%lu",
+            (unsigned long) stats.Pushed_Count, (unsigned long) stats.Flushed_Count, (unsigned long) stats.Dropped_Count);
+        box.Row("Storage\thigh=%lu bytes=%lu", (unsigned long) stats.Ring_High_Water, (unsigned long) stats.TSDB_Used_Bytes);
+        box.Row("Snapshot\tsnapshot_busy=%u rejected=%lu", r.Snapshot_Busy, (unsigned long) r.Snapshot_Dropped);
+        box.Close();
     }
     else if (Sys_Safety_Is_Exporting() || Pending || !Sys_Storage_Is_Ready())
     {
@@ -468,7 +674,7 @@ static void Blackbox(EmbeddedCli *, char *args, void *)
     }
 }
 
-static void Snapshots(EmbeddedCli *, char *args, void *)
+static void Snapshots(char *args)
 {
     if (Is(args, "trigger", 1) || Is(args, "trigger", 2))
     {
@@ -487,18 +693,27 @@ static void Snapshots(EmbeddedCli *, char *args, void *)
         Invalid();
         return;
     }
+    CLI_Box box;
     Struct_Snapshot_Info entry;
-    for (unsigned i=0; i<8; ++i)
+    for (unsigned i = 0; i < 8; ++i)
     {
-        if (!Sys_Snapshot_Get((page-1U)*8+i, &entry))
+        if (!Sys_Snapshot_Get((page - 1U) * 8 + i, &entry))
         {
-            if (!i) Print("No matching snapshot");
+            if (!i) { Print("No matching snapshot"); return; }
             break;
         }
-        Print("snapshot #%lu run=%lu t=%lu.%06lu bytes=%lu partial=%u %s",
-              (unsigned long)entry.Id, (unsigned long)entry.Run_Id, (unsigned long)(entry.Trigger_us/1000000U),
-              (unsigned long)(entry.Trigger_us%1000000U), (unsigned long)entry.Bytes, entry.Partial, entry.Reason);
+        if (!i)
+        {
+            box.Open("SNAPSHOTS", &Snapshots_Grid);
+            box.Row("ID\tRun\tTime (s)\tBytes\tWindow\tTrigger");
+            box.Divider();
+        }
+        box.Row("%lu\t%lu\t%lu.%06lu\t%lu\t%s\t%s",
+                (unsigned long) entry.Id, (unsigned long) entry.Run_Id, (unsigned long) (entry.Trigger_us / 1000000U),
+                (unsigned long) (entry.Trigger_us % 1000000U), (unsigned long) entry.Bytes,
+                entry.Partial ? "partial" : "full", entry.Reason);
     }
+    box.Close();
 }
 
 static const char *Event_Reason(uint32_t reason)
@@ -516,42 +731,178 @@ static const char *Event_Reason(uint32_t reason)
     return "-";
 }
 
-static void Print_Event(const Struct_Sys_Event &item)
+// 一页只取一次健康快照。只读已注册电机，既不切换使能，也不主动发 CAN 帧。
+static void Motor(char *args)
 {
-    const unsigned long session = item.Session, sequence = item.Sequence;
-    const unsigned long seconds = item.Timestamp_us / 1000000ULL;
-    const unsigned long micros = item.Timestamp_us % 1000000ULL;
-    char text[33];
-    int32_t argument;
-    if (Sys_Event_Read_Text(item,text,&argument))
+    uint16_t page = 1;
+    if (!Is(args, "list", 1) &&
+        !(Is(args, "list", 2) && Parse_Positive_U16(embeddedCliGetToken(args, 2), page)))
     {
-        const char *level = item.Kind == SYS_EVENT_INFO ? "INFO" : item.Kind == SYS_EVENT_WARN ? "WARN" : "ERROR";
-        if (item.Previous)
-            Print("#%lu session=%lu t=%lu.%06lu %s %s arg=%ld", sequence, session, seconds, micros,
-                  level, text, (long)argument);
-        else Print("#%lu session=%lu t=%lu.%06lu %s %s", sequence, session, seconds, micros, level, text);
+        Invalid();
+        return;
     }
-    else if (item.Kind == SYS_EVENT_USER)
+
+    Struct_Sys_Health &h = Snapshot.Health;
+    if (!Sys_Health_GetSnapshot(&h) || h.Device_Count > SYS_HEALTH_MAX_DEVICES)
     {
-        Print("#%lu session=%lu t=%lu.%06lu USER code=%lu arg=%lu", sequence, session, seconds, micros,
-              (unsigned long) item.Code, (unsigned long) item.Argument);
+        Print("[ERR] health unavailable");
+        return;
     }
-    else if (item.Kind == SYS_EVENT_PERMISSION)
+
+    CLI_Box box;
+    constexpr unsigned page_size = 8;
+    const unsigned first = (page - 1U) * page_size;
+    unsigned total = 0;
+    for (uint32_t i = 0; i < h.Device_Count; ++i)
     {
-        Print("#%lu session=%lu t=%lu.%06lu SYSTEM %s V=%s", sequence, session, seconds, micros,
-              item.Current ? "HEALTH_ALLOWED" : "HEALTH_STOP", Number(item.Voltage_V));
+        const auto &d = h.Device[i];
+        if (d.Type != HEALTH_DEVICE_MOTOR)
+            continue;
+        const unsigned index = total++;
+        if (index < first || index >= first + page_size)
+            continue;
+        char age[16] = "-";
+        if (d.Health.Data_Age_ms != UINT32_MAX)
+            snprintf(age, sizeof(age), "%lu", (unsigned long) d.Health.Data_Age_ms);
+        if (index == first)
+        {
+            box.Open("MOTORS", &Motors_Grid);
+            box.Row("#\tDriver\tBus\tID\tState\tEn\tAge ms\tReason");
+            box.Divider();
+        }
+        char reason[32] = "-";
+        if (d.Health.Reason)
+            snprintf(reason, sizeof(reason), "%s (0x%lx)", Event_Reason(d.Health.Reason), (unsigned long) d.Health.Reason);
+        box.Row("%u\t%.16s\t%s\t0x%lx\t%s\t%s\t%s\t%s",
+                index + 1U, d.Name ? d.Name : "-", Sys_Event_Bus_Name(d.Bus), (unsigned long) d.Id,
+                State(d.Health.State), d.Enabled ? "on" : "off", age, reason);
     }
+    if (!total)
+        Print("No motors in health snapshot");
+    else if (first >= total)
+        Print("[ERR] motor page out of range");
     else
     {
-        Print("#%lu session=%lu t=%lu.%06lu %s %s id=0x%lx type=%u %s%s->%s %s 0x%08lx V=%s",
-              sequence, session, seconds, micros, item.Name, item.Bus, (unsigned long) item.Id,
-              (unsigned) item.Type, item.Kind == SYS_EVENT_OPTIONAL ? "optional " : "",
-              State((Enum_Sys_Health_State) item.Previous), State((Enum_Sys_Health_State) item.Current),
-              Event_Reason(item.Code), (unsigned long) item.Code, Number(item.Voltage_V));
+        box.End_Columns();
+        box.Row("Motors %u  /  Page %u/%u", total, (unsigned) page, (total + page_size - 1U) / page_size);
+        box.Close();
     }
 }
 
-static void Event(EmbeddedCli *, char *args, void *)
+static const char *Level(uint8_t kind)
+{
+    return kind == SYS_EVENT_INFO ? "INFO" : kind == SYS_EVENT_WARN ? "WARN" : "ERROR";
+}
+
+static const char *Permission(const Struct_Sys_Event &item)
+{
+    return item.Current ? "HEALTH_ALLOWED" : "HEALTH_STOP";
+}
+
+// 列表和详情都用事件内的历史状态，不读取当前设备反馈。
+static void Event_Row(const CLI_Box &box, const Struct_Sys_Event &item)
+{
+    const char *source = "USER";
+    const char *voltage = "-";
+    char label[33], message[72];
+    int32_t argument;
+    if (Sys_Event_Read_Text(item, label, &argument))
+    {
+        source = Level(item.Kind);
+        if (item.Previous)
+            snprintf(message, sizeof(message), "%s  arg=%ld", label, (long) argument);
+        else
+            strcpy(message, label);
+    }
+    else if (item.Kind == SYS_EVENT_USER)
+        snprintf(message, sizeof(message), "code=%lu arg=%lu", (unsigned long) item.Code, (unsigned long) item.Argument);
+    else
+    {
+        voltage = Event_Voltage(item.Voltage_V);
+        if (item.Kind == SYS_EVENT_PERMISSION)
+        {
+            source = "SYSTEM";
+            strcpy(message, Permission(item));
+        }
+        else
+        {
+            source = item.Name;
+            if (item.Kind != SYS_EVENT_BOARD)
+            {
+                const bool bus = item.Bus[0] && strcmp(item.Bus, "-") != 0;
+                snprintf(label, sizeof(label), "%.11s %.7s%s0x%lx", item.Name, bus ? item.Bus : "",
+                         bus ? " " : "", (unsigned long) item.Id);
+                source = label;
+            }
+            snprintf(message, sizeof(message), "%s -> %s (%s%s)%s", State((Enum_Sys_Health_State) item.Previous),
+                     State((Enum_Sys_Health_State) item.Current), item.Current == HEALTH_OK ? "was " : "",
+                     Event_Reason(item.Code), item.Kind == SYS_EVENT_OPTIONAL ? " optional" : "");
+        }
+    }
+    box.Row("%lu\t%lu.%06lu\t%s\t%s\t%s", (unsigned long) item.Sequence,
+            (unsigned long) (item.Timestamp_us / 1000000ULL), (unsigned long) (item.Timestamp_us % 1000000ULL),
+            voltage, source, message);
+    if (item.Kind >= SYS_EVENT_BOARD && item.Kind <= SYS_EVENT_OPTIONAL && (item.Code & (item.Code - 1U)))
+        box.Row("\t\t\t\tmask=0x%08lx", (unsigned long) item.Code);
+}
+
+static void Event_Detail(const Struct_Sys_Event &item, bool fault)
+{
+    CLI_Box box(32);
+    box.Open(fault ? "LAST FAULT" : "LAST EVENT");
+    box.Row(" ");
+    box.Row("Run          #%lu", (unsigned long) item.Session);
+    box.Row("Event        #%lu", (unsigned long) item.Sequence);
+    const unsigned long seconds = item.Timestamp_us / 1000000ULL;
+    const unsigned long micros = item.Timestamp_us % 1000000ULL;
+    const bool ms = micros % 1000 == 0;
+    box.Row("Time         %02lu:%02lu:%02lu.%0*lu", seconds / 3600, seconds / 60 % 60,
+            seconds % 60, ms ? 3 : 6, ms ? micros / 1000 : micros);
+    char text[33];
+    int32_t argument;
+    if (Sys_Event_Read_Text(item, text, &argument))
+    {
+        box.Row("Level        %s", Level(item.Kind));
+        box.Row("Message      %s", text);
+        if (item.Previous) box.Row("Argument     %ld", (long) argument);
+    }
+    else if (item.Kind == SYS_EVENT_USER)
+    {
+        box.Row("User code    %lu", (unsigned long) item.Code);
+        box.Row("Argument     %lu", (unsigned long) item.Argument);
+    }
+    else
+    {
+        if (item.Kind == SYS_EVENT_PERMISSION)
+            box.Row("System       %s", Permission(item));
+        else
+        {
+            box.Row("Device       %s%s", item.Name, item.Type == HEALTH_DEVICE_MOTOR ? " Motor" : "");
+            if (item.Kind != SYS_EVENT_BOARD)
+            {
+                box.Row("Bus          %s", item.Bus[0] ? item.Bus : "-");
+                box.Row("ID           0x%lx", (unsigned long) item.Id);
+                if (item.Kind == SYS_EVENT_OPTIONAL) box.Row("Role         Optional");
+            }
+            box.Row("State        %s -> %s", State((Enum_Sys_Health_State) item.Previous),
+                    State((Enum_Sys_Health_State) item.Current));
+            box.Row("%-13s%s", item.Current == HEALTH_OK ? "Cleared" : "Reason",
+                    item.Code == HEALTH_REASON_STALE ? "Feedback Timeout" : Event_Reason(item.Code));
+            box.Row("Mask         0x%08lx", (unsigned long) item.Code);
+        }
+        box.Row("Voltage      %s V", Event_Voltage(item.Voltage_V));
+
+        Struct_Snapshot_Info snap;
+        if (Sys_Snapshot_Find_Health(item.Session, item.Timestamp_us, &snap))
+            box.Row("Snapshot     #%lu%s", (unsigned long) snap.Id, snap.Partial ? " (partial)" : "");
+        else
+            box.Row("Snapshot     -");
+    }
+    box.Row(" ");
+    box.Close();
+}
+
+static void Event(char *args)
 {
     const unsigned count = embeddedCliGetTokenCount(args);
     if (!count) { Invalid(); return; }
@@ -562,17 +913,23 @@ static void Event(EmbeddedCli *, char *args, void *)
     const auto stats = Sys_Event_Get_Stats(view);
     if (Is(args,"status",keys))
     {
-        Print("event ready=%u session=%lu saved=%lu remaining=%lu pending=%lu dropped=%lu invalid=%lu",
-              (unsigned)stats.Ready, (unsigned long)stats.Session, (unsigned long)stats.Saved,
-              (unsigned long)stats.Remaining, (unsigned long)stats.Pending, (unsigned long)stats.Dropped,
-              (unsigned long)stats.Invalid);
+        CLI_Box box;
+        box.Open("EVENT STORAGE", &Summary_Grid);
+        box.Row("Session\tready=%u session=%lu saved=%lu remaining=%lu", (unsigned) stats.Ready,
+                (unsigned long) stats.Session, (unsigned long) stats.Saved, (unsigned long) stats.Remaining);
+        box.Row("Queue\tpending=%lu dropped=%lu invalid=%lu", (unsigned long) stats.Pending,
+                (unsigned long) stats.Dropped, (unsigned long) stats.Invalid);
+        box.Close();
     }
     else if (!stats.Ready) Print("[ERR] event storage unavailable");
     else if (Is(args,"clear",1)) Submit(SYS_STORAGE_CLEAR_EVENTS,"event clear");
     else if (Is(args,"last",keys) || Is(args,"fault",keys))
     {
         Struct_Sys_Event item;
-        if (Sys_Event_Get_Last(&item,Is(args,"fault",keys),view)) Print_Event(item);
+        if (Sys_Event_Get_Last(&item, Is(args, "fault", keys), view))
+        {
+            Event_Detail(item, Is(args, "fault", keys));
+        }
         else Print("No matching event");
     }
     else if (Is(args,"list",keys) || Is(args,"list",keys+1))
@@ -590,7 +947,7 @@ static void Event(EmbeddedCli *, char *args, void *)
     else Invalid();
 }
 
-static void Crash(EmbeddedCli *, char *args, void *)
+static void Crash(char *args)
 {
     if (Is(args, "clear", 1))
     {
@@ -610,7 +967,7 @@ static void Crash(EmbeddedCli *, char *args, void *)
               (unsigned long) c.HFSR, (unsigned long) c.BFAR, (unsigned long) c.MMFAR);
         for (unsigned i = 0; i < c.Text_Length && i < sizeof(c.Text); ++i)
         {
-            Write_Char(CLI, c.Text[i]);
+            Write_Char(c.Text[i]);
         }
     }
     else
@@ -619,7 +976,7 @@ static void Crash(EmbeddedCli *, char *args, void *)
     }
 }
 
-static void MSC(EmbeddedCli *, char *args, void *)
+static void MSC(char *args)
 {
 #ifdef H7_USB_USE_CHERRYUSB
     if (Is(args, "status", 1))
@@ -649,7 +1006,7 @@ static void MSC(EmbeddedCli *, char *args, void *)
 #endif
 }
 
-static void Eric(EmbeddedCli *, char *args, void *)
+static void Eric(char *args)
 {
     if (Is(args, "cdc", 1))
     {
@@ -669,30 +1026,41 @@ static void Eric(EmbeddedCli *, char *args, void *)
     Print("[OK] eric %s", EricTool_USB.Get_Transport() == ERICTOOL_USB_TRANSPORT_CDC0 ? "cdc" : "winusb");
 }
 
-static const CliCommandBinding Commands[] = {
-    {"health", "ABI v6 and WCET", true, nullptr, Health},
-    {"profile", "show | reset", true, nullptr, Profile},
-    {"param", "list | get <key> | set <key> <val> | save | reset", true, nullptr, Param},
-    {"imu", "status | calib", true, nullptr, IMU},
-    {"sysid", "status | stop | prbs <amp> <div_ticks> <dur_s> | chirp <amp> <f0_hz> <f1_hz> <dur_s> [log]",
-     true, nullptr, SysID},
-    {"blackbox", "status | start | on | off | freeze | unfreeze | clear", true, nullptr, Blackbox},
-    {"snapshot", "list [page] | trigger [reason]", true, nullptr, Snapshots},
-    {"event", "status|last|fault|list [previous|startup] [page] | clear", true, nullptr, Event},
-    {"crash", "show | clear", true, nullptr, Crash},
-    {"msc", "status | on | off (stop mode)", true, nullptr, MSC},
-    {"eric", "status | cdc | winusb", true, nullptr, Eric}
+struct CLI_Command
+{
+    const char *name;
+    const char *help;
+    void (*handler)(char *args);
+};
+
+static void Show_Help(char *args);
+
+// 命令名、帮助文本与处理函数只保存一份，同时供 help 和派发查询。
+static const CLI_Command Commands[] = {
+    {"help", "[command]", Show_Help},
+    {"health", "ABI v6 and WCET", Health},
+    {"motor", "list [page] (read-only health snapshot)", Motor},
+    {"profile", "show | reset", Profile},
+    {"param", "list | get <key> | set <key> <val> | save | reset", Param},
+    {"imu", "status | calib", IMU},
+    {"sysid", "status | stop | prbs A div s | chirp A f0 f1 s [log]", SysID},
+    {"blackbox", "status | start | on | off | freeze | unfreeze | clear", Blackbox},
+    {"snapshot", "list [page] | trigger [reason]", Snapshots},
+    {"event", "status|last|fault|list [previous|startup] [page] | clear", Event},
+    {"crash", "show | clear", Crash},
+    {"msc", "status | on | off (stop mode)", MSC},
+    {"eric", "status | cdc | winusb", Eric}
 };
 
 // CDC1 与 RTT 独立组行，避免两端半行拼成有效命令。只把完整、未截断的行交给解析器。
 struct Struct_CLI_Input
 {
-    char Data[126];
+    char Data[126 + 2]; // 原位分词需要双零结尾
     uint16_t Size;
     bool Invalid;
 };
 static CLI_D1 Struct_CLI_Input CDC_Input, RTT_Input;
-static CLI_D1 bool RTT_First;
+static CLI_D1 bool RTT_First, Initial_Prompt;
 
 static int Read_RTT()
 {
@@ -705,34 +1073,14 @@ static int Read_RTT()
 
 bool Sys_CLI_Init(Sys_CLI_Write_Callback custom_writer, Sys_CLI_Read_Callback reader)
 {
-    EmbeddedCliConfig config = {};
-    config.invitation = "> ";
-    config.rxBufferSize = 128;
-    config.cmdBufferSize = 128;
-    config.maxBindingCount = sizeof(Commands) / sizeof(Commands[0]);
-    config.cliBuffer = CLI_Buffer;
-    config.cliBufferSize = sizeof(CLI_Buffer);
-    CLI = embeddedCliNew(&config);
-    if (!CLI)
-    {
-        return false;
-    }
-    for (unsigned i = 0; i < config.maxBindingCount; ++i)
-    {
-        if (!embeddedCliAddBinding(CLI, Commands[i]))
-        {
-            CLI = nullptr;
-            return false;
-        }
-    }
     Writer = custom_writer;
     Reader = reader ? reader : Read_RTT;
-    CLI->writeChar = Write_Char;
     CDC_Input = {};
     RTT_Input = {};
     Head = Tail = Sent = Used = Retries = 0;
     Dropping = RTT_First = false;
     Pending = nullptr;
+    Initial_Prompt = true;
     return true;
 }
 
@@ -778,7 +1126,94 @@ static int Read_CDC()
     return c;
 }
 
-static void Ignore_Echo(EmbeddedCli *, char) {}
+// 只有整行仅含一个单词时才允许唯一前缀补全。带参数的命令必须完整匹配。
+static const CLI_Command *Find_Command(const char *word, bool complete)
+{
+    const size_t length = strlen(word);
+    const CLI_Command *match = nullptr;
+    for (const auto &cmd : Commands)
+    {
+        if (strcmp(word, cmd.name) == 0)
+            return &cmd;
+        if (complete && strncmp(word, cmd.name, length) == 0)
+        {
+            if (match)
+                return nullptr;
+            match = &cmd;
+        }
+    }
+    return match;
+}
+
+static void Unknown(const char *word)
+{
+    Print("Unknown command: \"%s\". Write \"help\" for a list of available commands", word);
+}
+
+static void Show_Help(char *args)
+{
+    const unsigned count = embeddedCliGetTokenCount(args);
+    if (count == 0)
+    {
+        CLI_Box box;
+        box.Open("CAT_BSP  /  COMMANDS", &Summary_Grid);
+        for (const auto &cmd : Commands)
+            box.Row("%s\t%s", cmd.name, cmd.help);
+        box.Close();
+        return;
+    }
+    if (count != 1)
+    {
+        Print("Command \"help\" receives one or zero arguments");
+        return;
+    }
+    const CLI_Command *cmd = Find_Command(args, false);
+    if (cmd)
+        Print(" * %s\r\n    %s", cmd->name, cmd->help);
+    else
+        Unknown(args);
+}
+
+static void Dispatch(Struct_CLI_Input &input)
+{
+    input.Data[input.Size] = '\0';
+    embeddedCliTokenizeArgs(input.Data);
+    const char *word = input.Data;
+    if (!*word)
+    {
+        Write_Text("\r\n");
+        return;
+    }
+
+    const size_t length = strlen(word);
+    const CLI_Command *cmd = Find_Command(word, length == input.Size);
+    if (cmd && length == input.Size)
+        Write_Text(cmd->name + length);
+    Write_Text("\r\n");
+
+    // 无参数时沿用空指针约定，分词器只在最后一个词后面预留了两个零。
+    char *args = input.Data + length + 1U;
+    if (!*args) args = nullptr;
+    if (!cmd)
+    {
+        // 多个命令有相同前缀时只列候选，不执行任意一个。
+        bool listed = false;
+        if (length == input.Size)
+        {
+            for (const auto &candidate : Commands)
+            {
+                if (strncmp(word, candidate.name, length) != 0) continue;
+                Print(" * %s", candidate.name);
+                listed = true;
+            }
+        }
+        if (!listed) Unknown(word);
+    }
+    else if (args && (!strcmp(args, "-h") || !strcmp(args, "--help")))
+        Print("    %s", cmd->help);
+    else
+        cmd->handler(args);
+}
 
 static bool Consume(Struct_CLI_Input &input, bool rtt)
 {
@@ -792,7 +1227,8 @@ static bool Consume(Struct_CLI_Input &input, bool rtt)
         if (!rtt && c == Lost_Line)
         {
             input = {};
-            Print("[ERR] RX overflow");
+            Write_Text("\r\n[ERR] RX overflow\r\n");
+            Write_Text(Prompt);
             return true;
         }
         if (c == '\r' || c == '\n')
@@ -800,23 +1236,16 @@ static bool Consume(Struct_CLI_Input &input, bool rtt)
             if (input.Invalid)
             {
                 input = {};
-                Print("[ERR] invalid or too long line");
+                Write_Text("\r\n[ERR] invalid or too long line\r\n");
+                Write_Text(Prompt);
                 return true;
             }
             if (!input.Size)
             {
                 continue;
             }
-            // 组行时已实时回显。库只负责解析和命令输出。
-            CLI->writeChar = Ignore_Echo;
-            for (unsigned j = 0; j < input.Size; ++j)
-            {
-                embeddedCliReceiveChar(CLI, input.Data[j]);
-            }
-            embeddedCliProcess(CLI);
-            CLI->writeChar = Write_Char;
-            embeddedCliReceiveChar(CLI, '\r');
-            embeddedCliProcess(CLI);
+            Dispatch(input);
+            Write_Text(Prompt);
             input.Size = 0;
             return true;
         }
@@ -829,20 +1258,20 @@ static bool Consume(Struct_CLI_Input &input, bool rtt)
             if (input.Size)
             {
                 --input.Size;
-                Write_Char(CLI, '\b');
-                Write_Char(CLI, ' ');
-                Write_Char(CLI, '\b');
+                Write_Char('\b');
+                Write_Char(' ');
+                Write_Char('\b');
             }
         }
         // 命令语法不使用引号或转义，拒绝解析器会静默删除的尾随字符。
-        else if (c < 32 || c > 126 || c == '"' || c == '\\' || input.Size == sizeof(input.Data))
+        else if (c < 32 || c > 126 || c == '"' || c == '\\' || input.Size == sizeof(input.Data) - 2U)
         {
             input.Invalid = true;
         }
         else
         {
             input.Data[input.Size++] = (char) c;
-            Write_Char(CLI, (char) c);
+            Write_Char((char) c);
         }
     }
     return false;
@@ -850,7 +1279,7 @@ static bool Consume(Struct_CLI_Input &input, bool rtt)
 
 void Sys_CLI_Process(void)
 {
-    if (!CLI)
+    if (!Reader)
     {
         return;
     }
@@ -859,20 +1288,42 @@ void Sys_CLI_Process(void)
         Flush(false);
         return;
     }
-    embeddedCliProcess(CLI);
+    if (Initial_Prompt)
+    {
+        Write_Text(Prompt);
+        Initial_Prompt = false;
+    }
     bool success;
     if (Pending && Sys_Storage_Poll(&success))
     {
-        Print("[%s] %s", success ? "OK" : "ERR", Pending);
-        if (success && Pending == Event_List)
+        // 异步结果只重画一次提示符。保留正在键入的半行。
+        const Struct_CLI_Input &input = CDC_Input.Size ? CDC_Input : RTT_Input;
+        Write_Text(input.Size ? "\r\n" : "\r");
+        if (success && Pending == Event_List && Event_Page.Count)
         {
-            Print("page=%lu count=%lu", (unsigned long) Event_Page.Number, (unsigned long) Event_Page.Count);
+            Print("[OK] event list");
+            CLI_Box box;
+            box.Open("EVENT LOG");
+            box.Row("Run #%lu   /   Page %lu   /   Count %lu   /   Newest first",
+                    (unsigned long) Event_Page.Items[0].Session, (unsigned long) Event_Page.Number,
+                    (unsigned long) Event_Page.Count);
+            box.Begin_Columns(Events_Grid);
+            box.Row("#\tTime (s)\t  V  \tSource\tEvent");
+            box.Divider();
             for (uint32_t i = 0U; i < Event_Page.Count; ++i)
-            {
-                Print_Event(Event_Page.Items[i]);
-            }
+                Event_Row(box, Event_Page.Items[i]);
+            box.Close();
         }
+        else if (success && Pending == Event_List)
+            Print("[OK] event list  |  Page %lu  |  No matching event", (unsigned long) Event_Page.Number);
+        else
+            Print("[%s] %s", success ? "OK" : "ERR", Pending);
         Pending = nullptr;
+        Write_Text(Prompt);
+        for (unsigned i = 0; i < input.Size; ++i)
+            Write_Char(input.Data[i]);
+        Flush(true);
+        return;
     }
     // 每轮最多派发一条命令，交替优先级，避免持续输入饿死另一端。
     if (!Consume(RTT_First ? RTT_Input : CDC_Input, RTT_First))

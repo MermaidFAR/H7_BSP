@@ -62,6 +62,8 @@ bool Class_NOR::Erase_Sector(uint32_t address)
     return true;
 }
 
+static unsigned Test_Motors;
+static bool Health_Unavailable;
 bool Sys_Health_Is_Safe() { return Safe; }
 bool Sys_Health_GetSnapshot(Struct_Sys_Health *h)
 {
@@ -71,6 +73,24 @@ bool Sys_Health_GetSnapshot(Struct_Sys_Health *h)
     h->Power_Voltage_V = SYS_Health.Power_Voltage_V;
     h->Online_Device_Count = 3;
     h->Device_Count = 3;
+    if (Health_Unavailable)
+        return false;
+    if (Test_Motors)
+    {
+        h->Device_Count = 1 + Test_Motors;
+        h->Device[0].Type = HEALTH_DEVICE_SENSOR;
+        for (unsigned i = 1; i <= Test_Motors; ++i)
+        {
+            auto &d = h->Device[i];
+            d.Name = "DJI";
+            d.Type = HEALTH_DEVICE_MOTOR;
+            d.Id = 0x200 + i;
+            d.Enabled = true;
+            d.Health = {HEALTH_OK, 0, 2};
+        }
+        h->Device[2].Health = {HEALTH_OFFLINE, HEALTH_REASON_STALE, 51};
+        h->Device[3].Health = {HEALTH_STARTING, HEALTH_REASON_NO_DATA, UINT32_MAX};
+    }
     Sys_Profile_Get_All(h->Profile);
     return true;
 }
@@ -162,9 +182,50 @@ static void Flush_Storage()
     Current = &Client;
 }
 
+// 检查 UTF-8 边框在等宽终端中的实际列数。演示数据只用 ASCII、框线和中文。
+static void Check_Box(unsigned expected = 1U, unsigned dividers = 0U)
+{
+    assert(Output.find_first_of("\033\t") == std::string::npos);
+    unsigned width = 0, boxes = 0, max_lines = 0;
+    std::string active;
+    for (size_t start = 0, end; (end = Output.find("\r\n", start)) != std::string::npos; start = end + 2)
+    {
+        const std::string row = Output.substr(start, end - start);
+        const bool top = row.rfind("  ┌", 0) == 0;
+        if (!width && !top) continue;
+        const bool bottom = row.rfind("  └", 0) == 0;
+        const bool divider = row.rfind("  ├", 0) == 0;
+        assert(top || bottom || divider || row.rfind("  │", 0) == 0);
+        assert(row.size() >= 3 && row.substr(row.size() - 3) == (top ? "┐" : bottom ? "┘" : divider ? "┤" : "│"));
+        unsigned columns = 0;
+        // 相邻行的竖线必须落在同一显示列，且上下端点必须连到横线。
+        std::string above, below;
+        for (size_t i = 0; i < row.size(); ++i)
+        {
+            const unsigned char c = row[i];
+            if ((c & 0xc0U) == 0x80U) continue;
+            if (c == 0xe2U && columns > 2U && i + 3U < row.size())
+            {
+                const std::string mark = row.substr(i, 3);
+                if (mark == "│" || mark == "┼" || mark == "┴") above += (char) columns;
+                if (mark == "│" || mark == "┼" || mark == "┬") below += (char) columns;
+            }
+            columns += c >= 0xe3U ? 2U : 1U;
+        }
+        assert(above == active);
+        active = below;
+        if (active.size() > max_lines) max_lines = (unsigned) active.size();
+        if (top) { assert(width == 0); width = columns; ++boxes; }
+        assert(columns == width && columns <= 78U);
+        if (bottom) width = 0;
+    }
+    assert(!width && boxes == expected && active.empty() && max_lines == dividers);
+}
+
 static void Events()
 {
     Command("event status", "ready=1 session=1 saved=0 remaining=2432");
+    Check_Box(1, 1);
     Command("event fault", "No matching event");
     Command("event list 0", "[ERR]");
     Command("event list bad", "[ERR]");
@@ -192,7 +253,9 @@ static void Events()
     h.Device[0].Health = {HEALTH_OK, 0, 0};
     Sys_Event_Observe_Health(h);
     Flush_Storage();
-    Command("event last", "optional offline->ok STALE");
+    Command("event last", "OFFLINE -> OK");
+    Expect("Role         Optional");
+    Expect("Cleared      Feedback Timeout");
     h.Device[0] = h.Device[1];
     h.Device_Count = 1;
     h.Device[0].Health = {HEALTH_OFFLINE, HEALTH_REASON_STALE, 101};
@@ -203,8 +266,13 @@ static void Events()
     assert(Sys_Event_Get_Stats().Pending == 2);
     Flush_Storage();
     Command("event fault", "DM");
-    Expect("id=0x21 type=1 ok->offline STALE");
-    Expect("t=12.345678");
+    Expect("Device       DM Motor");
+    Expect("ID           0x21");
+    Expect("OK -> OFFLINE");
+    Expect("Reason       Feedback Timeout");
+    Expect("Mask         0x00000002");
+    Expect("Snapshot     -");
+    Expect("12.345678");
     Command("event last", "HEALTH_STOP");
     h.Device[0].Health = {HEALTH_OK, 0, 0};
     h.Safe_To_Run = 1;
@@ -214,31 +282,48 @@ static void Events()
     Command("event last", "HEALTH_ALLOWED");
     assert(SYS_Event.Record(101, 42) && Device_Record(102, 43));
     Flush_Storage();
-    Command("event last", "USER code=102 arg=43");
+    Command("event last", "User code    102");
+    Expect("Argument     43");
     Command("event list", "[queued] event list");
     Command("event list 2", "[ERR]");
     Complete("event list");
-    Expect("page=1 count=6");
-    Expect("USER code=101 arg=42");
-    Expect("ok->offline STALE");
+    Expect("Run #1   /   Page 1   /   Count 6");
+    Expect("│     - │ USER           │ code=101 arg=42");
+    Expect("OK -> OFFLINE (STALE)");
     Command("event list 2", "[queued]");
     Complete("event list");
-    Expect("page=2 count=2");
+    Expect("Page 2   /   Count 2");
     Expect("Vision");
     Command("event list 3", "[queued]");
     Complete("event list");
-    Expect("page=3 count=0");
+    Expect("Page 3  |  No matching event");
     assert(SYS_Event.Warn("Motor offline", -3) && SYS_Event.Info("电机恢复"));
     assert(!SYS_Event.Info("") && !SYS_Event.Error("123456789012345678901234567890123"));
     Flush_Storage();
-    Command("event last","INFO 电机恢复");
+    Command("event last", "Level        INFO");
+    Expect("Message      电机恢复");
+    Check_Box();
     Command("event list","[queued]");
     Complete("event list");
-    Expect("WARN Motor offline arg=-3");
+    Expect("WARN           │ Motor offline  arg=-3");
+    Check_Box(1, 4);
+    // 事件读取完成时不能覆盖正在键入的下一条命令，也不能逐行重画提示符。
+    Command("event list", "[queued]");
+    Feed("hea");
+    Complete("event list");
+    Check_Box(1, 4);
+    Expect("CAT_BSP> hea");
+    assert(Output.find("CAT_BSP> ") == Output.rfind("CAT_BSP> "));
+    Feed("lth\r");
+    Expect("SYSTEM HEALTH");
     assert(Sys_Storage_Init());
     Control(10);
     Command("event status", "session=1 saved=10");
-    Command("event fault previous", "session=1 t=12.345678 DM");
+    Command("event fault previous", "LAST FAULT");
+    Expect("Run          #1");
+    Expect("00:00:12.345678");
+    Expect("Voltage      24.50 V");
+    Expect("Device       DM Motor");
     Command("blackbox status", "active=0");
     Expect("protected=1 hold_error=0");
     Command("blackbox on", "[OK]");
@@ -247,6 +332,7 @@ static void Events()
     Command("blackbox start", "[queued]");
     Flush_Storage();
     Command("blackbox status","run=2 bank=B older=1 active=1");
+    Check_Box(1, 1);
     Command("event fault previous","DM");
     Command("event list previous 2","[queued]");
     Complete("event list");
@@ -254,17 +340,28 @@ static void Events()
     Control(2);
     assert(SYS_Event.Error("drive", -12));
     Flush_Storage();
-    Command("event fault", "ERROR drive arg=-12");
+    Command("event fault", "Level        ERROR");
+    Expect("Message      drive");
+    Expect("Argument     -12");
     Command("event clear", "[queued]");
     Complete("event clear");
     Command("event status", "saved=0 remaining=2432");
     Command("event fault previous","DM");
-    Command("blackbox status", "frozen=0 pushed=1");
+    Command("blackbox status", "frozen=0");
+    Expect("pushed=1");
     Command("snapshot trigger motor","[queued]");
     Flush_Storage();
     Now+=1100000;
     Flush_Storage();
     Command("snapshot list","motor");
+    Check_Box(1, 5);
+    assert(SYS_Event.Warn("123456789012345678901234电机", -12));
+    Flush_Storage();
+    Command("event list", "[queued]");
+    Complete("event list");
+    // 末栏只剩一格时，双宽汉字整字移到下一行。前四栏仍须留白。
+    Expect("│" + std::string(6, ' ') + "│" + std::string(14, ' ') + "│" + std::string(7, ' ') + "│" + std::string(16, ' ') + "│ 电机  arg=-12");
+    Check_Box(1, 4);
     Command("blackbox format","[ERR] invalid");
 }
 
@@ -487,31 +584,62 @@ static void Task_Services()
     assert(!Sys_Storage_Run_Background() && MSC_Polls == 4);
 }
 
+static void Motors()
+{
+    Command("help motor", "list [page]");
+    Expect("CAT_BSP> ");
+    Command("motor list", "No motors in health snapshot");
+    Test_Motors = 9;
+    const unsigned before = Discards;
+    const bool motion = Motion;
+    Command("motor list", "Motors 9  /  Page 1/2");
+    Check_Box(1, 7);
+    Expect("1 │ DJI      │ -     │ 0x201  │ OK       │ on  │      2 │ -");
+    Expect("2 │ DJI      │ -     │ 0x202  │ OFFLINE  │ on  │     51 │ STALE (0x2)");
+    Expect("STARTING │ on  │      - │ NO_DATA (0x1)");
+    assert(Output.find("0x209") == std::string::npos);
+    Command("motor list 2", "9 │ DJI      │ -     │ 0x209");
+    Expect("Motors 9  /  Page 2/2");
+    for (const char *bad : {"motor", "motor start", "motor list 0", "motor list 3",
+                            "motor list 65536", "motor list 2 extra"})
+        Command(bad, "[ERR]");
+    Health_Unavailable = true;
+    Command("motor list", "[ERR] health unavailable");
+    assert(Discards == before && Motion == motion);
+}
+
 static void Health_Profile_IMU()
 {
     for (unsigned i = 0; i < 8; ++i)
         Sys_Profile_End((Enum_Sys_Profile_Slot) i, Sys_Profile_Begin() - 20 - i, 10);
     for (const char *cmd : {"health", "profile show"})
     {
-        Command(cmd, "last/avg/max/budget");
+        Command(cmd, "Last │      Avg │      Max │   Budget");
+        Check_Box(!strcmp(cmd, "health") ? 2U : 1U, 5);
         if (!strcmp(cmd, "health"))
         {
-            Expect("ABI v6 state=ok safe=1 voltage=24.5 V");
-            Expect("devices online=3");
+            Expect("State      │ OK");
+            Expect("Motion allowed    ABI v6");
+            Expect("24.5 V");
+            Expect("Devices    │ 3 online");
         }
         for (unsigned i = 0; i < 8; ++i)
         {
-            const std::string n = std::to_string(20 + i);
-            Expect(std::string(Sys_Profile_Slot_Name((Enum_Sys_Profile_Slot) i)) + " " + n + "/" + n + "/" + n + "/10 us 1");
+            char row[96];
+            snprintf(row, sizeof(row), "%-15s │ %8u │ %8u │ %8u │ %8u │ %10u",
+                     Sys_Profile_Slot_Name((Enum_Sys_Profile_Slot) i), 20 + i, 20 + i, 20 + i, 10, 1);
+            Expect(row);
         }
     }
     Command("profile reset", "[OK]");
-    Command("profile show", "USER_2 0/0/0/0 us 0");
-    Command("imu status", "rad 1 0 -1");
-    Expect("deg 57.");
-    Command("imu calib", "gyro zero 4 5 6");
-    Expect("accel bias g 1 2 3");
-    Expect("mount 0 1 0");
+    Command("profile show", "USER_2          │        0 │        0 │        0 │        0 │          0");
+    Command("imu status", "rad               │             1 │             0 │            -1");
+    Check_Box(1, 3);
+    Expect("deg               │    57.");
+    Command("imu calib", "gyro zero         │             4 │             5 │             6");
+    Check_Box(1, 3);
+    Expect("accel bias g      │             1 │             2 │             3");
+    Expect("mount             │             0 │             1 │             0");
 }
 
 static void Param()
@@ -543,11 +671,13 @@ static void SysID_Blackbox()
 {
     Command("blackbox off", "[OK]");
     Control(2);
-    Command("blackbox status", "enabled=0 frozen=0 pushed=0");
+    Command("blackbox status", "enabled=0 frozen=0");
+    Expect("pushed=0");
     Command("blackbox on", "[OK]");
     Command("blackbox freeze", "[OK]");
     Control(2);
-    Command("blackbox status", "enabled=1 frozen=1 pushed=0");
+    Command("blackbox status", "enabled=1 frozen=1");
+    Expect("pushed=0");
     Command("blackbox unfreeze", "[OK]");
     Safe = false;
     Command("sysid prbs 1 1 1", "[ERR] unsafe");
@@ -657,6 +787,21 @@ static void Eric_Transport()
 static void Input()
 {
     Command("help", "sysid");
+    Check_Box(1, 1);
+    for (const char *cmd : {"help motor", "motor -h", "motor --help", "  help   motor  "})
+        Command(cmd, "list [page]");
+    Command("help unknown", "Unknown command");
+    Command("help motor list", "one or zero arguments");
+    Command("   ", "CAT_BSP> ");
+    Command("hea", "SYSTEM HEALTH");
+    Command("  param   get  gain   ", "gain=1.25");
+    Command("h", " * help");
+    Expect(" * health");
+    assert(Output.find("SYSTEM HEALTH") == std::string::npos);
+    for (const char *cmd : {"pa set gain 2", "mo list", "hea ", "bl clear", "ms on"})
+        Command(cmd, "Unknown command");
+    Command("param --help set gain 2", "set <key>");
+    assert(Gain == 1.25f && !USB_MSC_Is_Export_Mode());
     for (const char *cmd : {"health extra", "profile", "param", "param set gain", "imu x",
                             "sysid", "blackbox", "crash clear x", "msc x", "eric cdc y"})
         Command(cmd, "[ERR]");
@@ -672,7 +817,7 @@ static void Input()
     Feed("param set gain ");
     RTT = "6\nimu status\r";
     Pump();
-    Expect("initialized=1");
+    Expect("IMU / READY");
     assert(Gain == 1.25f);
     Feed("7\r");
     assert(Gain == 7);
@@ -681,11 +826,18 @@ static void Input()
     Pump();
     Expect("USER_2");
     assert(Gain == 7);
-    Command("imu statux\bs", "initialized=1");
+    Command("imu statux\bs", "IMU / READY");
     Command("param list", "parameters=64");
     Expect("test.channel.61=61");
     const std::string expected = Output;
     assert(expected.size() > 2 * USB_BUFFER_SIZE);
+    // 异步结果先整页送出，紧随其后的参数列表必须完整返回。
+    Command("event list", "[queued]");
+    Flush_Storage();
+    Output.clear();
+    Feed("param list\r");
+    Expect("[OK] event list");
+    Expect(expected);
     assert(Sys_CLI_Init(nullptr, Read));
     Pump();
     Busy = 2;
@@ -702,6 +854,8 @@ int main(int argc, char **argv)
 {
     assert(argc == 2);
     assert(embeddedCliNewDefault() == nullptr);
+    Sys_CLI_Process(); // 初始化前不派发，也不输出提示符。
+    assert(Output.empty());
     memset(NOR, 0xff, sizeof(NOR));
     SYS_Health.Power_Voltage_V = 24.5f;
     Sys_Profile_Init();
@@ -732,7 +886,8 @@ int main(int argc, char **argv)
     if (name == "channels") { Channels(); return 0; }
     if (name == "control_services") { Control_Services(); return 0; }
     assert(Sys_CLI_Init(Write, Read));
-    if (name == "health_profile_imu") Health_Profile_IMU();
+    if (name == "motor_list") Motors();
+    else if (name == "health_profile_imu") Health_Profile_IMU();
     else if (name == "events") Events();
     else if (name == "param") Param();
     else if (name == "sysid_blackbox") SysID_Blackbox();
