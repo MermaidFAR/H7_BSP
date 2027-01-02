@@ -1,5 +1,5 @@
 {
-  "commit": "1bf8c81d7dfe",
+  "commit": "e0757e0b2fcc",
   "modules": [
     {
       "id": "Application/PowerControl",
@@ -6918,8 +6918,8 @@
           "sections": []
         },
         "FLASH": {
-          "used": 168732,
-          "percent": 16.0915,
+          "used": 168708,
+          "percent": 16.0892,
           "sections": [
             {
               "section": ".isr_vector",
@@ -6929,31 +6929,31 @@
             {
               "section": ".text",
               "address": "0x080002D0",
-              "bytes": 149752
+              "bytes": 149728
             },
             {
               "section": ".rodata",
-              "address": "0x08024BC8",
+              "address": "0x08024BB0",
               "bytes": 16528
             },
             {
               "section": ".ARM",
-              "address": "0x08028C58",
+              "address": "0x08028C40",
               "bytes": 8
             },
             {
               "section": ".init_array",
-              "address": "0x08028C60",
+              "address": "0x08028C48",
               "bytes": 16
             },
             {
               "section": ".fini_array",
-              "address": "0x08028C70",
+              "address": "0x08028C58",
               "bytes": 4
             },
             {
               "section": ".data (LMA)",
-              "address": "0x08028C74",
+              "address": "0x08028C5C",
               "bytes": 1704
             }
           ]
@@ -7029,8 +7029,8 @@
           "sections": []
         },
         "FLASH": {
-          "used": 195552,
-          "percent": 18.6493,
+          "used": 195576,
+          "percent": 18.6516,
           "sections": [
             {
               "section": ".isr_vector",
@@ -7040,31 +7040,31 @@
             {
               "section": ".text",
               "address": "0x080002D0",
-              "bytes": 175824
+              "bytes": 175848
             },
             {
               "section": ".rodata",
-              "address": "0x0802B1A0",
+              "address": "0x0802B1B8",
               "bytes": 17276
             },
             {
               "section": ".ARM",
-              "address": "0x0802F51C",
+              "address": "0x0802F534",
               "bytes": 8
             },
             {
               "section": ".init_array",
-              "address": "0x0802F524",
+              "address": "0x0802F53C",
               "bytes": 16
             },
             {
               "section": ".fini_array",
-              "address": "0x0802F534",
+              "address": "0x0802F54C",
               "bytes": 4
             },
             {
               "section": ".data (LMA)",
-              "address": "0x0802F538",
+              "address": "0x0802F550",
               "bytes": 1704
             }
           ]

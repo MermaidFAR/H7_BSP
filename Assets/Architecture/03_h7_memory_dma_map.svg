@@ -108,8 +108,8 @@
 <text x="65" y="897" font-size="15" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">0.00%</text>
 <text x="274.857" y="813" font-size="16" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">FLASH</text>
 <rect x="274.857" y="830" width="187.857" height="9" rx="4" fill="#E2E8F0" stroke="none"/>
-<rect x="274.857" y="830" width="30.229" height="9" rx="4" fill="#4338CA" stroke="none"/>
-<text x="274.857" y="870" font-size="16" fill="#0F172A" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">168,732 B</text>
+<rect x="274.857" y="830" width="30.2247" height="9" rx="4" fill="#4338CA" stroke="none"/>
+<text x="274.857" y="870" font-size="16" fill="#0F172A" font-weight="500" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">168,708 B</text>
 <text x="274.857" y="897" font-size="15" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">16.09%</text>
 <text x="484.714" y="813" font-size="16" fill="#0F172A" font-weight="600" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">DTCMRAM</text>
 <rect x="484.714" y="830" width="187.857" height="9" rx="4" fill="#E2E8F0" stroke="none"/>
@@ -137,5 +137,5 @@
 <text x="1324.14" y="897" font-size="15" fill="#475569" font-weight="400" text-anchor="start" font-family="'JetBrainsMono Nerd Font Mono', 'DejaVu Sans Mono', monospace">25.00%</text>
 <line x1="44" y1="965" x2="1556" y2="965" stroke="#CBD5E1" stroke-width="1"/>
 <text x="44" y="991" font-size="14" fill="#475569" font-weight="400" text-anchor="start">图例　红色指出 DMA 限制，青色标记专用区域；运行期任务栈水位由 SystemView / 调试器实板采集。</text>
-<text x="1556" y="991" font-size="14" fill="#475569" font-weight="400" text-anchor="end">CAT_BSP   ·   源码 1bf8c81d7dfe   ·   69 个源码模块</text>
+<text x="1556" y="991" font-size="14" fill="#475569" font-weight="400" text-anchor="end">CAT_BSP   ·   源码 e0757e0b2fcc   ·   69 个源码模块</text>
 </svg>
