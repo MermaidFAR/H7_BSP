@@ -400,6 +400,14 @@ static void Hold()
     Struct_Snapshot_Info snap;
     CHECK(!Sys_Recording_Status().Snapshot_Busy && Sys_Snapshot_Get(0,&snap));
     CHECK(snap.Id==1 && !snap.Partial && snap.Bytes>4096 && !strcmp(snap.Reason,"HEALTH_STOP"));
+    const uint32_t before = Reads + Writes + Erases;
+    CHECK(!Sys_Snapshot_Find_Health(0, h.Updated_At_us, &snap));
+    CHECK(!Sys_Snapshot_Find_Health(1, h.Updated_At_us, nullptr));
+    CHECK(!Sys_Snapshot_Find_Health(2, h.Updated_At_us, &snap));
+    CHECK(!Sys_Snapshot_Find_Health(1, h.Updated_At_us + 1U, &snap));
+    CHECK(!Sys_Snapshot_Find_Health(1, h.Updated_At_us + (1ULL << 32), &snap));
+    CHECK(Sys_Snapshot_Find_Health(1, h.Updated_At_us, &snap) && snap.Id == 1 && !snap.Partial);
+    CHECK(Reads + Writes + Erases == before);
     CHECK(!Sys_Blackbox_Is_Frozen() && Storage_Run_Id()==1);
     Read_Back();
     CHECK(Total==501);
@@ -424,7 +432,24 @@ static void Hold()
     CHECK(Sys_Storage_Service());
     Boot();
     CHECK(Sys_Snapshot_Get(0,&snap) && snap.Partial && snap.Id==2);
+    CHECK(!Sys_Snapshot_Find_Health(snap.Run_Id, snap.Trigger_us, &snap)); // 手动快照
     CHECK(Sys_Snapshot_Get(1,&snap) && snap.Id==1);
+
+    // 两次运行在开机后的同一时刻发生故障，保留事件必须指向各自的快照。
+    Start();
+    for (unsigned i = 1; i <= 160; ++i)
+    {
+        Now = 2000ULL * i;
+        Push(i);
+        if (Now == h.Updated_At_us)
+            Snapshot_Trigger_Health(Now);
+        Drain();
+    }
+    Boot();
+    const uint32_t io = Reads + Writes + Erases;
+    CHECK(Sys_Snapshot_Find_Health(3, h.Updated_At_us, &snap) && snap.Id == 3 && !snap.Partial);
+    CHECK(Sys_Snapshot_Find_Health(1, h.Updated_At_us, &snap) && snap.Id == 1 && !snap.Partial);
+    CHECK(Reads + Writes + Erases == io);
 }
 
 static void Switch()
@@ -536,6 +561,9 @@ static void Reboot_Incident()
     Struct_Sys_Event event;
     CHECK(Sys_Event_Get_Last(&event, true) && event.Code == HEALTH_REASON_UNDERVOLTAGE);
     CHECK(event.Session == 1 && event.Timestamp_us == 100000 && event.Voltage_V == 16.75f);
+    Struct_Snapshot_Info snapshot;
+    CHECK(Sys_Snapshot_Find_Health(event.Session, event.Timestamp_us, &snapshot));
+    CHECK(snapshot.Id == 1 && snapshot.Partial && snapshot.Bytes == 0);
     Read_Back();
     CHECK(Total == 2 && Last == 2);
 }

@@ -34,7 +34,7 @@ static unsigned Bank;
 static uint32_t Device_Count;
 static bool Was_Allowed, Stopped;
 
-static const char *Bus_Name(const void *bus)
+const char *Sys_Event_Bus_Name(const void *bus)
 {
 #if defined(__ARM_ARCH_7EM__)
     static const struct
@@ -94,7 +94,7 @@ static void Observe(Event_State &previous, const volatile Struct_Sys_Health_Item
         event.Kind = device->Optional ? SYS_EVENT_OPTIONAL : SYS_EVENT_DEVICE;
         event.Type = (uint8_t) device->Type;
         event.Id = device->Id;
-        Label(event.Bus, sizeof(event.Bus), Bus_Name(device->Bus));
+        Label(event.Bus, sizeof(event.Bus), Sys_Event_Bus_Name(device->Bus));
     }
     Event_Enqueue(event);
 }

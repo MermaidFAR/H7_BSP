@@ -274,6 +274,27 @@ bool Sys_Snapshot_Get(uint32_t index, Struct_Snapshot_Info *out)
     return false;
 }
 
+bool Sys_Snapshot_Find_Health(uint32_t run_id, uint64_t trigger_us, Struct_Snapshot_Info *out)
+{
+    if (!run_id || !out)
+        return false;
+    for (const auto &item : Directory)
+    {
+        // 先筛掉空槽和其他运行。只为时间命中的候选项复制整条记录，扫描期间保持开中断。
+        if (!item.Id || item.Run_Id != run_id || SYS_Atomic_Copy(item.Trigger_us) != trigger_us)
+            continue;
+        // 环形目录可能在筛选后复用该槽，最终只依据同一份快照判断。
+        const auto candidate = SYS_Atomic_Copy(item);
+        if (candidate.Id && candidate.Run_Id == run_id && candidate.Trigger_us == trigger_us &&
+            strcmp(candidate.Reason, "HEALTH_STOP") == 0)
+        {
+            *out = candidate;
+            return true;
+        }
+    }
+    return false;
+}
+
 void Snapshot_Append_Block(uint32_t addr, uint32_t length, uint64_t first, uint64_t last)
 {
     Recent[Head++ % History] = {first, last, addr, length};

@@ -21,7 +21,6 @@ extern "C"
 #ifdef __cplusplus
 }
 
-/** @brief EV02 事件类别（USER/BOARD/DEVICE/OPTIONAL/PERMISSION 沿用结构化字段，INFO/WARN/ERROR 承载短文本）。 */
 enum Enum_Sys_Event_Kind
 {
     SYS_EVENT_USER,
@@ -37,15 +36,13 @@ enum Enum_Sys_Event_Kind
 class Class_Sys_Event
 {
   public:
-    /** @brief 非阻塞入队短文本事件（最多 32 个 UTF-8 可打印字节，可附带 int32_t 参数）；超长、空、含控制字符或队列满返回 false。 */
+    /** @brief 非阻塞复制最多 32 个 UTF-8 字节。空文本、控制字符、超长或队列无空间时返回 false。 */
     bool Info(const char *s) { return Text(SYS_EVENT_INFO, s, 0, false); }
     bool Warn(const char *s) { return Text(SYS_EVENT_WARN, s, 0, false); }
     bool Error(const char *s) { return Text(SYS_EVENT_ERROR, s, 0, false); }
     bool Info(const char *s, int32_t arg) { return Text(SYS_EVENT_INFO, s, arg, true); }
     bool Warn(const char *s, int32_t arg) { return Text(SYS_EVENT_WARN, s, arg, true); }
     bool Error(const char *s, int32_t arg) { return Text(SYS_EVENT_ERROR, s, arg, true); }
-
-    /** @brief 非阻塞入队数值型用户事件（兼容原有接口）。 */
     bool Record(uint32_t code, uint32_t argument = 0U) { return Sys_Event_Record(code, argument); }
 
   private:
@@ -54,7 +51,7 @@ class Class_Sys_Event
 
 extern Class_Sys_Event SYS_Event;
 
-/** @brief EV02 固定 64 B 记录；健康事件的 Code 为原因位、Argument 为数据龄期（ms），文本事件复用偏移 16～51 存放正文与参数。 */
+/** @brief EV02 固定 64 B。健康事件保存原因位和反馈龄期，短文本事件复用偏移 16～51。 */
 struct Struct_Sys_Event
 {
     uint64_t Timestamp_us;
@@ -86,7 +83,7 @@ struct Struct_Sys_Event_Stats
     bool Ready;
 };
 
-/** @brief 事件查询视图：最近/当前运行、上一有效运行或独立启动区（session=0）。 */
+/** @brief PREVIOUS 在待机时指最近运行，活动时指上一轮。STARTUP 独立使用 session=0。 */
 enum Enum_Event_View
 {
     SYS_EVENT_LATEST,
@@ -102,14 +99,13 @@ struct Struct_Sys_Event_Page
     Enum_Event_View View;
 };
 
-/** @brief 读取指定事件视图的容量、有效数、待写与丢弃统计。 */
 Struct_Sys_Event_Stats Sys_Event_Get_Stats(Enum_Event_View view = SYS_EVENT_LATEST);
-
-/** @brief 读取已校验的最近一条持久化事件；fault_only 包含设备、板载故障及用户 Error。 */
+/** @brief 读取已校验的最近一条持久化事件。fault_only 包含设备、板载故障及用户 Error。 */
 bool Sys_Event_Get_Last(Struct_Sys_Event *out, bool fault_only = false, Enum_Event_View view = SYS_EVENT_LATEST);
-
-/** @brief 从 INFO/WARN/ERROR 类型记录中解出以 NUL 结尾的文本与可选有符号参数。 */
 bool Sys_Event_Read_Text(const Struct_Sys_Event &event, char (&text)[33], int32_t *arg);
+
+/** @brief CLI 和事件共用的总线短名称，返回静态字符串。 */
+const char *Sys_Event_Bus_Name(const void *bus);
 
 /** @brief 仅由 StatusTask 在发布健康快照后调用，单写者读取本次完整快照。 */
 void Sys_Event_Observe_Health(const volatile struct Struct_Sys_Health &health);
