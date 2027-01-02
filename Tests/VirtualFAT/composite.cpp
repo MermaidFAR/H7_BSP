@@ -168,7 +168,7 @@ void Check_USB(bool mounted)
     if (!mounted)
     {
         Sense(2, 0x3a);
-        Command(0x28, 512, 60);
+        Command(0x28, 512, 68);
         assert(Stall == 0x86);
         usbd_ep_clear_stall(0, 0x86);
         Status(false);
@@ -185,7 +185,7 @@ void Check_USB(bool mounted)
         assert(Tx[6] == std::string("\0\0\x80\xe3\0\0\2\0", 8));
         In(6);
         Status(true);
-        Command(0x28, 512, 60);
+        Command(0x28, 512, 68);
         Test_IPSR = 1;
         USB_MSC_Poll();
         assert(Tx[6].empty());

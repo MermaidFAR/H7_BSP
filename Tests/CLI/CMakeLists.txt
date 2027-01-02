@@ -19,6 +19,10 @@ add_executable(cli_test cli_test.cpp channel_writer.c ${user}/Task/Control_Task.
     ${sys}/Profile/sys_profile.cpp ${sys}/Fault/sys_fault.cpp ${eric}/erictool.cpp
     ${sys}/Storage/fal_w25q64jv_port.cpp ${sys}/Storage/sys_param.cpp
     ${sys}/Storage/sys_blackbox_capture.cpp ${sys}/Storage/sys_storage_service.cpp
+    ${sys}/Storage/sys_event.cpp ${sys}/Storage/sys_event_health.cpp
+    ${sys}/Storage/sys_bb02.cpp
+    ${sys}/Storage/sys_recording.cpp
+    ${sys}/Storage/sys_snapshot.cpp
     ${sys}/Storage/sys_blackbox.cpp ${sys}/Storage/sys_storage.cpp ${sys}/Storage/sys_virtual_fat.cpp)
 target_include_directories(cli_test PRIVATE stubs ${sys}/Control ${sys}/Health ${user}/Task ${alg}/Basic ${alg}/SysID ${alg}/Matrix
     ../VirtualFAT/stubs ../Storage/stubs ../Boundary/stubs
@@ -27,7 +31,7 @@ target_compile_definitions(cli_test PRIVATE H7_USB_USE_CHERRYUSB=1 H7_HOST_TEST=
 target_compile_features(cli_test PRIVATE cxx_std_17)
 target_compile_options(cli_test PRIVATE -UNDEBUG -Wall -Wextra -Wdouble-promotion -Wshadow -Werror)
 target_link_libraries(cli_test PRIVATE FlashDB EmbeddedCLI)
-foreach(scenario health_profile_imu param sysid_blackbox crash_msc eric_transport input channels control_services task_services)
+foreach(scenario typed health_profile_imu param sysid_blackbox crash_msc eric_transport input channels control_services task_services events)
     add_test(NAME cli_${scenario} COMMAND cli_test ${scenario})
     set_tests_properties(cli_${scenario} PROPERTIES TIMEOUT 10)
 endforeach()

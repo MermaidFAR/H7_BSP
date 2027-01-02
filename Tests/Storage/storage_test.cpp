@@ -1,7 +1,14 @@
 /** @file storage_test.cpp @author zzm @brief NOR 故障注入与真实 FlashDB/FAL 集成回归。 */
 #include "bsp_w25q64jv.h"
+#include "bsp_bmi088.h"
+#include "bsp_power.h"
 #include "storage_internal.h"
 #include "sys_blackbox.h"
+#include "bb02.h"
+#include "sys_event.h"
+#include "sys_health.h"
+#include "sys_status.h"
+#include "sys_init.h"
 #include "sys_param.h"
 #include "sys_profile.h"
 #include "sys_safety.h"
@@ -25,7 +32,7 @@
 
 static uint8_t NOR[8388608];
 static constexpr uint32_t TS_Start = 0x030000U;
-static constexpr uint32_t TS_End = 0x7f0000U;
+static constexpr uint32_t TS_End = 0x370000U;
 static uint32_t Cut = UINT32_MAX;
 static uint32_t Erases, Writes, Reads;
 static bool Delay, Fail_Read, Fail_Erase;
@@ -33,7 +40,24 @@ uint64_t Now;
 Class_NOR BSP_W25Q64JV;
 extern Struct_Sys_Crash_Record Fault_Record;
 
-bool Sys_Safety_Is_Exporting() { return false; }
+static bool Exporting, Drop_Power;
+bool Sys_Safety_Is_Exporting() { return Exporting; }
+unsigned int System_Get_Init_Errors() { return 0U; }
+
+static float Bus_Voltage = 24.0f;
+bool Hil_Power::Get_Power_Voltage(float *voltage, uint64_t *stamp) const
+{
+    *voltage = Bus_Voltage;
+    *stamp = Now;
+    return true;
+}
+
+bool Hil_IMU::Get_Health_Snapshot(Struct_BMI088_Health_Snapshot &imu, uint64_t &stamp) const
+{
+    imu = {};
+    imu.Published_At_Us = stamp = Now;
+    return true;
+}
 
 static void Push(uint32_t number)
 {
@@ -41,6 +65,7 @@ static void Push(uint32_t number)
     frame.Timestamp_us = (uint64_t) number * 2000U;
     frame.Channel_Mask = 1U;
     frame.Values[0] = (float) number;
+    frame.Channel_Mask=0x7ff;
     CHECK(Sys_Blackbox_Push(&frame));
 }
 
@@ -60,6 +85,11 @@ bool Class_NOR::Write_Data(const void *src, uint32_t address, uint32_t size)
 {
     CHECK(Online && address < sizeof(NOR) && size <= sizeof(NOR) - address);
     Writes++;
+    if (Drop_Power && address >= TS_Start && address < TS_End)
+    {
+        Drop_Power=false;
+        Recording_Observe_Power(Now,false);
+    }
     const uint8_t *bytes = (const uint8_t *) src;
     for (uint32_t i = 0; i < size; i++)
     {
@@ -187,46 +217,45 @@ static void Params()
     CHECK(Sys_Param_Save_All() && Sys_Param_Reset_Defaults());
 }
 
-static uint32_t First, Last, Total, Anchors;
-static fdb_time_t Time;
-static fdb_time_t Clock()
+static void Start()
 {
-    return 1;
+    CHECK(SYS_Blackbox.Start_Run());
+    CHECK(Sys_Storage_Service());
+    CHECK(Storage_Run_Active());
 }
+
+static uint32_t First, Last, Total;
+static fdb_time_t Time;
+static fdb_time_t Clock() { return 1; }
 static bool Read_Batch(fdb_tsl_t tsl, void *arg)
 {
-    if (tsl->status != FDB_TSL_WRITE)
-    {
-        return false;
-    }
-    Struct_Sys_Blackbox_Frame data[30] = {};
+    if (tsl->status!=FDB_TSL_WRITE) return false;
+    uint8_t data[BB02_BLOCK_LIMIT]={};
     struct fdb_blob blob;
-    CHECK(tsl->time > Time && tsl->log_len % 64 == 0 && tsl->log_len <= sizeof(data));
-    Time = tsl->time;
-    fdb_tsl_to_blob(tsl, fdb_blob_make(&blob, data, sizeof(data)));
-    CHECK(fdb_blob_read((fdb_db_t) arg, &blob) == tsl->log_len);
-    for (uint32_t i = 0; i < tsl->log_len / 64; i++)
+    CHECK(tsl->time>Time && tsl->log_len<=sizeof data);
+    Time=tsl->time;
+    fdb_tsl_to_blob(tsl,fdb_blob_make(&blob,data,sizeof data));
+    CHECK(fdb_blob_read((fdb_db_t)arg,&blob)==tsl->log_len);
+    Struct_BB02_Block b;
+    CHECK(BB02_Decode(data,tsl->log_len,&b));
+    if (b.Run_Id!=Storage_Run_Id()) return false;
+    if (!Total) First=b.First_Seq;
+    else CHECK(b.First_Seq>Last);
+    Last=b.First_Seq+b.Count-1;
+    Total+=b.Count;
+    unsigned offset=32;
+    for (unsigned i=0; i<b.Count; ++i)
     {
-        CHECK(data[i].Magic == SYS_BLACKBOX_MAGIC);
-        if (Total == 0)
-        {
-            First = data[i].Seq;
-        }
-        else
-        {
-            CHECK(data[i].Seq == Last + 1);
-        }
-        Last = data[i].Seq;
-        Total++;
-        if ((data[i].Flags & SYS_BLACKBOX_CRASH_ANCHOR) != 0)
-        {
-            Anchors++;
-        }
-        else
-        {
-            CHECK(data[i].Values[0] == (float) Last && data[i].Timestamp_us == (uint64_t) Last * 2000U);
-        }
+        uint16_t mask;
+        uint32_t dt;
+        float value;
+        memcpy(&dt,data+offset,4);
+        memcpy(&mask,data+offset+4,2);
+        memcpy(&value,data+offset+8,4);
+        CHECK((mask==1 || mask==0x7ff) && (uint64_t)value*2000==b.First_us+dt);
+        offset+=8+(mask==1 ? 4 : 44);
     }
+    CHECK(offset+4==tsl->log_len);
     return false;
 }
 
@@ -235,11 +264,11 @@ static void Read_Back()
     CHECK(Sys_Storage_Acquire_External_Read(0));
     struct fdb_tsdb db = {};
     db.parent.not_formatable = true;
-    CHECK(fdb_tsdb_init(&db, "verify", "blackbox_tsdb", Clock, 1920, nullptr) == FDB_NO_ERR);
-    First = Last = Total = Anchors = 0;
-    Time = 0;
-    fdb_tsl_iter(&db, Read_Batch, &db.parent);
-    CHECK(fdb_tsdb_deinit(&db) == FDB_NO_ERR);
+    CHECK(fdb_tsdb_init(&db, "verify",Storage_Run_Bank() ? "wave_b":"wave_a",Clock,1920,nullptr)==FDB_NO_ERR);
+    First=Last=Total=0;
+    Time=0;
+    fdb_tsl_iter(&db,Read_Batch,&db.parent);
+    CHECK(fdb_tsdb_deinit(&db)==FDB_NO_ERR);
     Sys_Storage_Release_External_Read();
 }
 
@@ -250,9 +279,271 @@ static void Drain()
     }
 }
 
+static Struct_Sys_Event_Page Event_Page(unsigned number)
+{
+    Struct_Sys_Event_Page page = {};
+    page.Number = number;
+    bool success = false;
+    CHECK(Sys_Storage_Request(SYS_STORAGE_READ_EVENTS, &page));
+    CHECK(Sys_Storage_Service() && Sys_Storage_Poll(&success) && success);
+    return page;
+}
+
+static void Events()
+{
+    Now=8000;
+    CHECK(SYS_Event.Record(101,1)); // before mount, tagged as startup
+    Boot();
+    CHECK(fal_partition_find("event_log")->offset==0x7b0000);
+    CHECK(fal_partition_find("startup_log")->offset==0x7fe000);
+    CHECK(!Sys_Storage_Request(SYS_STORAGE_READ_EVENTS));
+    const uint32_t io=Reads+Writes+Erases;
+    for (unsigned i=2;i<=64;++i) CHECK(SYS_Event.Record(101,i));
+    CHECK(!SYS_Event.Record(102) && Sys_Event_Get_Stats().Dropped==1);
+    CHECK(io==Reads+Writes+Erases);
+    Drain();
+    auto page=Event_Page(1);
+    CHECK(page.Count==6 && page.Items[0].Argument==64 && page.Items[5].Argument==59);
+    CHECK(Event_Page(11).Items[3].Timestamp_us==8000 && !Event_Page(12).Count);
+    CHECK(Sys_Storage_Acquire_External_Read(0));
+    CHECK(SYS_Event.Record(103,42) && !Sys_Storage_Service());
+    Sys_Storage_Release_External_Read();
+    Drain();
+    Boot();
+    Struct_Sys_Event latest;
+    CHECK(Sys_Event_Get_Last(&latest) && latest.Argument==42 && latest.Session==0);
+    CHECK(SYS_Event.Record(104));
+    Cut=63;
+    CHECK(!Sys_Storage_Service() && !Sys_Event_Get_Stats().Ready);
+    Cut=UINT32_MAX;
+    Boot();
+    CHECK(Sys_Event_Get_Stats().Invalid==1 && Sys_Event_Get_Stats().Saved==65);
+    CHECK(SYS_Event.Record(105));
+    Drain();
+    CHECK(Sys_Event_Get_Last(&latest) && latest.Sequence==67);
+    NOR[0x7fe000+66*64+20]^=1;
+    Boot();
+    CHECK(Sys_Event_Get_Stats().Invalid==2 && Sys_Event_Get_Stats().Saved==65);
+    Start();
+    CHECK(Sys_Event_Get_Stats().Session==1 && Sys_Event_Get_Stats().Saved==0);
+    for (unsigned i=1;i<=2500;++i)
+    {
+        CHECK(SYS_Event.Record(106,i));
+        Drain();
+    }
+    CHECK(Sys_Event_Get_Stats().Saved==2500-128);
+    CHECK(Event_Page(1).Items[0].Argument==2500);
+    CHECK(Event_Page(396).Items[1].Argument==129);
+    Fail_Erase=true;
+    Request(SYS_STORAGE_CLEAR_EVENTS,false);
+    Fail_Erase=false;
+    CHECK(Sys_Event_Get_Last(&latest) && latest.Argument==2500);
+    const uint32_t crc=Sys_Fault_Compute_CRC32(NOR+0x7b0000,FAL_EVENT_BYTES/2);
+    for (unsigned i=0;i<3;++i)
+    {
+        Boot();
+        CHECK(SYS_Event.Warn("USB only"));
+        Drain();
+        CHECK(Sys_Event_Get_Last(&latest) && latest.Argument==2500 && latest.Session==1);
+        CHECK(Sys_Event_Get_Last(&latest,false,SYS_EVENT_STARTUP) && latest.Kind==SYS_EVENT_WARN);
+        Request(SYS_STORAGE_CLEAR_EVENTS,false);
+    }
+    Start();
+    CHECK(SYS_Event.Error("motor",-31));
+    Drain();
+    CHECK(Sys_Event_Get_Last(&latest,true) && latest.Session==2);
+    char text[33];
+    int32_t arg;
+    CHECK(Sys_Event_Read_Text(latest,text,&arg) && !strcmp(text,"motor") && arg==-31);
+    Request(SYS_STORAGE_CLEAR_EVENTS);
+    CHECK(!Sys_Event_Get_Last(&latest) && Sys_Event_Get_Stats().Remaining==2432);
+    CHECK(Sys_Event_Get_Last(&latest,false,SYS_EVENT_PREVIOUS) && latest.Argument==2500);
+    CHECK(Sys_Fault_Compute_CRC32(NOR+0x7b0000,FAL_EVENT_BYTES/2)==crc);
+}
+
+static void Hold()
+{
+    Boot();
+    CHECK(!SYS_Blackbox.Set_Snapshot_Window(14000,0));
+    CHECK(SYS_Blackbox.Set_Snapshot_Window(100,100));
+    CHECK(!SYS_Blackbox.Trigger("standby"));
+    Start();
+    Struct_Sys_Health h={};
+    h.IMU.State=h.Power.State=h.Flash.State=HEALTH_OK;
+    h.Power_Voltage_V=24.0f;
+    h.Safe_To_Run=1;
+    for (unsigned i=1;i<=100;++i)
+    {
+        Now=i*2000;
+        Push(i);
+        Drain();
+    }
+    h.Updated_At_us=Now;
+    Sys_Event_Observe_Health(h);
+    h.Safe_To_Run=0;
+    h.Power_Voltage_V=16.5f;
+    h.Power.State=HEALTH_FAULT;
+    h.Power.Reason=HEALTH_REASON_UNDERVOLTAGE;
+    Sys_Event_Observe_Health(h);
+    CHECK(Sys_Recording_Status().Snapshot_Busy && !Sys_Blackbox_Is_Frozen());
+    CHECK(!SYS_Blackbox.Trigger("repeat"));
+    Drain();
+    CHECK(Sys_Event_Get_Stats().Saved==2);
+    for (unsigned i=101;i<=501;++i)
+    {
+        Now=i*2000;
+        Push(i);
+        Drain();
+    }
+    Now+=50000;
+    Drain();
+    Struct_Snapshot_Info snap;
+    CHECK(!Sys_Recording_Status().Snapshot_Busy && Sys_Snapshot_Get(0,&snap));
+    CHECK(snap.Id==1 && !snap.Partial && snap.Bytes>4096 && !strcmp(snap.Reason,"HEALTH_STOP"));
+    CHECK(!Sys_Blackbox_Is_Frozen() && Storage_Run_Id()==1);
+    Read_Back();
+    CHECK(Total==501);
+    const uint32_t crc=Sys_Fault_Compute_CRC32(NOR+TS_Start,FAL_WAVE_BYTES);
+    for (unsigned i=0;i<3;++i)
+    {
+        Boot();
+        Struct_Sys_Blackbox_Frame f={};
+        for (unsigned n=0;n<150000;++n) CHECK(!Sys_Blackbox_Push(&f));
+        CHECK(SYS_Event.Warn("standby"));
+        Drain();
+        CHECK(Sys_Snapshot_Get(0,&snap) && snap.Id==1);
+    }
+    CHECK(crc==Sys_Fault_Compute_CRC32(NOR+TS_Start,FAL_WAVE_BYTES));
+    Start();
+    CHECK(Sys_Recording_Status().Bank==1);
+    Push(502);
+    Now+=40000;
+    Drain();
+    CHECK(crc==Sys_Fault_Compute_CRC32(NOR+TS_Start,FAL_WAVE_BYTES));
+    CHECK(SYS_Blackbox.Trigger("cut"));
+    CHECK(Sys_Storage_Service());
+    Boot();
+    CHECK(Sys_Snapshot_Get(0,&snap) && snap.Partial && snap.Id==2);
+    CHECK(Sys_Snapshot_Get(1,&snap) && snap.Id==1);
+}
+
+static void Switch()
+{
+    Boot();
+    CHECK(!SYS_Blackbox.Set_Sample_Rate(1001));
+    Drop_Power=true;
+    for (unsigned i=0;i<6;++i)
+    {
+        Now+=50000;
+        Recording_Observe_Power(Now,true);
+        Drain();
+    }
+    CHECK(!Drop_Power && !Storage_Run_Active() && !Storage_Run_Id());
+    for (unsigned i=0;i<3;++i)
+    {
+        for (unsigned j=0;j<6;++j)
+        {
+            Now+=50000;
+            Recording_Observe_Power(Now,j!=2);
+            Drain();
+        }
+        CHECK(!Storage_Run_Active());
+        Now+=50000;
+        Recording_Observe_Power(Now,false);
+    }
+    for (unsigned i=0;i<6;++i)
+    {
+        Now+=50000;
+        Recording_Observe_Power(Now,true);
+        Drain();
+    }
+    CHECK(Storage_Run_Active() && Storage_Run_Id()==1 && Storage_Run_Bank()==0);
+    Push(1);
+    Drain();
+    CHECK(SYS_Blackbox.Start_Run());
+    Drain();
+    CHECK(Storage_Run_Id()==1);
+    for (unsigned i=0;i<2;++i)
+    {
+        Boot();
+        CHECK(Storage_Run_Id()==i+1 && !Storage_Run_Active());
+        CHECK(SYS_Blackbox.Set_Mode(BLACKBOX_MANUAL));
+        for (unsigned j=0;j<20;++j)
+        {
+            Now+=50000;
+            Recording_Observe_Power(Now,true);
+            Drain();
+        }
+        CHECK(!Storage_Run_Active());
+        const unsigned addr=TS_Start+Storage_Run_Bank()*FAL_WAVE_BYTES;
+        const auto crc=Sys_Fault_Compute_CRC32(NOR+addr,FAL_WAVE_BYTES);
+        Start();
+        CHECK(Storage_Run_Id()==i+2 && Storage_Run_Bank()==(i^1U));
+        Push(i+2);
+        Drain();
+        CHECK(Sys_Fault_Compute_CRC32(NOR+addr,FAL_WAVE_BYTES)==crc);
+    }
+    Boot();
+    Cut=100; // Interruption during commit to the alternate directory.
+    CHECK(SYS_Blackbox.Start_Run());
+    Drain();
+    CHECK(Sys_Recording_Status().Error);
+    Cut=UINT32_MAX;
+    Boot();
+    CHECK(Storage_Run_Id()==3 && Storage_Run_Bank()==0);
+    Start();
+    CHECK(Storage_Run_Id()==4);
+}
+
+// Separate test processes only exchange the simulated NOR, never RAM or globals.
+static void Save_Incident()
+{
+    Boot();
+    Start();
+    SYS_Status.Init();
+    Now = 50000;
+    CHECK(SYS_Status.Update() == HEALTH_OK);
+    Push(1);
+    Drain();
+    Now += 50000;
+    Bus_Voltage = 16.75f;
+    CHECK(SYS_Status.Update() == HEALTH_FAULT);
+    CHECK(Sys_Event_Get_Stats().Pending == 2);
+    Push(2);
+    Drain();
+    CHECK(Sys_Recording_Status().Snapshot_Busy && !Sys_Blackbox_Is_Frozen());
+    FILE *file = fopen("incident.bin", "wb");
+    CHECK(file && fwrite(NOR, 1, sizeof(NOR), file) == sizeof(NOR));
+    CHECK(!fclose(file));
+}
+
+static void Reboot_Incident()
+{
+    FILE *file = fopen("incident.bin", "rb");
+    CHECK(file && fread(NOR, 1, sizeof(NOR), file) == sizeof(NOR));
+    CHECK(!fclose(file));
+    Boot();
+    CHECK(SYS_Blackbox.Set_Mode(BLACKBOX_MANUAL));
+    SYS_Status.Init();
+    for (unsigned i = 0; i < 100; ++i)
+    {
+        Now += 50000;
+        CHECK(SYS_Status.Update() == HEALTH_OK && Sys_Health_Is_Safe());
+        CHECK(Sys_Blackbox_Is_Protected() && !Storage_Run_Active());
+        Drain();
+    }
+    CHECK(Sys_Event_Get_Stats().Saved == 2 && Sys_Event_Get_Stats().Session == 1);
+    Struct_Sys_Event event;
+    CHECK(Sys_Event_Get_Last(&event, true) && event.Code == HEALTH_REASON_UNDERVOLTAGE);
+    CHECK(event.Session == 1 && event.Timestamp_us == 100000 && event.Voltage_V == 16.75f);
+    Read_Back();
+    CHECK(Total == 2 && Last == 2);
+}
+
 static void Ring()
 {
     Boot();
+    Start();
     Struct_Sys_Blackbox_Frame frame = {};
     Sys_Blackbox_Set_Enabled(false);
     CHECK(!Sys_Blackbox_Push(&frame));
@@ -274,14 +565,15 @@ static void Ring()
     Struct_Sys_Blackbox_Stats stats;
     Sys_Blackbox_Get_Stats(&stats);
     CHECK(stats.Dropped_Count == 1 && stats.Ring_High_Water == 512 && stats.Pushed_Count == 1024);
-    CHECK(stats.Flushed_Count == 1024 && stats.TSDB_Used_Bytes > 65536);
+    CHECK(stats.Flushed_Count == 1024 && stats.TSDB_Used_Bytes > 52000);
     Read_Back();
-    CHECK(Total == 1024 && Last == 1024);
+    CHECK(Total == 1024 && Last == 1025);
     Boot();
+    Start();
     Push(1025);
     Drain();
     Read_Back();
-    CHECK(Last == 1025);
+    CHECK(Last == 1 && Total==1);
     Request(SYS_STORAGE_CLEAR_BLACKBOX);
     Read_Back();
     CHECK(Total == 0);
@@ -292,12 +584,13 @@ static void Ring()
 static void Rollover()
 {
     Boot();
+    Start();
     Delay = true;
-    for (uint32_t i = 0; i < 250 && Delay; i++)
+    for (uint32_t i = 0; i < 750 && Delay; i++)
     {
-        for (uint32_t j = 1; j <= 512; j++)
+        for (uint32_t j = 1; j <= 128; j++)
         {
-            Push(i * 512 + j);
+            Push(i * 128 + j);
         }
         Drain();
     }
@@ -324,19 +617,20 @@ static void Fault(uint32_t lr)
 static void Crash()
 {
     Boot();
+    Start();
     Push(1);
     Drain();
     for (uint32_t i = 1; i <= 19; i++)
     {
         Fault(i);
         Boot();
-        CHECK(!Sys_Fault_Has_Pending_Record() && Sys_Blackbox_Is_Frozen());
+        CHECK(!Sys_Fault_Has_Pending_Record() && Sys_Recording_Status().Manual);
         CHECK(Sys_Storage_Get_Crash_Archive_Count() == (i < 16 ? i : 16));
     }
     Boot();
-    CHECK(Sys_Blackbox_Is_Frozen());
+    CHECK(!Storage_Run_Active());
     Read_Back();
-    CHECK(Anchors == 19 && Total == 20);
+    CHECK(Total==1);
     Struct_Sys_Crash_Record record;
     CHECK(Sys_Storage_Read_Latest_Crash(&record) && record.Sequence == 19 && record.Fault_LR == 19);
     CHECK(record.Crc32 == Sys_Fault_Compute_CRC32(&record, offsetof(Struct_Sys_Crash_Record, Crc32)));
@@ -365,12 +659,13 @@ static void Other_Reader()
 static void MSC()
 {
     Boot();
+    Start();
     const struct fal_flash_dev *dev = fal_flash_device_find("w25q64jv");
     CHECK(dev && dev->len == sizeof(NOR) && dev->blk_size == 4096 && dev->write_gran == 1);
     CHECK(dev->ops.erase(1, 4096) < 0 && dev->ops.erase(0, 1) < 0);
     CHECK(fal_partition_find("kv_param")->len == 131072);
     CHECK(fal_partition_find("crash_log")->offset == 0x20000);
-    CHECK(fal_partition_find("blackbox_tsdb")->len == TS_End - TS_Start);
+    CHECK(fal_partition_find("wave_a")->len == TS_End - TS_Start);
     uint8_t bytes[64];
     CHECK(!Sys_Storage_Read_Partition_Bytes("kv_param", 0, bytes, 1));
     CHECK(Sys_Storage_Acquire_External_Read(0));
@@ -378,11 +673,12 @@ static void MSC()
     std::thread other(Other_Reader);
     other.join();
     CHECK(Now == 3000);
-    CHECK(Sys_Storage_Read_Partition_Bytes("blackbox_tsdb", 0, bytes, sizeof(bytes)));
+    CHECK(Sys_Storage_Read_Partition_Bytes("wave_a", 0, bytes, sizeof(bytes)));
     CHECK(memcmp(bytes, NOR + TS_Start, sizeof(bytes)) == 0);
     CHECK(!Sys_Storage_Read_Raw_Partition("crash_log", 65535, bytes, 2));
     CHECK(!Sys_Storage_Read_Raw_Partition("crash_log", UINT32_MAX, bytes, 2));
     CHECK(!Sys_Storage_Read_Raw_Partition("unknown", 0, bytes, 1));
+    Now=60000;
     Push(1);
     CHECK(!Sys_Storage_Service() && !Sys_Param_Save_All() && !Sys_Blackbox_Clear());
     Sys_Storage_Release_External_Read();
@@ -391,10 +687,10 @@ static void MSC()
     CHECK(Sys_Storage_Read_Partition_Bytes("crash_log", 0, bytes, 1) && bytes[0] == 255);
     Sys_Storage_Release_External_Read();
     CHECK(Sys_Storage_Service());
-    CHECK(Sys_Storage_Read_Raw_Partition("blackbox_tsdb", 4096 - 64, bytes, 64));
+    CHECK(Sys_Storage_Read_Raw_Partition("wave_a", 4096 - 88, bytes, 64));
     uint32_t magic;
     memcpy(&magic, bytes, sizeof(magic));
-    CHECK(magic == SYS_BLACKBOX_MAGIC);
+    CHECK(magic == 0x32304242U);
 }
 
 static void Failure()
@@ -421,33 +717,38 @@ static void Failure()
     Request(SYS_STORAGE_CLEAR_CRASH, false);
     Fail_Erase = false;
     CHECK(Sys_Storage_Get_Crash_Archive_Count() == 2);
-    NOR[TS_Start + 1] ^= 1;
-    const uint32_t before = Erases;
-    CHECK(!Sys_Storage_Init() && Erases == before);
-    CHECK(Sys_Blackbox_Is_Frozen() && Sys_Storage_Is_Ready());
-    uint8_t header[5];
-    CHECK(Sys_Storage_Read_Raw_Partition("blackbox_tsdb", 0, header, sizeof(header)));
-    CHECK(memcmp(header, NOR + TS_Start, sizeof(header)) == 0);
-    CHECK(Sys_Storage_Read_Latest_Crash(&record) && record.Fault_LR == 11);
-    Request(SYS_STORAGE_CLEAR_BLACKBOX);
-    CHECK(!Sys_Blackbox_Is_Frozen());
+    // No directory and nonblank log media: use A automatically on the first run.
+    memset(NOR+0x7fc000,0xff,8192);
+    NOR[TS_Start+1]=0x65;
+    uint32_t before=Erases;
+    Boot();
+    CHECK(!Sys_Recording_Status().Error && Erases==before);
+    CHECK(Sys_Storage_Read_Latest_Crash(&record) && record.Fault_LR==11);
+    CHECK(Sys_Storage_Get_Crash_Archive_Count()==2);
+    Start();
     Push(1);
     Drain();
     Read_Back();
-    CHECK(Total == 1);
-    Cut = 48;
+    CHECK(Total==1);
+    Cut=48;
     Push(2);
     CHECK(!Sys_Storage_Service() && Sys_Blackbox_Is_Frozen());
-    Cut = UINT32_MAX;
+    Cut=UINT32_MAX;
     Boot();
     Read_Back();
-    CHECK(Total == 1 && Last == 1);
+    CHECK(Total==1 && Last==1);
+    Start();
     Push(2);
     Drain();
     Read_Back();
-    CHECK(Total == 2 && Last == 2);
+    CHECK(Total==1 && Last==1);
+    Boot();
+    NOR[TS_Start+1]^=1;
+    before=Erases;
+    CHECK(SYS_Blackbox.Start_Run());
+    Drain();
+    CHECK(Sys_Recording_Status().Error && Erases==before && !Storage_Run_Active());
 }
-
 static std::atomic<bool> Done;
 static void Produce()
 {
@@ -456,6 +757,7 @@ static void Produce()
         Struct_Sys_Blackbox_Frame frame = {};
         frame.Timestamp_us = (uint64_t) i * 2000U;
         frame.Values[0] = (float) i;
+        frame.Channel_Mask=1;
         while (!Sys_Blackbox_Push(&frame))
         {
             std::this_thread::yield();
@@ -467,6 +769,7 @@ static void Produce()
 static void Concurrent()
 {
     Boot();
+    Start();
     std::thread producer(Produce);
     while (!Done)
     {
@@ -478,10 +781,173 @@ static void Concurrent()
     CHECK(Total == 50000);
 }
 
+// Same golden block as the independent Python encoder in docs/architecture/blackbox_bb02.md.
+static void Codec()
+{
+    Struct_BB02_Sample frames[20]={};
+    for (unsigned i=0; i<20; ++i)
+    {
+        auto &f=frames[i];
+        f.Seq=i+1;
+        f.Flags=1;
+        f.Timestamp_us=1000+2000*i;
+        f.Channel_Mask=12|(i==0 ? 1 : 0)|(i%10==0 ? 48 : 0);
+        f.Raw_Data[0]=0x41c20000;
+        f.Raw_Data[2]=0x44961000;
+        f.Raw_Data[3]=(uint16_t)-523;
+        f.Raw_Data[4]=1;
+        f.Raw_Data[5]=2;
+    }
+    uint8_t encoded[BB02_BLOCK_LIMIT];
+    uint32_t written=0;
+    const uint32_t length=BB02_Encode(encoded,13,0x314888,frames,20,&written);
+    CHECK(length==324 && written==20 && !memcmp(encoded+320,"\xe1\x05\xe5\x00",4));
+    Struct_BB02_Block block;
+    CHECK(BB02_Decode(encoded,length,&block) && block.Count==20 && block.Run_Id==13);
+    for (unsigned pos=0; pos<length; ++pos)
+    {
+        CHECK(!BB02_Decode(encoded,pos,&block));
+        encoded[pos]^=1;
+        CHECK(!BB02_Decode(encoded,length,&block));
+        encoded[pos]^=1;
+    }
+    frames[1].Seq=3;
+    CHECK(BB02_Encode(encoded,13,0x314888,frames,20,&written)==56 && written==1);
+    frames[1].Seq=2;
+    frames[0].Raw_Data[4]=2;
+    CHECK(BB02_Encode(encoded,13,0x314888,frames,20,&written)==324);
+    CHECK(!BB02_Decode(encoded,length,&block));
+}
+
+static void Snapshots()
+{
+    Boot();
+    Start();
+    CHECK(SYS_Blackbox.Set_Snapshot_Window(1000,200));
+    for (unsigned i=1;i<=54000;++i)
+    {
+        Now=2000ULL*i;
+        Push(i);
+        if (i%750==0) CHECK(SYS_Blackbox.Trigger("motor stuck"));
+        if (i%5==0) Drain();
+    }
+    for (unsigned i=54001;i<=54120;++i)
+    {
+        Now=2000ULL*i;
+        Push(i);
+        Drain();
+    }
+    CHECK(!Sys_Recording_Status().Snapshot_Busy && !Sys_Recording_Status().Snapshot_Dropped);
+    for (unsigned pass=0;pass<2;++pass)
+    {
+        if (pass) Boot();
+        unsigned count=0;
+        Struct_Snapshot_Info item;
+        while (Sys_Snapshot_Get(count,&item))
+        {
+            CHECK(item.Id==72-count && !item.Partial && item.Run_Id==1 && item.Bytes>=31200);
+            ++count;
+        }
+        CHECK(count>20 && count<40);
+    }
+    // Verify all committed snapshots including payloads crossing the physical end of the ring.
+    bool wrapped=false;
+    const uint8_t *snap=NOR+0x6b0000;
+    for (unsigned base=0;base<FAL_SNAPSHOT_BYTES;base+=4096)
+    {
+        if (memcmp(snap+base,"SNP2",4)) continue;
+        uint32_t bytes;
+        memcpy(&bytes,snap+base+136,4);
+        CHECK(bytes>0 && bytes<FAL_SNAPSHOT_BYTES-1024);
+        if (base+1024+bytes>FAL_SNAPSHOT_BYTES) wrapped=true;
+        for (unsigned pos=0;pos<bytes;)
+        {
+            uint8_t block[BB02_BLOCK_LIMIT];
+            for (unsigned j=0;j<sizeof(block);++j)
+                block[j]=snap[(base+1024+pos+j)%FAL_SNAPSHOT_BYTES];
+            uint16_t len;
+            memcpy(&len,block+4,2);
+            Struct_BB02_Block info;
+            CHECK(pos+len<=bytes && BB02_Decode(block,len,&info));
+            pos+=len;
+        }
+    }
+    CHECK(wrapped);
+}
+
+static void Reuse_Old_Logs()
+{
+    // Old TSDB headers on both sides of the new boundary and a stale EV01 tail.
+    for (uint32_t addr=TS_Start; addr<0x7f0000; addr+=FAL_SECTOR_SIZE)
+        memcpy(NOR+addr+4,"TSL0",4);
+    memcpy(NOR+TS_Start+90,"10BB",4);
+    memcpy(NOR+0x7f0000+60,"EV01",4);
+    NOR[0x7fffff]=0x00;
+    const auto original=Sys_Fault_Compute_CRC32(NOR+TS_Start,sizeof NOR-TS_Start);
+    Exporting=true;
+    Boot();
+    CHECK(!Storage_Run_Active() && !Sys_Blackbox_Start_Run() && !Sys_Storage_Service());
+    CHECK(original==Sys_Fault_Compute_CRC32(NOR+TS_Start,sizeof NOR-TS_Start));
+    Exporting=false;
+    const auto kv_crash=Sys_Fault_Compute_CRC32(NOR,TS_Start);
+    const auto b=Sys_Fault_Compute_CRC32(NOR+TS_End,FAL_WAVE_BYTES);
+    CHECK(SYS_Event.Info("waiting"));
+    for (unsigned n=0;n<6;++n)
+    {
+        Now+=50000;
+        Recording_Observe_Power(Now,true);
+        Drain();
+    }
+    CHECK(Storage_Run_Active() && Storage_Run_Id()==1 && Storage_Run_Bank()==0);
+    CHECK(SYS_Event.Info("run A"));
+    Push(1);
+    Drain();
+    Read_Back();
+    CHECK(Total==1 && Sys_Event_Get_Stats().Saved==1);
+    CHECK(b==Sys_Fault_Compute_CRC32(NOR+TS_End,FAL_WAVE_BYTES));
+    const auto a=Sys_Fault_Compute_CRC32(NOR+TS_Start,FAL_WAVE_BYTES);
+    Boot();
+    CHECK(!Storage_Run_Active() && !Sys_Recording_Status().Error);
+    Start();
+    CHECK(Storage_Run_Id()==2 && Storage_Run_Bank()==1);
+    CHECK(SYS_Event.Info("run B"));
+    Push(2);
+    Drain();
+    Read_Back();
+    CHECK(Total==1 && Sys_Event_Get_Stats().Saved==1);
+    CHECK(Sys_Event_Get_Stats(SYS_EVENT_PREVIOUS).Saved==1);
+    CHECK(a==Sys_Fault_Compute_CRC32(NOR+TS_Start,FAL_WAVE_BYTES));
+    CHECK(kv_crash==Sys_Fault_Compute_CRC32(NOR,TS_Start));
+}
+
+static void Boot_Export()
+{
+    Exporting=true;
+    Boot();
+    CHECK(!Sys_Recording_Status().Error);
+    CHECK(SYS_Event.Info("usb") && !Sys_Storage_Service());
+    for (uint32_t addr=TS_Start;addr<sizeof NOR;++addr) CHECK(NOR[addr]==0xff);
+    Exporting=false;
+    Drain();
+    Boot();
+    CHECK(!Sys_Recording_Status().Error && Sys_Event_Get_Stats().Saved==1);
+    for (unsigned i=0;i<56;++i) CHECK(SYS_Event.Info("debug"));
+    CHECK(!SYS_Event.Info("overflow") && SYS_Event.Error("fault"));
+    Drain();
+    CHECK(Sys_Event_Get_Stats().Dropped==1);
+}
+
 int main(int argc, char **argv)
 {
     CHECK(argc == 2);
     memset(NOR, 0xff, sizeof(NOR));
+    if (!strcmp(argv[1], "event_save")) { Save_Incident(); return 0; }
+    if (!strcmp(argv[1], "event_reboot")) { Reboot_Incident(); return 0; }
+    if (!strcmp(argv[1], "codec")) { Codec(); return 0; }
+    if (!strcmp(argv[1], "snapshots")) { Snapshots(); return 0; }
+    if (!strcmp(argv[1], "reuse_old_logs")) { Reuse_Old_Logs(); return 0; }
+    if (!strcmp(argv[1], "boot_export")) { Boot_Export(); return 0; }
+    if (!strcmp(argv[1], "switch")) { Switch(); return 0; }
     if (!strcmp(argv[1], "params"))
         Params();
     else if (!strcmp(argv[1], "ring"))
@@ -496,9 +962,13 @@ int main(int argc, char **argv)
         Failure();
     else if (!strcmp(argv[1], "concurrent"))
         Concurrent();
+    else if (!strcmp(argv[1], "events"))
+        Events();
+    else if (!strcmp(argv[1], "hold"))
+        Hold();
     else
         return 1;
-    for (uint32_t i = TS_End; i < sizeof(NOR); i++)
-        CHECK(NOR[i] == 0xff);
+    if (!strcmp(argv[1],"rollover") || !strcmp(argv[1],"concurrent"))
+        for (uint32_t i=TS_End;i<0x7fc000;++i) CHECK(NOR[i]==0xff);
     return 0;
 }

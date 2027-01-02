@@ -1,11 +1,13 @@
 /** @file cli_test.cpp @author zzm @brief End-to-end command, control and simulated NOR tests. */
 #include "sys_cli.h"
 #include "sys_control.h"
+#include "sys_event.h"
 #include "sys_identification.h"
 #include "sys_period.h"
 #include "sys_storage_service.h"
 #include "sys_health.h"
 #include "sys_blackbox.h"
+#include "bb02.h"
 #include "sys_param.h"
 #include "sys_storage.h"
 #include "sys_virtual_fat.h"
@@ -151,27 +153,208 @@ static void Control(unsigned count)
 }
 
 extern "C" bool Device_Publish(float value);
+extern "C" bool Device_Record(uint32_t code, uint32_t argument);
 
-static Struct_Sys_Blackbox_Frame Recorded(unsigned sequence)
+static void Flush_Storage()
 {
     Current = &Worker;
     while (Sys_Storage_Service()) {}
     Current = &Client;
-    Struct_Sys_Blackbox_Frame frame;
-    for (unsigned i = 0x30000; i + sizeof(frame) <= 0x31000; ++i)
+}
+
+static void Events()
+{
+    Command("event status", "ready=1 session=1 saved=0 remaining=2432");
+    Command("event fault", "No matching event");
+    Command("event list 0", "[ERR]");
+    Command("event list bad", "[ERR]");
+    Struct_Sys_Health h = {};
+    h.Power_Voltage_V = 24.5f;
+    h.Power.State = h.IMU.State = h.Flash.State = HEALTH_OK;
+    h.Device_Count = 2;
+    h.Device[0].Name = "Vision";
+    h.Device[0].Optional = true;
+    h.Device[0].Health.State = HEALTH_OK;
+    h.Device[1].Name = "DM";
+    h.Device[1].Id = 0x21;
+    h.Device[1].Type = HEALTH_DEVICE_MOTOR;
+    h.Device[1].Health.State = HEALTH_STARTING;
+    Sys_Event_Observe_Health(h);
+    h.Device[1].Health.State = HEALTH_OK;
+    h.Safe_To_Run = 1;
+    Sys_Event_Observe_Health(h);
+    assert(!Sys_Event_Get_Stats().Pending);
+    h.Device[0].Health = {HEALTH_OFFLINE, HEALTH_REASON_STALE, 120};
+    Sys_Event_Observe_Health(h);
+    h.Device[0].Health.Reason |= HEALTH_REASON_RECOVERING;
+    Sys_Event_Observe_Health(h);
+    assert(!Sys_Blackbox_Is_Protected() && Sys_Event_Get_Stats().Pending == 1);
+    h.Device[0].Health = {HEALTH_OK, 0, 0};
+    Sys_Event_Observe_Health(h);
+    Flush_Storage();
+    Command("event last", "optional offline->ok STALE");
+    h.Device[0] = h.Device[1];
+    h.Device_Count = 1;
+    h.Device[0].Health = {HEALTH_OFFLINE, HEALTH_REASON_STALE, 101};
+    h.Updated_At_us = Now = 12345678;
+    h.Safe_To_Run = 0;
+    for (unsigned i = 0; i < 100; ++i)
+        Sys_Event_Observe_Health(h);
+    assert(Sys_Event_Get_Stats().Pending == 2);
+    Flush_Storage();
+    Command("event fault", "DM");
+    Expect("id=0x21 type=1 ok->offline STALE");
+    Expect("t=12.345678");
+    Command("event last", "HEALTH_STOP");
+    h.Device[0].Health = {HEALTH_OK, 0, 0};
+    h.Safe_To_Run = 1;
+    h.Updated_At_us = Now += 50000;
+    Sys_Event_Observe_Health(h);
+    Flush_Storage();
+    Command("event last", "HEALTH_ALLOWED");
+    assert(SYS_Event.Record(101, 42) && Device_Record(102, 43));
+    Flush_Storage();
+    Command("event last", "USER code=102 arg=43");
+    Command("event list", "[queued] event list");
+    Command("event list 2", "[ERR]");
+    Complete("event list");
+    Expect("page=1 count=6");
+    Expect("USER code=101 arg=42");
+    Expect("ok->offline STALE");
+    Command("event list 2", "[queued]");
+    Complete("event list");
+    Expect("page=2 count=2");
+    Expect("Vision");
+    Command("event list 3", "[queued]");
+    Complete("event list");
+    Expect("page=3 count=0");
+    assert(SYS_Event.Warn("Motor offline", -3) && SYS_Event.Info("电机恢复"));
+    assert(!SYS_Event.Info("") && !SYS_Event.Error("123456789012345678901234567890123"));
+    Flush_Storage();
+    Command("event last","INFO 电机恢复");
+    Command("event list","[queued]");
+    Complete("event list");
+    Expect("WARN Motor offline arg=-3");
+    assert(Sys_Storage_Init());
+    Control(10);
+    Command("event status", "session=1 saved=10");
+    Command("event fault previous", "session=1 t=12.345678 DM");
+    Command("blackbox status", "active=0");
+    Expect("protected=1 hold_error=0");
+    Command("blackbox on", "[OK]");
+    Control(2);
+    assert(!Sys_Recording_Status().Active);
+    Command("blackbox start", "[queued]");
+    Flush_Storage();
+    Command("blackbox status","run=2 bank=B older=1 active=1");
+    Command("event fault previous","DM");
+    Command("event list previous 2","[queued]");
+    Complete("event list");
+    Expect("Vision");
+    Control(2);
+    assert(SYS_Event.Error("drive", -12));
+    Flush_Storage();
+    Command("event fault", "ERROR drive arg=-12");
+    Command("event clear", "[queued]");
+    Complete("event clear");
+    Command("event status", "saved=0 remaining=2432");
+    Command("event fault previous","DM");
+    Command("blackbox status", "frozen=0 pushed=1");
+    Command("snapshot trigger motor","[queued]");
+    Flush_Storage();
+    Now+=1100000;
+    Flush_Storage();
+    Command("snapshot list","motor");
+    Command("blackbox format","[ERR] invalid");
+}
+
+static Struct_BB02_Sample Fetch(unsigned sequence)
+{
+    Now+=40000;
+    Flush_Storage();
+    for (unsigned i=0x30000; i+44<=0x31000; ++i)
     {
-        memcpy(&frame, NOR + i, sizeof(frame));
-        if (frame.Magic == SYS_BLACKBOX_MAGIC && frame.Seq == sequence)
-            return frame;
+        if (memcmp(NOR+i,"BB02",4)) continue;
+        uint16_t bytes;
+        memcpy(&bytes,NOR+i+4,2);
+        Struct_BB02_Block block;
+        assert(i+bytes<=0x31000 && BB02_Decode(NOR+i,bytes,&block));
+        if (sequence<block.First_Seq || sequence-block.First_Seq>=block.Count) continue;
+        unsigned offset=i+32;
+        for (unsigned n=0;n<block.Count;++n)
+        {
+            Struct_BB02_Sample sample={};
+            uint32_t delta;
+            memcpy(&delta,NOR+offset,4);
+            sample.Timestamp_us=block.First_us+delta;
+            sample.Seq=block.First_Seq+n;
+            memcpy(&sample.Channel_Mask,NOR+offset+4,2);
+            memcpy(&sample.Flags,NOR+offset+6,2);
+            offset+=8;
+            for (unsigned j=0;j<16;++j)
+            {
+                if (!(sample.Channel_Mask & (1U<<j))) continue;
+                const unsigned width=BB02_Width((block.Types>>(j*4))&15);
+                memcpy(&sample.Raw_Data[j],NOR+offset,width);
+                offset+=width;
+            }
+            if (sample.Seq==sequence) return sample;
+        }
     }
     abort();
+}
+
+static Struct_Sys_Blackbox_Frame Recorded(unsigned sequence)
+{
+    auto raw=Fetch(sequence);
+    Struct_Sys_Blackbox_Frame frame={};
+    frame.Timestamp_us=raw.Timestamp_us;
+    frame.Channel_Mask=raw.Channel_Mask;
+    frame.Flags=raw.Flags;
+    frame.Seq=raw.Seq;
+    memcpy(frame.Values,raw.Raw_Data,sizeof(frame.Values));
+    return frame;
+}
+
+static void Typed()
+{
+    int8_t a=-1; uint8_t b=255; int16_t c=-523; uint16_t d=65535;
+    int32_t e=INT32_MIN; uint32_t f=UINT32_MAX;
+    bool g=true;
+    float h=-0.25f;
+    assert(!SYS_Blackbox.Set_Sample_Rate(333) && SYS_Blackbox.Set_Sample_Rate(500));
+    assert(!SYS_Blackbox.Register(2,&a,200));
+    assert(!SYS_Blackbox.Register(2,&a,0,"abcdefghijklmnop"));
+    assert(SYS_Blackbox.Register(2,&a));
+    assert(SYS_Blackbox.Register(3,&b));
+    assert(SYS_Blackbox.Register(4,&c,500,"Current","mA"));
+    assert(SYS_Blackbox.Register(5,&d));
+    assert(SYS_Blackbox.Register(6,&e));
+    assert(SYS_Blackbox.Register(7,&f));
+    assert(SYS_Blackbox.Register(8,&g,50));
+    assert(SYS_Blackbox.Register(15,&h,100));
+    assert(!SYS_Blackbox.Set_Sample_Rate(100));
+    assert(SYS_Blackbox.Set_Mode(BLACKBOX_MANUAL));
+    assert(!SYS_Blackbox.Set_Value(9, 7.0f));
+    assert(SYS_Blackbox.Start_Run());
+    Flush_Storage();
+    assert(!SYS_Blackbox.Set_Sample_Rate(1000));
+    assert(!SYS_Blackbox.Register(12,&d));
+    Control(21);
+    const auto first=Fetch(1);
+    assert(first.Channel_Mask==0x81fd);
+    assert(first.Raw_Data[2]==255 && first.Raw_Data[3]==255 && first.Raw_Data[4]==(uint16_t)c);
+    assert(first.Raw_Data[5]==65535 && first.Raw_Data[6]==0x80000000 && first.Raw_Data[7]==UINT32_MAX);
+    assert(first.Raw_Data[8]==1 && first.Raw_Data[15]==0xbe800000);
+    assert(Fetch(2).Channel_Mask==0xfc && Fetch(6).Channel_Mask==0x80fc && Fetch(11).Channel_Mask==0x81fc);
+    assert(!SYS_Blackbox.Set_Mode(BLACKBOX_AUTO));
 }
 
 static void Channels()
 {
     enum { BB_YAW = 2, BB_CURRENT = 3 };
     static volatile float yaw = 0.25f;
-    for (unsigned ch : {0U, 1U, 11U, 258U})
+    for (unsigned ch : {0U, 1U, 16U, 258U})
     {
         assert(!SYS_Blackbox.Register(ch, &yaw));
         assert(!SYS_Blackbox.Set_Value(ch, 1.0f));
@@ -183,9 +366,10 @@ static void Channels()
     assert(!SYS_Blackbox.Set_Value(BB_YAW, 9.0f));
     Ticks = 1;
     SYS_Control.Begin();
-    assert(SYS_Control.Is_Safe() && Motion && SYS_Control.Get_Now_us() == Now);
+    assert(SYS_Control.Is_Safe() && Motion && SYS_Control.Get_Cycle_Start_us() == Now);
     const uint64_t start = Now;
     Now += 31;
+    assert(SYS_Control.Get_Cycle_Start_us() == start);
     assert(SYS_Blackbox.Set_Value(BB_CURRENT, 0.0f));
     assert(!SYS_Blackbox.Register(BB_CURRENT, &yaw));
     assert(Device_Publish(-1.0f));
@@ -208,16 +392,16 @@ static void Channels()
     assert(Device_Publish(4.0f));
     Control(1);
     frame = Recorded(2);
-    assert(!frame.Flags && frame.Channel_Mask == 0x40d && frame.Values[2] == yaw);
+    assert(!frame.Flags && frame.Channel_Mask == 0x40c && frame.Values[2] == yaw);
     assert(frame.Values[3] == 1.5f && frame.Values[10] == 4.0f);
     Control(2);
     frame = Recorded(3);
-    assert(frame.Channel_Mask == 5 && frame.Values[2] == yaw);
+    assert(frame.Channel_Mask == 4 && frame.Values[2] == yaw);
     yaw = NAN;
     assert(Device_Publish(INFINITY));
     Control(2);
     frame = Recorded(4);
-    assert(frame.Channel_Mask == 1 && frame.Values[2] == 0 && frame.Values[10] == 0);
+    assert(frame.Channel_Mask == 0 && frame.Values[2] == 0 && frame.Values[10] == 0);
     assert(SYS_Blackbox.Unregister(BB_YAW));
     assert(!SYS_Blackbox.Unregister(BB_YAW));
     assert(SYS_Blackbox.Set_Value(BB_YAW, 7.0f));
@@ -229,7 +413,7 @@ static void Channels()
     assert(!Device_Publish(2.0f));
     Sys_Blackbox_Set_Frozen(false);
     Control(2);
-    assert(Recorded(5).Channel_Mask == 1);
+    assert(Recorded(5).Channel_Mask == 0);
 }
 
 // Start from application code before a CLI instance exists.
@@ -257,12 +441,12 @@ static void Control_Services()
     assert(!Motion);
     Control(1);
     assert(Motion && SYS_Control.Is_Safe() && !SYS_SysID.Is_Running());
-    assert(Recorded(2).Channel_Mask == 1);
+    assert(Recorded(2).Channel_Mask == 0);
     assert(SYS_SysID.Start_Chirp(2.0f, 1.0f, 20.0f, 0.1f, true));
     Control(1);
     const Struct_SysID_Status status = SYS_SysID.Get_Status();
     assert(status.Mode == SYSID_MODE_CHIRP_LOG && status.Running && status.Elapsed_s == 0.0f);
-    assert(Recorded(3).Channel_Mask == 3);
+    assert(Recorded(3).Channel_Mask == 2);
     SYS_SysID.Stop();
     assert(!SYS_SysID.Is_Running() && SYS_SysID.Get_Out() == 0.0f);
 }
@@ -293,7 +477,7 @@ static void Task_Services()
     assert(Sys_Param_Get_Count() == 3);
     assert(Sys_Param_Get_By_Name("eric.div_ticks", &divider) && divider == 1.0f);
     assert(!Sys_Storage_Run_Background() && MSC_Polls == 1);
-    Control(1);
+    assert(SYS_Blackbox.Start_Run());
     assert(Sys_Storage_Run_Background() && MSC_Polls == 2);
     Sys_Virtual_FAT_Boot_Export();
     const uint64_t start = Now;
@@ -379,24 +563,16 @@ static void SysID_Blackbox()
     assert(Motion);
     Command("sysid status", "running=1 mode=prbs");
     Command("blackbox status", "pushed=2");
-    Current = &Worker;
-    assert(Sys_Storage_Service());
-    Current = &Client;
-    Command("blackbox status", "flushed=2");
-    unsigned found = 0;
-    for (unsigned i = 0x30000; i + 64 <= 0x31000; ++i)
+    for (unsigned n=1;n<=2;++n)
     {
-        Struct_Sys_Blackbox_Frame frame;
-        memcpy(&frame, NOR + i, sizeof(frame));
-        if (frame.Magic != SYS_BLACKBOX_MAGIC) continue;
+        const auto frame = Recorded(n);
         assert(frame.Flags == (SYS_BLACKBOX_SAFE | SYS_BLACKBOX_SYSID_ACTIVE));
-        assert(frame.Channel_Mask == 3 && frame.Values[0] == 24.5f);
-        assert(frame.Seq == 1 || frame.Seq == 2);
-        assert(frame.Timestamp_us == first + (frame.Seq-1)*2000);
-        assert(frame.Values[1] == (frame.Seq == 1 ? 10.0f : -10.0f));
-        ++found;
+        assert(frame.Channel_Mask == (n==1 ? 3 : 2));
+        assert(n!=1 || frame.Values[0] == 24.5f);
+        assert(frame.Timestamp_us == first + (n-1)*2000);
+        assert(frame.Values[1] == (n == 1 ? 10.0f : -10.0f));
     }
-    assert(found == 2);
+    Command("blackbox status","flushed=2");
     Safe = false;
     Control(1);
     assert(!Motion && Discards);
@@ -550,10 +726,14 @@ int main(int argc, char **argv)
     }
     assert(Sys_Storage_Init());
     Current = &Client;
+    if (name == "typed") { Typed(); return 0; }
+    assert(SYS_Blackbox.Start_Run());
+    Flush_Storage();
     if (name == "channels") { Channels(); return 0; }
     if (name == "control_services") { Control_Services(); return 0; }
     assert(Sys_CLI_Init(Write, Read));
     if (name == "health_profile_imu") Health_Profile_IMU();
+    else if (name == "events") Events();
     else if (name == "param") Param();
     else if (name == "sysid_blackbox") SysID_Blackbox();
     else if (name == "crash_msc") Crash_MSC();

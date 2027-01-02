@@ -22,6 +22,4 @@ enum { GPIO_PIN_11, GPIO_PIN_12, GPIO_MODE_AF_PP, GPIO_NOPULL, GPIO_SPEED_FREQ_V
 #define HAL_GetUIDw0() 1
 #define HAL_GetUIDw1() 2
 #define HAL_GetUIDw2() 3
-struct Test_Clock { uint64_t Get_Current_Timestamp() { return 25; } };
-inline Test_Clock SYS_Timestamp;
 #endif

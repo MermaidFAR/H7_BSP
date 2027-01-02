@@ -15,7 +15,11 @@ add_executable(export_disk export_disk.cpp composite.cpp
     ${sys}/Health/sys_safety.cpp
     ${sys}/Storage/sys_virtual_fat.cpp ${sys}/Storage/sys_storage.cpp
     ${sys}/Storage/fal_w25q64jv_port.cpp ${sys}/Storage/sys_blackbox_capture.cpp
+    ${sys}/Storage/sys_bb02.cpp
+    ${sys}/Storage/sys_recording.cpp
+    ${sys}/Storage/sys_snapshot.cpp
     ${sys}/Storage/sys_blackbox.cpp
+    ${sys}/Storage/sys_event.cpp ${sys}/Storage/sys_event_health.cpp
     ${sys}/Storage/sys_param.cpp ${sys}/Profile/sys_profile.cpp ${sys}/Fault/sys_fault.cpp
     ${eric}/erictool.cpp ${usb}/bsp_usb.cpp ${usb}/bsp_usb_cherry.cpp
     ${cherry}/core/usbd_core.c ${cherry}/class/cdc/usbd_cdc_acm.c
