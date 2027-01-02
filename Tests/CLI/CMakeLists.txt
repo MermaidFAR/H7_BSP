@@ -14,14 +14,15 @@ set(alg ${user}/Middleware/Algorithm)
 set(eric ${user}/Device/Peripheral/EricTool)
 add_executable(cli_test cli_test.cpp channel_writer.c ${user}/Task/Control_Task.cpp ${user}/Task/Transport_Task.cpp
     ${sys}/Control/sys_control.cpp ${sys}/Control/sys_identification.cpp ${sys}/Health/sys_safety.cpp
-    ${sys}/CLI/sys_cli.cpp ${alg}/SysID/alg_sysid_excitation.cpp ${alg}/Basic/alg_basic.cpp
+    ${sys}/CLI/sys_cli.cpp ${sys}/Transport/sys_transport.cpp
+    ${alg}/SysID/alg_sysid_excitation.cpp ${alg}/Basic/alg_basic.cpp
     ${sys}/Profile/sys_profile.cpp ${sys}/Fault/sys_fault.cpp ${eric}/erictool.cpp
     ${sys}/Storage/fal_w25q64jv_port.cpp ${sys}/Storage/sys_param.cpp
     ${sys}/Storage/sys_blackbox_capture.cpp ${sys}/Storage/sys_storage_service.cpp
     ${sys}/Storage/sys_blackbox.cpp ${sys}/Storage/sys_storage.cpp ${sys}/Storage/sys_virtual_fat.cpp)
 target_include_directories(cli_test PRIVATE stubs ${sys}/Control ${sys}/Health ${user}/Task ${alg}/Basic ${alg}/SysID ${alg}/Matrix
     ../VirtualFAT/stubs ../Storage/stubs ../Boundary/stubs
-    ${sys}/CLI ${sys}/Init ${sys}/Timestamp ${sys}/Profile ${sys}/Fault ${user}/BSP/USB ${eric})
+    ${sys}/CLI ${sys}/Init ${sys}/Timestamp ${sys}/Transport ${sys}/Profile ${sys}/Fault ${user}/BSP/USB ${eric})
 target_compile_definitions(cli_test PRIVATE H7_USB_USE_CHERRYUSB=1 H7_HOST_TEST=1)
 target_compile_features(cli_test PRIVATE cxx_std_17)
 target_compile_options(cli_test PRIVATE -UNDEBUG -Wall -Wextra -Wdouble-promotion -Wshadow -Werror)

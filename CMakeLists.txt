@@ -71,7 +71,14 @@ include("${CMAKE_SOURCE_DIR}/User_Config/Linker/h7_linker.cmake")
 add_subdirectory(cmake/stm32cubemx)
 
 include(cmake/flashdb.cmake)
-include(cmake/embedded_cli.cmake)
+option(H7_ENABLE_CLI "Enable the CDC1 / RTT debug console" ON)
+if(H7_ENABLE_CLI)
+    include(cmake/embedded_cli.cmake)
+    target_sources(${CMAKE_PROJECT_NAME} PRIVATE User_File/System/CLI/sys_cli.cpp)
+    target_link_libraries(${CMAKE_PROJECT_NAME} EmbeddedCLI)
+else()
+    target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE H7_DISABLE_CLI=1)
+endif()
 option(H7_USB_USE_CHERRYUSB "Use CherryUSB composite stack (Dual CDC + WinUSB + MSC)" ON)
 if(H7_USB_USE_CHERRYUSB)
     include(cmake/cherryusb.cmake)
@@ -172,12 +179,12 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
         ${CMAKE_CURRENT_LIST_DIR}/User_File/Task/Storage_Task.cpp
         ${CMAKE_CURRENT_LIST_DIR}/User_File/Task/Status_Task.cpp
         ${CMAKE_CURRENT_LIST_DIR}/User_File/System/Health/sys_health.cpp
-        User_File/System/CLI/sys_cli.cpp
         User_File/System/Control/sys_control.cpp
         User_File/System/Control/sys_identification.cpp
         User_File/System/Health/sys_safety.cpp
         User_File/System/Health/sys_status.cpp
         User_File/System/Profile/sys_profile.cpp
+        User_File/System/Transport/sys_transport.cpp
         User_File/System/Storage/sys_storage_service.cpp
         User_File/System/Storage/fal_w25q64jv_port.cpp
         User_File/System/Storage/sys_param.cpp
@@ -251,6 +258,7 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
         User_File/System/Health
         User_File/System/CLI
         User_File/System/Control
+        User_File/System/Transport
         User_File/System/Profile
         User_File/BSP/CAN
         User_File/BSP/UART
@@ -282,7 +290,6 @@ target_link_libraries(${CMAKE_PROJECT_NAME}
     stm32cubemx
     CmBacktrace
     FlashDB
-    EmbeddedCLI
 
     # Add user defined libraries
     "${CMSIS_DSP_LIBRARY}"
