@@ -17,6 +17,7 @@ CAT_BSP 是面向 RoboMaster、轮腿机器人和工业高动态运动控制的 
 | --- | --- |
 | [系统分层与启动](architecture/overview.md) | 上电后何时开放中断回调，何时创建任务，哪些模块直接包含了其他层的头文件。 |
 | [内存、DMA 与实时调度](architecture/memory_dma_rtos.md) | 链接器分区、缓存属性、堆的来源、静态占用、任务栈和中断优先级。 |
+| [BB02 波形、快照与事件协议](architecture/blackbox_bb02.md) | 片内/片外存储边界、A/B 运行目录、BB02 变长帧、独立故障快照与 EV02 二进制布局。 |
 | [板级总线](modules/bsp.md) | 六种总线或外设接口的收发入口、缓冲区与回调所有权，以及故障恢复条件。 |
 | [板载与外接器件](modules/devices.md) | BMI088 标定和安装方向、Flash、电源、声光、按键、电机反馈和上位机通信。 |
 | [算法参考](modules/algorithms.md) | 30 个实际模块的头文件、公开接口、数值条件和八个调用示例。 |

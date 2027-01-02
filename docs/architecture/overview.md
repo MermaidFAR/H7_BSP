@@ -14,7 +14,7 @@ CAT_BSP 在 STM32H723VGT6 上运行。上电时，系统初始化负责装配总
 | Task | 9 | `BMI088_Task`、`Can_Tx_Task`、`Control_Task`、`Ins_Task`、`Status_Task`、`Storage_Task`、`TIM_1ms_Task` 和 `Transport_Task` 提供八个执行入口。`user_task` 是独立的共享声明节点。 |
 | Device | 10 | 板载模块为 `BMI088`、`Buzzer`、`Key`、`Power`、`W25Q64JV` 和 `WS2812`。外接模块为 `EricTool`、`DJImotor`、`DMmotor` 和 `QDrive`。各器件驱动拥有协议状态，并选择合适的总线接口。 |
 | Middleware/Algorithm | 30 | 控制与安全滤波包含 ADRC、CBF、DOB、ESO、Fuzzy、LQR、MPC、PID、SMC。估计与滤波包含 AlphaBeta、EKF、Frequency、IIR、Kalman、OneEuro、Polynomial、VQF、RLS。轨迹、策略与辨识包含 Trajectory、Slope、Policy、SysID。数学与容器包含 Basic、Complex、FSM、Matrix、Pulse、QP、Quaternion、Queue。[算法参考](../modules/algorithms.md) 逐项列出头文件与使用条件。 |
-| System | 12 | `Control` 管理控制周期与辨识，`Transport` 调度遥测，`CLI` 处理命令，`Profile` 统计耗时，`Fault` 捕获异常，`Storage` 管理参数、日志与导出。 `Init` 装配资源，`IMU` 设置惯性测量参数，`Callback` 路由硬件事件，`Health` 发布整车状态并统一处理运动许可，`Timestamp` 与 `Critical` 分别提供时间和极短临界区。 |
+| System | 12 | `Control` 管理控制周期与辨识，`Transport` 调度遥测，`CLI` 处理命令，`Profile` 统计耗时，`Fault` 捕获异常，`Storage` 管理参数、事件、BB02 波形、快照与导出。 `Init` 装配资源，`IMU` 设置惯性测量参数，`Callback` 路由硬件事件，`Health` 发布整车状态并统一处理运动许可，`Timestamp` 与 `Critical` 分别提供时间和极短临界区。 |
 | BSP | 6 | `ADC`、`CAN`、`OSPI`、`SPI`、`UART` 和 `USB` 包装外设访问，并在相应硬件事件中处理收发所有权。[总线参考](../modules/bsp.md) 说明缓冲区何时可以复用。 |
 
 ### 如何阅读源码依赖边
@@ -62,4 +62,4 @@ TIM4 和 TIM5 在器件初始化期间已经启动。[回调分发](../../User_F
 
 陀螺仪采集和姿态解算分处两个上下文。回调处理传输和样本入队，随后设置线程标志。BMI088Task 获得调度后，根据标志继续传输，逐个取出陀螺仪样本并调用解算，处理完这一批再发布健康信息和欧拉角。TransportTask 读取遥测通道，StatusTask 按周期更新整车快照。二者均无需在采集中断里执行。
 
-ControlTask 每拍调用 `SYS_Control.Begin()` 和 `SYS_Control.End()`。应用在 `Is_Safe()` 为真时计算并下发控制量，在停机分支复位控制器并提交设备失能指令。CanTxTask 独立维护三路总线的队列与周期帧，TIM_1ms_Task 分发后台外设回调。InsTask 当前等待扩展事件，StorageTask 挂载 FlashDB 并处理参数、日志及导出请求。八个线程的触发源、入口与栈字节数见[内存与实时调度](memory_dma_rtos.md)，各业务入口的接入约束见[系统与应用](../modules/system_and_apps.md)。
+ControlTask 每拍调用 `SYS_Control.Begin()` 和 `SYS_Control.End()`。应用在 `Is_Safe()` 为真时计算并下发控制量，在停机分支复位控制器并提交设备失能指令。CanTxTask 独立维护三路总线的队列与周期帧，TIM_1ms_Task 分发后台外设回调。InsTask 当前等待扩展事件，StorageTask 挂载 FlashDB 并处理参数、事件、BB02 波形、故障快照及导出请求。八个线程的触发源、入口与栈字节数见[内存与实时调度](memory_dma_rtos.md)，波形与快照格式见[BB02 协议说明](blackbox_bb02.md)，各业务入口的接入约束见[系统与应用](../modules/system_and_apps.md)。

@@ -44,8 +44,10 @@ cmake --build --preset Release --parallel
 - **Source debugging** — Open [H7_BSP.jdebug](H7_BSP.jdebug) in SEGGER Ozone (or load the Debug ELF in GDB). Expand `SYS_Health` for system health and DWT timing slots, and `BSP_BMI088` for attitude and sensor state.
 - **Scheduling analysis** — Open [H7_BSP.SVPrj](H7_BSP.SVPrj) in SEGGER SystemView to inspect task preemption, interrupt timing, and stack high-water marks.
 - **Telemetry** — `EricTool_USB` and `EricTool_UART` support JustFloat plotting and `variable:value#` parameter commands. See [Transport_Task.cpp](User_File/Task/Transport_Task.cpp) for an example.
-- **Composite USB and CLI** — CherryUSB provides CDC0 (EricTool), CDC1 (CLI), WinUSB, and read-only MSC by default. Enter `help` on CDC1 or RTT channel 0 for all nine command families, `health` for ABI v6 and eight DWT slots, and `eric winusb` / `eric cdc` to switch telemetry. Configure with `-DH7_USB_USE_CHERRYUSB=OFF` to fall back to ST single CDC with the CLI on RTT.
-- **Stop-mode log export** — With motion stopped and the safety interlock closed, run `msc on` (or hold the onboard key on boot) to copy health, parameter, and crash snapshots plus `LOG_RAW.BIN` from the virtual FAT16 volume. Eject the volume on the host before running `msc off`. Export inhibits motion and SysID excitation. See the [system and command reference](docs/modules/system_and_apps.md).
+- **Composite USB and CLI** — CherryUSB provides CDC0 (EricTool), CDC1 (CLI), WinUSB, and read-only MSC by default. Enter `help` on CDC1 or RTT channel 0 for all eleven command families, `health` for ABI v6 and eight DWT slots, and `eric winusb` / `eric cdc` to switch telemetry. Configure with `-DH7_USB_USE_CHERRYUSB=OFF` to fall back to ST single CDC with the CLI on RTT.
+- **Stop-mode log export** — Hold the board key on boot or run `msc on` with motion disabled. Copy the files from the read-only FAT16 volume. Eject it on the host and run `msc off` to release the storage lock.
+
+**After a restart** — Recording starts after 250 ms of stable main power by default. A/B banks retain the latest two runs. Use `blackbox status`, `event fault previous`, `event list startup`, `snapshot list` and `crash show` to investigate. Each bank reclaims its old waveform space on first use. Export any logs you need before upgrading. See the [storage guide](docs/modules/system_and_apps.md).
 
 ### 3. Minimal Control Task Example
 
@@ -83,7 +85,7 @@ extern "C" void Control_Task(void *argument)
 }
 ```
 
-Use channels 2–10 for application data. Call `SYS_Blackbox.Set_Value(channel, value)` to publish a value for the next sample or bind a persistent float once with `SYS_Blackbox.Register(channel, &value)`. Use one method per channel. The [blackbox reference](docs/modules/system_and_apps.md) covers validity bits, stopping and export.
+Use channels 2–15 for application data. Call `SYS_Blackbox.Set_Value(channel, value)` to publish a value for the next sample or bind a persistent variable once with `SYS_Blackbox.Register(channel, &value)`. Use one method per channel. The [blackbox reference](docs/modules/system_and_apps.md) covers validity bits, stopping and export.
 
 Build with `-DH7_ENABLE_CLI=OFF` to omit the debug console. [SysID](User_File/System/Control/sys_identification.h), telemetry and blackbox capture remain available to application code. Hold the onboard key at boot to export logs without the console.
 
@@ -128,7 +130,7 @@ User_File/
 │   ├── IMU/                VQF attitude and bias estimation settings
 │   ├── Init/               Peripheral and device initialization and error flags
 │   ├── Profile/            DWT execution time and budget overruns
-│   ├── Storage/            FlashDB, parameters, blackbox, and read-only Virtual FAT16
+│   ├── Storage/            FlashDB, parameters, events, blackbox, and read-only Virtual FAT16
 │   ├── Transport/          USB startup and telemetry
 │   └── Timestamp/          1 MHz hardware timebase for microsecond timestamps
 ├── Task/                   CMSIS-RTOS V2 tasks for 1 kHz control, CAN TX, IMU, storage, etc.
@@ -141,7 +143,7 @@ USB_DEVICE/                 ST USB CDC interface (compatibility fallback)
 User_Config/                Project linker script, FreeRTOS heap_5 patches, and probe settings
 SystemView/                 SEGGER SystemView and RTT
 Tests/                      Host-side algorithm, driver boundary, and system HIL regression suites
-tools/                      Policy weight exporter and blackbox log parser scripts
+tools/                      Policy weight exporter, waveform, and event parser scripts
 docs/                       CAT_BSP developer manual and architecture diagram generator/verifier
 Assets/                     Offline architecture SVGs, interactive HTML viewer, and manifest JSON
 cmake/                      GNU Arm and Clang toolchains and CubeMX build integration
@@ -161,7 +163,7 @@ cmake/                      GNU Arm and Clang toolchains and CubeMX build integr
 | **Policy and system identification** | Zero-heap fixed-buffer Policy (MLP / PyTorch GRUCell inference) and SysID (16-bit PRBS and linear/log chirps); the 1 kHz control template logs excitation at 500 Hz without driving motors | [Policy](User_File/Middleware/Algorithm/Policy) · [SysID](User_File/Middleware/Algorithm/SysID) · [Weight exporter](tools/export_policy_weights.py) |
 | **Math and utilities** | Basic math, complex numbers, fixed-size matrices, quaternions, slew limiting, finite-state machines, queues, and pulse frequency division | [Algorithm](User_File/Middleware/Algorithm) |
 | **Application control** | SpinMode (gimbal/chassis coordinate transforms and spin-speed feedforward) and PowerControl (chassis power limiting and RLS identification) | [SpinMode](User_File/Application/SpinMode) · [PowerControl](User_File/Application/PowerControl) · [System & apps](docs/modules/system_and_apps.md) |
-| **Storage and export** | FlashDB parameters, crash archive, 500 Hz blackbox on W25Q64JV, and stop-mode read-only Virtual FAT16 export | [Storage](User_File/System/Storage) · [Log parser](tools/parse_blackbox.py) |
+| **Storage and export** | FlashDB parameters, crash archive, A/B BB02 waveforms, EV02 events, independent fault snapshots on W25Q64JV, and stop-mode read-only Virtual FAT16 export | [Storage](User_File/System/Storage) · [BB02 format](docs/architecture/blackbox_bb02.md) · [Waveforms](tools/parse_blackbox.py) · [Events](tools/parse_events.py) |
 | **System and debugging** | Initialization, critical sections, callback dispatch, microsecond timestamps, health snapshots, DWT WCET, CmBacktrace, embedded-cli, and EricTool over USB or UART | [System](User_File/System) · [EricTool](User_File/Device/Peripheral/EricTool) |
 
 ## Hardware and Real-Time Design
@@ -217,9 +219,9 @@ FreeRTOS creates the application tasks with the priorities and stack sizes set i
 | [`CanTxTask`](User_File/Task/Can_Tx_Task.cpp) | `osPriorityHigh` (40) | 4 KiB | Handles asynchronous queues, periodic frames, and recovery on all three CAN buses, with event-driven wakeups and a 1 ms retry timeout |
 | [`TransportTask`](User_File/Task/Transport_Task.cpp) | `osPriorityNormal` (24) | 8 KiB | Starts the USB stack, services CDC1 and RTT commands, and streams telemetry through EricTool |
 | [`TIM_1ms_Task`](User_File/Task/TIM_1ms_Task.cpp) | `osPriorityLow` (8) | 4 KiB | Dispatches background callbacks for flash timeouts, keys, UART recovery, SPI service, ADC, LEDs, and 128 ms BMI088 heater control |
-| [`StatusTask`](User_File/Task/Status_Task.cpp) | `osPriorityLow` (8) | 2 KiB | Aggregates system health at 20 Hz and drives the status LED and buzzer |
+| [`StatusTask`](User_File/Task/Status_Task.cpp) | `osPriorityLow` (8) | 2 KiB | Aggregates system health at 20 Hz, observes health/event edges, and drives the status LED and buzzer |
 | [`InsTask`](User_File/Task/Ins_Task.cpp) | `osPriorityLow` (8) | 1 KiB | Reserved inertial navigation extension that currently blocks while waiting for application events |
-| [`StorageTask`](User_File/Task/Storage_Task.cpp) | `osPriorityLow` (8) | 4 KiB | Handles FlashDB parameters, crash archiving, blackbox flushes, and stop-mode MSC export |
+| [`StorageTask`](User_File/Task/Storage_Task.cpp) | `osPriorityLow` (8) | 4 KiB | Handles FlashDB parameters, crash archiving, A/B run switching, BB02 waveforms, EV02 events, fault snapshots, and stop-mode MSC export |
 
 ## Development Conventions
 
@@ -231,7 +233,7 @@ FreeRTOS creates the application tasks with the priorities and stack sizes set i
 
 ## Documentation and References
 
-- Developer manual — [CAT_BSP documentation hub](docs/index.md) · [Memory, DMA & RTOS](docs/architecture/memory_dma_rtos.md) · [Getting started & porting](docs/guides/getting_started_and_porting.md)
+- Developer manual — [CAT_BSP documentation hub](docs/index.md) · [Memory, DMA & RTOS](docs/architecture/memory_dma_rtos.md) · [BB02 blackbox & snapshot format](docs/architecture/blackbox_bb02.md) · [Getting started & porting](docs/guides/getting_started_and_porting.md)
 - Motor drivers — [DJI motor driver](User_File/Device/Peripheral/Motor/DJImotor/dji_motor.md) · [Damiao motor driver](User_File/Device/Peripheral/Motor/DMmotor/dm_motor.md)
 - Release history — [CHANGELOG.md](CHANGELOG.md)
 - ST application notes — AN4891 (STM32H7 system architecture and performance) and AN4839 (STM32F7/H7 level 1 cache)

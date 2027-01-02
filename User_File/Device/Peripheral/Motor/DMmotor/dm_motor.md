@@ -195,7 +195,7 @@ extern "C" void Control_Task(void *argument)
         }
         else if (ready && SYS_Control.Is_Safe() && !stop_request)
         {
-            if (start_event && !enable_queued && SYS_Control.Get_Now_us() >= earliest_us)
+            if (start_event && !enable_queued && SYS_Control.Get_Cycle_Start_us() >= earliest_us)
             {
                 enable_queued = motor.Enable();
             }

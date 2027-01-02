@@ -44,8 +44,10 @@ cmake --build --preset Release --parallel
 - **源码调试**：使用 SEGGER Ozone 打开 [H7\_BSP.jdebug](H7_BSP.jdebug)（或用 GDB 加载 Debug ELF），展开 `SYS_Health` 查看整车健康与 DWT 计时统计，展开 `BSP_BMI088` 查看姿态与传感器状态。
 - **调度分析**：使用 SEGGER SystemView 打开 [H7\_BSP.SVPrj](H7_BSP.SVPrj) 查看任务抢占、中断耗时与栈水位。
 - **曲线遥测**：`EricTool_USB` / `EricTool_UART` 支持 JustFloat 绘图与 `variable:value#` 调参指令，示例见 [Transport\_Task.cpp](User_File/Task/Transport_Task.cpp)。
-- **复合 USB 与命令行**：默认 CherryUSB 提供 CDC0（EricTool）、CDC1（CLI）、WinUSB 和只读 MSC。在 CDC1 或 RTT 通道 0 输入 `help` 查看九组命令，`health` 查看 ABI v6 与 8 个 DWT 计时槽，`eric winusb` / `eric cdc` 切换遥测通道。构建时传入 `-DH7_USB_USE_CHERRYUSB=OFF` 可切回 ST 单 CDC，此时 CLI 仍走 RTT。
-- **停机日志导出**：停机且运动许可关闭后执行 `msc on`（或按住板载 Key 上电），通过虚拟 FAT16 卷复制健康、参数、崩溃快照和 `LOG_RAW.BIN`；主机弹出卷后执行 `msc off`。导出期间禁止运动与 SysID 激励，详见[系统服务与命令手册](docs/modules/system_and_apps.md)。
+- **复合 USB 与命令行**：默认 CherryUSB 提供 CDC0（EricTool）、CDC1（CLI）、WinUSB 和只读 MSC。在 CDC1 或 RTT 通道 0 输入 `help` 查看十一组命令，`health` 查看 ABI v6 与 8 个 DWT 计时槽，`eric winusb` / `eric cdc` 切换遥测通道。构建时传入 `-DH7_USB_USE_CHERRYUSB=OFF` 可切回 ST 单 CDC，此时 CLI 仍走 RTT。
+- **停机日志导出**：按住板载 Key 上电，或在运动许可关闭后输入 `msc on`。复制只读 FAT16 卷中的运行目录、波形、快照和事件文件。主机弹出后执行 `msc off`。导出期间禁止运动与 SysID 激励。
+
+**重启后排查**　默认在主电源稳定 250 ms 后自动开始，A/B 两区保留最近两次有效运行。输入 `blackbox status` 查看当前区域，`event fault previous` 查询上次故障，`event list startup` 查启动异常，`snapshot list` 查快照，`crash show` 查处理器异常。升级后可直接记录。首次使用 A、B 区时会分别复用原有波形空间，需留存的旧数据请在升级前导出。详见[系统服务指南](docs/modules/system_and_apps.md)。
 
 ### 3. 最小接入示例
 
@@ -83,7 +85,7 @@ extern "C" void Control_Task(void *argument)
 }
 ```
 
-自定义通道为 2～10。按需发布用 `SYS_Blackbox.Set_Value(channel, value)`。对长期有效的静态浮点变量，可在初始化时调用一次 `SYS_Blackbox.Register(channel, &value)` 持续采样。同一通道选一种方式即可。有效位、停录和导出步骤见[黑匣子使用说明](docs/modules/system_and_apps.md)。
+自定义通道为 2～15。按需发布用 `SYS_Blackbox.Set_Value(channel, value)`。对长期有效的静态变量，可在初始化时调用一次 `SYS_Blackbox.Register(channel, &value)` 持续采样。同一通道选一种方式即可。有效位、停录和导出步骤见[黑匣子使用说明](docs/modules/system_and_apps.md)。
 
 构建时传入 `-DH7_ENABLE_CLI=OFF` 可移除调试命令行。[系统辨识](User_File/System/Control/sys_identification.h)、遥测和黑匣子仍可由应用使用，按住板载 Key 上电可导出日志。
 
@@ -128,7 +130,7 @@ User_File/
 │   ├── IMU/                VQF 姿态与零偏估计参数配置
 │   ├── Init/               外设与器件统一初始化及错误掩码
 │   ├── Profile/            DWT 执行时间统计与超时计数
-│   ├── Storage/            FlashDB、参数表、黑匣子与只读 Virtual FAT16
+│   ├── Storage/            FlashDB、参数表、事件、黑匣子与只读 Virtual FAT16
 │   ├── Transport/          USB 启动与遥测分频
 │   └── Timestamp/          1 MHz 硬件微秒时间戳基准
 ├── Task/                   CMSIS-RTOS V2 任务入口（1 kHz 控制、CAN 发送、IMU 解算、存储等）
@@ -141,7 +143,7 @@ USB_DEVICE/                 ST USB CDC 接口实现（兼容回退路径）
 User_Config/                自有链接脚本、FreeRTOS heap_5 补丁与探针烧录配置
 SystemView/                 SEGGER SystemView 与 RTT
 Tests/                      主机端算法、驱动边界与系统 HIL 回归测试套件
-tools/                      策略权重导出与黑匣子日志解析脚本
+tools/                      策略权重导出与黑匣子波形/事件解析脚本
 docs/                       CAT_BSP 中文开发者手册与架构图生成/校验脚本
 Assets/                     离线架构 SVG 图集、交互式 HTML 与清单 JSON
 cmake/                      GNU Arm / Clang 工具链与 CubeMX 构建接入
@@ -161,7 +163,7 @@ cmake/                      GNU Arm / Clang 工具链与 CubeMX 构建接入
 | **策略与系统辨识** | 零堆定长 Policy（MLP / PyTorch GRUCell 推理）、SysID（16 位 PRBS 与线性/对数扫频）；默认 1 kHz 控制模板将激励写入 500 Hz 黑匣子而不直接驱动电机 | [Policy](User_File/Middleware/Algorithm/Policy) · [SysID](User_File/Middleware/Algorithm/SysID) · [权重导出](tools/export_policy_weights.py) |
 | **数学与容器** | Basic、Complex、定长 Matrix、Quaternion、Slope、FSM、Queue、Pulse 周期分频 | [Algorithm](User_File/Middleware/Algorithm) |
 | **应用策略** | SpinMode（云台/底盘坐标变换与小陀螺速度前馈）、PowerControl（底盘功率限制与 RLS 辨识） | [SpinMode](User_File/Application/SpinMode) · [PowerControl](User_File/Application/PowerControl) · [系统与应用](docs/modules/system_and_apps.md) |
-| **存储与导出** | W25Q64JV 上的 FlashDB 参数表、崩溃归档、500 Hz 黑匣子及停机只读 Virtual FAT16 | [Storage](User_File/System/Storage) · [日志解析](tools/parse_blackbox.py) |
+| **存储与导出** | W25Q64JV 上的 FlashDB 参数表、崩溃归档、A/B 双区 BB02 波形、EV02 事件、独立故障快照及停机只读 Virtual FAT16 | [Storage](User_File/System/Storage) · [协议说明](docs/architecture/blackbox_bb02.md) · [波形解析](tools/parse_blackbox.py) · [事件解析](tools/parse_events.py) |
 | **系统与调试** | 统一初始化、临界区、回调分发、微秒时间戳、整车健康快照、DWT WCET、CmBacktrace、embedded-cli、EricTool（USB/UART） | [System](User_File/System) · [EricTool](User_File/Device/Peripheral/EricTool) |
 
 ## 硬件与实时性设计
@@ -217,9 +219,9 @@ cmake/                      GNU Arm / Clang 工具链与 CubeMX 构建接入
 | [`CanTxTask`](User_File/Task/Can_Tx_Task.cpp) | `osPriorityHigh`（40） | 4 KiB | 处理三路 CAN 的异步队列、周期帧与总线恢复，事件唤醒并以 1 ms 超时重试 |
 | [`TransportTask`](User_File/Task/Transport_Task.cpp) | `osPriorityNormal`（24） | 8 KiB | 启动 USB 栈、服务 CDC1 / RTT 命令，并通过 EricTool 发送遥测 |
 | [`TIM_1ms_Task`](User_File/Task/TIM_1ms_Task.cpp) | `osPriorityLow`（8） | 4 KiB | 分发后台周期回调，包括 Flash 超时、按键、UART 恢复、SPI 服务、ADC、灯效及每 128 ms 的 BMI088 温控 |
-| [`StatusTask`](User_File/Task/Status_Task.cpp) | `osPriorityLow`（8） | 2 KiB | 以 20 Hz 汇总整车健康并驱动状态灯与蜂鸣器 |
+| [`StatusTask`](User_File/Task/Status_Task.cpp) | `osPriorityLow`（8） | 2 KiB | 以 20 Hz 汇总整车健康、观测事件与快照触发边沿并驱动状态灯与蜂鸣器 |
 | [`InsTask`](User_File/Task/Ins_Task.cpp) | `osPriorityLow`（8） | 1 KiB | 预留惯性导航扩展口，当前阻塞等待应用事件 |
-| [`StorageTask`](User_File/Task/Storage_Task.cpp) | `osPriorityLow`（8） | 4 KiB | 处理 FlashDB 参数、崩溃归档、黑匣子刷写与停机 MSC 导出 |
+| [`StorageTask`](User_File/Task/Storage_Task.cpp) | `osPriorityLow`（8） | 4 KiB | 处理 FlashDB 参数、崩溃归档、A/B 运行目录、BB02 波形、EV02 事件、故障快照与停机 MSC 导出 |
 
 ## 开发约定
 
@@ -231,7 +233,7 @@ cmake/                      GNU Arm / Clang 工具链与 CubeMX 构建接入
 
 ## 文档与参考
 
-- 开发者手册：[CAT\_BSP 文档中心](docs/index.md) · [内存与实时调度](docs/architecture/memory_dma_rtos.md) · [上手与移植指南](docs/guides/getting_started_and_porting.md)
+- 开发者手册：[CAT\_BSP 文档中心](docs/index.md) · [内存与实时调度](docs/architecture/memory_dma_rtos.md) · [BB02 黑匣子与快照协议](docs/architecture/blackbox_bb02.md) · [上手与移植指南](docs/guides/getting_started_and_porting.md)
 - 电机驱动说明：[DJI 电机驱动](User_File/Device/Peripheral/Motor/DJImotor/dji_motor.md) · [达妙电机驱动](User_File/Device/Peripheral/Motor/DMmotor/dm_motor.md)
 - 版本变更记录：[CHANGELOG.md](CHANGELOG.md)
 - 官方硬件参考：ST AN4891（STM32H7 系统架构与性能）、ST AN4839（STM32F7/H7 一级缓存）

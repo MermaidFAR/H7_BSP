@@ -74,7 +74,7 @@ bool SPI_Recover(SPI_HandleTypeDef *hspi);
 
 **缓冲区与中断**　发送接口内部复制载荷，忙时返回 `USBD_BUSY`，三个通道各自管理在途帧。接收回调在 USB 中断上下文运行，缓冲区仅在回调返回前有效，耗时解析交由任务执行。
 
-**停机导出与卷内容**　确认机器人停机后，按住板载 Key 上电，或在运动许可关闭时发送 `msc on`（任务亦可调用 `USB_MSC_Set_Export_Mode(true)`）。导出期间控制任务关闭 CAN 运动许可并暂停采样，StorageTask 独占外部 Flash 读锁；主机弹出卷后执行 `msc off` 释放读锁并恢复正常联锁（仅拔线不会自动退出导出态）。虚拟 FAT16 卷固定生成 `HEALTH.TXT`、`PARAMS.TXT`、`CRASH.TXT` 与 `LOG_RAW.BIN`（共 4,120 个 4 KiB 簇，实际日志分区 7,936 KiB，未用区按需补零）。复制 `LOG_RAW.BIN` 后运行 `python3 tools/parse_blackbox.py LOG_RAW.BIN -o flight.csv`：BB01 帧格式不含逐帧 CRC，解析器按帧头与序号从原始分区字节恢复跨扇区记录，时间戳为每次开机的微秒数。
+**停机导出与卷内容**　确认机器人停机后，按住板载 Key 上电，或在运动许可关闭时发送 `msc on`（任务亦可调用 `USB_MSC_Set_Export_Mode(true)`）。导出期间控制任务关闭 CAN 运动许可并暂停采样，StorageTask 独占外部 Flash 读锁；主机弹出卷后执行 `msc off` 释放读锁并恢复正常联锁（仅拔线不会自动退出导出态）。虚拟 FAT16 卷有 4120 个 4 KiB 簇。新布局的 `RUNS.TXT` 指明 A/B 区归属，`WAVE_A.BIN`、`WAVE_B.BIN` 配合 `RUN_META.BIN` 解析。另提供事件、启动记录、快照、健康、参数和崩溃文件。详见[导出与解析步骤](system_and_apps.md)。
 
 **验证范围**　[VirtualFAT 主机回归](../../Tests/VirtualFAT) 覆盖模拟 USB 控制器、真实 CherryUSB 类驱动与 FlashDB 读写；Windows 驱动绑定、热插拔与 OSPI 实板时序按目标板复核。
 

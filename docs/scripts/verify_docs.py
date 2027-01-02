@@ -19,8 +19,8 @@ DOCS = ROOT / "docs"
 ASSETS = ROOT / "Assets/Architecture"
 GENERATOR = DOCS / "scripts/generate_architecture_diagrams.py"
 PAGES = ("index.md", "architecture/overview.md", "architecture/memory_dma_rtos.md",
-         "modules/bsp.md", "modules/devices.md", "modules/algorithms.md",
-         "modules/system_and_apps.md", "guides/getting_started_and_porting.md")
+         "architecture/blackbox_bb02.md", "modules/bsp.md", "modules/devices.md",
+         "modules/algorithms.md", "modules/system_and_apps.md", "guides/getting_started_and_porting.md")
 DOC_FILES = (*PAGES, "mkdocs_nav_snippet.yml",
              "scripts/generate_architecture_diagrams.py", "scripts/verify_docs.py")
 SVG_FILES = ("01_layered_module_dependency.svg", "02_rtos_isr_dataflow.svg",
@@ -82,7 +82,7 @@ def check_links() -> None:
             continue
         nav_targets.append(target)
         check_target(DOCS, target, nav)
-    require(set(nav_targets) == set(PAGES), "MkDocs 导航与八个内容页不一致")
+    require(set(nav_targets) == set(PAGES), "MkDocs 导航与内容页清单不一致")
 
 
 def check_mermaid() -> None:
