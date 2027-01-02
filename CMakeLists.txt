@@ -173,10 +173,14 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
         ${CMAKE_CURRENT_LIST_DIR}/User_File/Task/Status_Task.cpp
         ${CMAKE_CURRENT_LIST_DIR}/User_File/System/Health/sys_health.cpp
         User_File/System/CLI/sys_cli.cpp
+        User_File/System/Control/sys_control.cpp
+        User_File/System/Control/sys_identification.cpp
+        User_File/System/Health/sys_safety.cpp
         User_File/System/Profile/sys_profile.cpp
         User_File/System/Storage/fal_w25q64jv_port.cpp
         User_File/System/Storage/sys_param.cpp
         User_File/System/Storage/sys_blackbox.cpp
+        User_File/System/Storage/sys_blackbox_capture.cpp
         User_File/System/Storage/sys_storage.cpp
         User_File/System/Fault/sys_fault.cpp
         User_File/System/Fault/sys_fault_freertos.c
@@ -244,6 +248,7 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
         User_File/Task
         User_File/System/Health
         User_File/System/CLI
+        User_File/System/Control
         User_File/System/Profile
         User_File/BSP/CAN
         User_File/BSP/UART

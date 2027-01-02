@@ -1,5 +1,7 @@
 /** @file cli_test.cpp @author zzm @brief End-to-end command, control and simulated NOR tests. */
 #include "sys_cli.h"
+#include "sys_control.h"
+#include "sys_identification.h"
 #include "sys_health.h"
 #include "sys_blackbox.h"
 #include "sys_param.h"
@@ -11,6 +13,7 @@
 #include "embedded_cli.h"
 #include "user_task.h"
 #include <cassert>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -142,6 +145,123 @@ static void Control(unsigned count)
     catch (End_Ticks &) { assert(!Ticks); }
 }
 
+extern "C" bool Device_Publish(float value);
+
+static Struct_Sys_Blackbox_Frame Recorded(unsigned sequence)
+{
+    Current = &Worker;
+    while (Sys_Storage_Service()) {}
+    Current = &Client;
+    Struct_Sys_Blackbox_Frame frame;
+    for (unsigned i = 0x30000; i + sizeof(frame) <= 0x31000; ++i)
+    {
+        memcpy(&frame, NOR + i, sizeof(frame));
+        if (frame.Magic == SYS_BLACKBOX_MAGIC && frame.Seq == sequence)
+            return frame;
+    }
+    abort();
+}
+
+static void Channels()
+{
+    enum { BB_YAW = 2, BB_CURRENT = 3 };
+    static volatile float yaw = 0.25f;
+    for (unsigned ch : {0U, 1U, 11U, 258U})
+    {
+        assert(!SYS_Blackbox.Register(ch, &yaw));
+        assert(!SYS_Blackbox.Set_Value(ch, 1.0f));
+        assert(!SYS_Blackbox.Unregister(ch));
+    }
+    assert(!SYS_Blackbox.Register(BB_YAW, nullptr));
+    assert(SYS_Blackbox.Register(BB_YAW, &yaw));
+    assert(!SYS_Blackbox.Register(BB_YAW, &yaw));
+    assert(!SYS_Blackbox.Set_Value(BB_YAW, 9.0f));
+    Ticks = 1;
+    SYS_Control.Begin();
+    assert(SYS_Control.Is_Safe() && Motion && SYS_Control.Get_Now_us() == Now);
+    const uint64_t start = Now;
+    Now += 31;
+    assert(SYS_Blackbox.Set_Value(BB_CURRENT, 0.0f));
+    assert(!SYS_Blackbox.Register(BB_CURRENT, &yaw));
+    assert(Device_Publish(-1.0f));
+    SYS_Control.End();
+    Struct_Sys_Profile_Stat stat;
+    assert(Sys_Profile_Get_Stat(SYS_PROFILE_SLOT_CONTROL_LOOP, &stat));
+    assert(stat.Last_us == 31 && stat.Budget_us == 1000 && stat.Sample_Count == 1);
+    Struct_Sys_Blackbox_Frame frame = Recorded(1);
+    assert(frame.Timestamp_us == start && frame.Flags == SYS_BLACKBOX_SAFE);
+    assert(frame.Channel_Mask == 0x40d && frame.Values[0] == 24.5f && frame.Values[2] == yaw);
+    assert(frame.Values[3] == 0 && frame.Values[10] == -1.0f);
+
+    // An asynchronous update on the skipped tick survives until the next sample.
+    Safe = false;
+    assert(Device_Publish(3.0f));
+    assert(SYS_Blackbox.Set_Value(BB_CURRENT, 1.5f));
+    Control(1);
+    assert(!Motion && !SYS_Control.Is_Safe() && Discards);
+    yaw = -0.5f;
+    assert(Device_Publish(4.0f));
+    Control(1);
+    frame = Recorded(2);
+    assert(!frame.Flags && frame.Channel_Mask == 0x40d && frame.Values[2] == yaw);
+    assert(frame.Values[3] == 1.5f && frame.Values[10] == 4.0f);
+    Control(2);
+    frame = Recorded(3);
+    assert(frame.Channel_Mask == 5 && frame.Values[2] == yaw);
+    yaw = NAN;
+    assert(Device_Publish(INFINITY));
+    Control(2);
+    frame = Recorded(4);
+    assert(frame.Channel_Mask == 1 && frame.Values[2] == 0 && frame.Values[10] == 0);
+    assert(SYS_Blackbox.Unregister(BB_YAW));
+    assert(!SYS_Blackbox.Unregister(BB_YAW));
+    assert(SYS_Blackbox.Set_Value(BB_YAW, 7.0f));
+    Sys_Blackbox_Set_Enabled(false);
+    assert(!Device_Publish(1.0f));
+    Sys_Blackbox_Set_Enabled(true);
+    assert(Device_Publish(8.0f));
+    Sys_Blackbox_Set_Frozen(true);
+    assert(!Device_Publish(2.0f));
+    Sys_Blackbox_Set_Frozen(false);
+    Control(2);
+    assert(Recorded(5).Channel_Mask == 1);
+}
+
+// Start from application code before a CLI instance exists.
+static void Control_Services()
+{
+    assert(!SYS_SysID.Start_PRBS(11.0f, 1, 1.0f));
+    assert(!SYS_SysID.Start_PRBS(1.0f, 0, 1.0f));
+    assert(!SYS_SysID.Start_Chirp(1.0f, 2.0f, 4.0f, 31.0f));
+    assert(SYS_SysID.Start_PRBS(2.0f, 1, 1.0f));
+    Control(1);
+    assert(SYS_SysID.Is_Running() && SYS_SysID.Get_Out() == 2.0f);
+    assert(!SYS_SysID.Start_Chirp(1.0f, 3.0f, 1.0f, 1.0f));
+    assert(SYS_SysID.Get_Out() == 2.0f);
+    Safe = false;
+    Control(1);
+    assert(!SYS_SysID.Is_Running() && SYS_SysID.Get_Out() == 0.0f && !Motion);
+    assert(!SYS_SysID.Start_PRBS(2.0f, 1, 1.0f));
+    assert(Device_Publish(1.0f));
+    assert(Sys_Virtual_FAT_Set_Export_Mode(true));
+    Safe = true;
+    assert(!Device_Publish(2.0f) && !SYS_SysID.Start_PRBS(2.0f, 1, 1.0f));
+    Control(2);
+    assert(!SYS_Control.Is_Safe() && !Motion);
+    assert(Sys_Virtual_FAT_Set_Export_Mode(false));
+    assert(!Motion);
+    Control(1);
+    assert(Motion && SYS_Control.Is_Safe() && !SYS_SysID.Is_Running());
+    assert(Recorded(2).Channel_Mask == 1);
+    assert(SYS_SysID.Start_Chirp(2.0f, 1.0f, 20.0f, 0.1f, true));
+    Control(1);
+    const Struct_SysID_Status status = SYS_SysID.Get_Status();
+    assert(status.Mode == SYSID_MODE_CHIRP_LOG && status.Running && status.Elapsed_s == 0.0f);
+    assert(Recorded(3).Channel_Mask == 3);
+    SYS_SysID.Stop();
+    assert(!SYS_SysID.Is_Running() && SYS_SysID.Get_Out() == 0.0f);
+}
+
 static void Health_Profile_IMU()
 {
     for (unsigned i = 0; i < 8; ++i)
@@ -261,8 +381,8 @@ static void SysID_Blackbox()
     Control(2);
     Command("sysid status", "running=1 mode=chirp-log");
     Command("sysid stop", "[OK]");
-    bool active = true;
-    assert(Sys_CLI_Step_SysID_1kHz(true, &active) == 0 && !active);
+    Control(1);
+    assert(SYS_SysID.Get_Out() == 0 && !SYS_SysID.Is_Running());
     Command("blackbox clear", "[queued]");
     Complete("blackbox clear");
     assert(!Sys_Storage_Service());
@@ -388,6 +508,8 @@ int main(int argc, char **argv)
     }
     assert(Sys_Storage_Init());
     Current = &Client;
+    if (name == "channels") { Channels(); return 0; }
+    if (name == "control_services") { Control_Services(); return 0; }
     assert(Sys_CLI_Init(Write, Read));
     if (name == "health_profile_imu") Health_Profile_IMU();
     else if (name == "param") Param();

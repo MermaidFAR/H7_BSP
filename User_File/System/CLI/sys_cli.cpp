@@ -5,18 +5,16 @@
  */
 
 #include "sys_cli.h"
-#include "alg_sysid_excitation.h"
 #include "bsp_bmi088.h"
 #include "embedded_cli.h"
 #include "erictool.h"
 #include "sys_blackbox.h"
 #include "sys_critical.h"
 #include "sys_health.h"
+#include "sys_identification.h"
 #include "sys_param.h"
+#include "sys_safety.h"
 #include "sys_storage.h"
-#ifdef H7_USB_USE_CHERRYUSB
-#include "sys_virtual_fat.h"
-#endif
 #if defined(__ARM_ARCH_7EM__)
 #include "SEGGER_RTT.h"
 #endif
@@ -198,18 +196,9 @@ static bool Parse(const char *s, float &value)
     return magnitude == 0.0 || value != 0.0f;
 }
 
-static bool Exporting()
-{
-#ifdef H7_USB_USE_CHERRYUSB
-    return Sys_Virtual_FAT_Stop_Required() || USB_MSC_Is_Export_Mode();
-#else
-    return false;
-#endif
-}
-
 static void Submit(Enum_Sys_Storage_Request request, const char *name)
 {
-    if (Pending || Exporting() || !Sys_Storage_Request(request))
+    if (Pending || Sys_Safety_Is_Exporting() || !Sys_Storage_Request(request))
     {
         Print("[ERR] storage busy or unavailable");
         return;
@@ -259,7 +248,7 @@ static void Health(EmbeddedCli *, char *args, void *)
     else
     {
         Print("Health ABI v%u state=%s safe=%u voltage=%s V", (unsigned) h.ABI_Version,
-              State(h.Overall_State), (unsigned) Sys_Health_Is_Safe(), Number(h.Power_Voltage_V));
+              State(h.Overall_State), (unsigned) Sys_Safety_Is_Safe(), Number(h.Power_Voltage_V));
         Print("IMU=%s Flash=%s Power=%s", State(h.IMU.State), State(h.Flash.State), State(h.Power.State));
         Print("devices online=%u offline=%u total=%lu crash pending=%u boot=%u",
               (unsigned) h.Online_Device_Count, (unsigned) h.Offline_Device_Count, (unsigned long) h.Device_Count,
@@ -306,7 +295,7 @@ static void Param(EmbeddedCli *, char *args, void *)
     {
         Print("%s=%s", key, Number(value));
     }
-    else if (Is(args, "set", 3) && !Exporting() && Parse(embeddedCliGetToken(args, 3), value) &&
+    else if (Is(args, "set", 3) && !Sys_Safety_Is_Exporting() && Parse(embeddedCliGetToken(args, 3), value) &&
              Sys_Param_Set_By_Name(key, value))
     {
         Print("[OK] %s=%s", key, Number(value));
@@ -360,31 +349,6 @@ static void IMU(EmbeddedCli *, char *args, void *)
     }
 }
 
-// ControlTask 优先级更高。低优先级任务只在短临界区发布完整配置或读取状态。
-// 长耗时的扫频初始化和文本格式化均在临界区外。
-static CLI_D1 Class_SysID_Excitation Excitation;
-
-static void Stop_Excitation()
-{
-    const uint32_t mask = SYS_Enter_Critical();
-    Excitation.Stop();
-    SYS_Exit_Critical(mask);
-}
-
-float Sys_CLI_Step_SysID_1kHz(bool safe_to_run, bool *active_out)
-{
-    if (!safe_to_run || Exporting())
-    {
-        Excitation.Stop();
-    }
-    const float out = Excitation.Step();
-    if (active_out)
-    {
-        *active_out = Excitation.Is_Running();
-    }
-    return out;
-}
-
 static bool Divider(const char *text, uint16_t &value)
 {
     uint32_t n = 0;
@@ -404,19 +368,17 @@ static void SysID(EmbeddedCli *, char *args, void *)
 {
     if (Is(args, "status", 1))
     {
-        const uint32_t mask = SYS_Enter_Critical();
-        const bool running = Excitation.Is_Running();
-        const Enum_SysID_Excitation_Mode mode = Excitation.Get_Mode();
-        const float elapsed = Excitation.Get_Elapsed_Time(), out = Excitation.Get_Out();
-        SYS_Exit_Critical(mask);
-        const char *name = mode == SYSID_MODE_PRBS ? "prbs" : mode == SYSID_MODE_CHIRP_LOG ? "chirp-log" :
-                           mode == SYSID_MODE_CHIRP_LINEAR ? "chirp" : "none";
-        Print("sysid running=%u mode=%s elapsed=%s s out=%s", (unsigned) running, name, Number(elapsed), Number(out, 1));
+        const Struct_SysID_Status status = SYS_SysID.Get_Status();
+        const char *name = status.Mode == SYSID_MODE_PRBS ? "prbs" :
+                           status.Mode == SYSID_MODE_CHIRP_LOG ? "chirp-log" :
+                           status.Mode == SYSID_MODE_CHIRP_LINEAR ? "chirp" : "none";
+        Print("sysid running=%u mode=%s elapsed=%s s out=%s", (unsigned) status.Running, name,
+              Number(status.Elapsed_s), Number(status.Out, 1));
         return;
     }
     if (Is(args, "stop", 1))
     {
-        Stop_Excitation();
+        SYS_SysID.Stop();
         Print("[OK] sysid stopped");
         return;
     }
@@ -425,31 +387,29 @@ static void SysID(EmbeddedCli *, char *args, void *)
     const bool logarithmic = Is(args, "chirp", 6) && strcmp(embeddedCliGetToken(args, 6), "log") == 0;
     float amp, duration, start, end;
     uint16_t divider;
-    Class_SysID_Excitation next;
     if ((!prbs && !logarithmic && !Is(args, "chirp", 5)) ||
-        !Parse(embeddedCliGetToken(args, 2), amp) || amp <= 0.0f || amp > 10.0f ||
-        !Parse(embeddedCliGetToken(args, prbs ? 4 : 5), duration) || duration <= 0.0f || duration > 30.0f)
+        !Parse(embeddedCliGetToken(args, 2), amp) ||
+        !Parse(embeddedCliGetToken(args, prbs ? 4 : 5), duration))
     {
         Invalid();
         return;
     }
-    const bool valid = prbs ?
-        Divider(embeddedCliGetToken(args, 3), divider) && next.Init_PRBS(amp, divider, duration) :
+    const bool started = prbs ?
+        Divider(embeddedCliGetToken(args, 3), divider) && SYS_SysID.Start_PRBS(amp, divider, duration) :
         Parse(embeddedCliGetToken(args, 3), start) && Parse(embeddedCliGetToken(args, 4), end) &&
-        next.Init_Chirp(amp, start, end, duration, logarithmic);
-    if (!valid || !next.Start())
+        SYS_SysID.Start_Chirp(amp, start, end, duration, logarithmic);
+    if (started)
+    {
+        Print("[OK] sysid started");
+    }
+    else if (!Sys_Safety_Is_Safe())
+    {
+        Print("[ERR] unsafe or MSC export");
+    }
+    else
     {
         Invalid();
-        return;
     }
-    const uint32_t mask = SYS_Enter_Critical();
-    const bool allowed = !Exporting() && Sys_Health_Is_Safe();
-    if (allowed)
-    {
-        Excitation = next;
-    }
-    SYS_Exit_Critical(mask);
-    Print(allowed ? "[OK] sysid started" : "[ERR] unsafe or MSC export");
 }
 
 static void Blackbox(EmbeddedCli *, char *args, void *)
@@ -463,7 +423,7 @@ static void Blackbox(EmbeddedCli *, char *args, void *)
               (unsigned long) stats.Flushed_Count, (unsigned long) stats.Dropped_Count,
               (unsigned long) stats.Ring_High_Water, (unsigned long) stats.TSDB_Used_Bytes);
     }
-    else if (Exporting() || Pending || !Sys_Storage_Is_Ready())
+    else if (Sys_Safety_Is_Exporting() || Pending || !Sys_Storage_Is_Ready())
     {
         Print("[ERR] storage busy or unavailable");
     }
@@ -524,7 +484,7 @@ static void MSC(EmbeddedCli *, char *args, void *)
 #ifdef H7_USB_USE_CHERRYUSB
     if (Is(args, "status", 1))
     {
-        Print("msc %s stop=%u", USB_MSC_Is_Export_Mode() ? "on" : "off", (unsigned) Exporting());
+        Print("msc %s stop=%u", USB_MSC_Is_Export_Mode() ? "on" : "off", (unsigned) Sys_Safety_Is_Exporting());
     }
     else if (Is(args, "on", 1) || Is(args, "off", 1))
     {
@@ -533,9 +493,9 @@ static void MSC(EmbeddedCli *, char *args, void *)
             Print("[ERR] stop motion first or check storage");
             return;
         }
-        if (Exporting())
+        if (Sys_Safety_Is_Exporting())
         {
-            Stop_Excitation();
+            SYS_SysID.Stop();
         }
         Print("[OK] msc %s", args);
     }

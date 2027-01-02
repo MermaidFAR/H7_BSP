@@ -22,12 +22,11 @@ static_assert(__atomic_always_lock_free(4, nullptr), "Lock-free counters require
 
 static uint32_t Head, Tail, Dropped, High_Water, Flushed, Used;
 static uint32_t First_Seq;
-static bool Frozen, Enabled;
 static bool Writable;
 
 bool Sys_Blackbox_Push(const Struct_Sys_Blackbox_Frame *frame)
 {
-    if (frame == nullptr || !__atomic_load_n(&Enabled, __ATOMIC_ACQUIRE) || Sys_Blackbox_Is_Frozen())
+    if (frame == nullptr || !Sys_Blackbox_Is_Enabled() || Sys_Blackbox_Is_Frozen())
     {
         return false;
     }
@@ -51,21 +50,6 @@ bool Sys_Blackbox_Push(const Struct_Sys_Blackbox_Frame *frame)
     return true;
 }
 
-void Sys_Blackbox_Set_Enabled(bool enabled)
-{
-    __atomic_store_n(&Enabled, enabled, __ATOMIC_RELEASE);
-}
-
-void Sys_Blackbox_Set_Frozen(bool frozen)
-{
-    __atomic_store_n(&Frozen, frozen, __ATOMIC_RELEASE);
-}
-
-bool Sys_Blackbox_Is_Frozen(void)
-{
-    return __atomic_load_n(&Frozen, __ATOMIC_ACQUIRE);
-}
-
 void Sys_Blackbox_Get_Stats(Struct_Sys_Blackbox_Stats *out)
 {
     if (out != nullptr)
@@ -76,7 +60,7 @@ void Sys_Blackbox_Get_Stats(Struct_Sys_Blackbox_Stats *out)
         out->Ring_High_Water = __atomic_load_n(&High_Water, __ATOMIC_RELAXED);
         out->TSDB_Used_Bytes = __atomic_load_n(&Used, __ATOMIC_RELAXED);
         out->Frozen = Sys_Blackbox_Is_Frozen();
-        out->Enabled = __atomic_load_n(&Enabled, __ATOMIC_ACQUIRE);
+        out->Enabled = Sys_Blackbox_Is_Enabled();
     }
 }
 

@@ -14,9 +14,10 @@ add_executable(storage_test storage_test.cpp
     ${sys}/Profile/sys_profile.cpp
     ${sys}/Storage/fal_w25q64jv_port.cpp
     ${sys}/Storage/sys_param.cpp
+    ${sys}/Storage/sys_blackbox_capture.cpp
     ${sys}/Storage/sys_blackbox.cpp
     ${sys}/Storage/sys_storage.cpp)
-target_include_directories(storage_test PRIVATE stubs ${sys}/Fault ${sys}/Profile)
+target_include_directories(storage_test PRIVATE stubs ${sys}/Fault ${sys}/Health ${sys}/Profile)
 target_compile_features(storage_test PRIVATE cxx_std_17)
 target_compile_options(storage_test PRIVATE -Wall -Wextra -Wshadow -Wdouble-promotion -Werror)
 target_compile_definitions(storage_test PRIVATE H7_HOST_TEST=1)

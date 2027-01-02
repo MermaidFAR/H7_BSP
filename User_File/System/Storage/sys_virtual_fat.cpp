@@ -11,7 +11,8 @@
 #include <stdio.h>
 #include <string.h>
 #include "cmsis_os2.h"
-#include "bsp_can.h"
+#include "stm32h7xx.h"
+#include "sys_safety.h"
 extern "C" osThreadId_t StorageTaskHandle;
 
 static constexpr uint32_t Block = 512, Per_Cluster = 8, Cluster = Block * Per_Cluster;
@@ -34,7 +35,7 @@ static FAT_D1 union
     Struct_Sys_Crash_Record Crash;
 } Snapshot;
 static uint32_t Sizes[4] = {0, 0, 0, Log_Bytes};
-static bool Ready, Stop, Boot;
+static bool Ready, Boot;
 static uint32_t Volume_Id = 0x43415400U;
 
 static size_t Format_Health(char *buf)
@@ -100,12 +101,12 @@ bool Sys_Virtual_FAT_Is_Ready(void)
 void Sys_Virtual_FAT_Boot_Export(void)
 {
     Boot = true;
-    __atomic_store_n(&Stop, true, __ATOMIC_RELEASE);
+    Sys_Safety_Latch_Boot_Export();
 }
 
 bool Sys_Virtual_FAT_Stop_Required(void)
 {
-    return __atomic_load_n(&Stop, __ATOMIC_ACQUIRE);
+    return Sys_Safety_Is_Exporting();
 }
 
 static bool Mount(bool enable)
@@ -116,7 +117,7 @@ static bool Mount(bool enable)
         {
             Sys_Storage_Release_External_Read();
         }
-        __atomic_store_n(&Stop, false, __ATOMIC_RELEASE);
+        Sys_Safety_Set_Export(false);
         return true;
     }
     if (Sys_Virtual_FAT_Is_Ready())
@@ -124,8 +125,7 @@ static bool Mount(bool enable)
         return true;
     }
     // 按键在调度前锁存停机。普通运行中不能仅凭主机命令进入导出模式。
-    if ((!Sys_Virtual_FAT_Stop_Required() && Sys_Health_Is_Safe()) ||
-        !Sys_Storage_Acquire_External_Read(0))
+    if (Sys_Safety_Is_Safe() || !Sys_Storage_Acquire_External_Read(0))
     {
         return false;
     }
@@ -137,9 +137,7 @@ static bool Mount(bool enable)
         Sys_Storage_Release_External_Read();
         return false;
     }
-    __atomic_store_n(&Stop, true, __ATOMIC_RELEASE);
-    BSP_CAN_SetMotionAllowed(false);
-    BSP_CAN_DiscardPendingSlots();
+    Sys_Safety_Set_Export(true);
     ++Volume_Id;
     __atomic_store_n(&Ready, true, __ATOMIC_RELEASE);
     return true;

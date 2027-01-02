@@ -4,6 +4,7 @@
 #include "sys_blackbox.h"
 #include "sys_param.h"
 #include "sys_profile.h"
+#include "sys_safety.h"
 #include "sys_storage.h"
 #include <atomic>
 #include <cmath>
@@ -31,6 +32,8 @@ static bool Delay, Fail_Read, Fail_Erase;
 uint64_t Now;
 Class_NOR BSP_W25Q64JV;
 extern Struct_Sys_Crash_Record Fault_Record;
+
+bool Sys_Safety_Is_Exporting() { return false; }
 
 static void Push(uint32_t number)
 {

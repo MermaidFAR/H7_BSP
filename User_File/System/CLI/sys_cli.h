@@ -1,7 +1,7 @@
 /**
  * @file    sys_cli.h
  * @author  zzm
- * @brief   CDC1 / RTT 调试命令与控制任务接口
+ * @brief   CDC1 / RTT 调试命令
  */
 
 #ifndef SYS_CLI_H
@@ -31,8 +31,6 @@ extern "C"
     void Sys_CLI_Feed_Rx(const uint8_t *data, uint16_t length);
     void Sys_CLI_Process(void);
 
-    /** @brief 仅由 ControlTask 调用；停机或失能时立即清零并终止激励。 */
-    float Sys_CLI_Step_SysID_1kHz(bool safe_to_run, bool *active_out);
 #ifdef __cplusplus
 }
 

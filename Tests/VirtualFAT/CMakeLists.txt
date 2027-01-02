@@ -12,14 +12,16 @@ set(eric ../../User_File/Device/Peripheral/EricTool)
 set(usb ../../User_File/BSP/USB)
 set(cherry ../../Third_Party/CherryUSB)
 add_executable(export_disk export_disk.cpp composite.cpp
+    ${sys}/Health/sys_safety.cpp
     ${sys}/Storage/sys_virtual_fat.cpp ${sys}/Storage/sys_storage.cpp
-    ${sys}/Storage/fal_w25q64jv_port.cpp ${sys}/Storage/sys_blackbox.cpp
+    ${sys}/Storage/fal_w25q64jv_port.cpp ${sys}/Storage/sys_blackbox_capture.cpp
+    ${sys}/Storage/sys_blackbox.cpp
     ${sys}/Storage/sys_param.cpp ${sys}/Profile/sys_profile.cpp ${sys}/Fault/sys_fault.cpp
     ${eric}/erictool.cpp ${usb}/bsp_usb.cpp ${usb}/bsp_usb_cherry.cpp
     ${cherry}/core/usbd_core.c ${cherry}/class/cdc/usbd_cdc_acm.c
     ../../cmake/cherryusb/msc_adapter.c)
-target_include_directories(export_disk PRIVATE stubs ../Storage/stubs
-    ${sys}/Fault ${sys}/Health ${sys}/Profile ${usb} ${eric})
+target_include_directories(export_disk PRIVATE stubs ${sys}/Health ../Storage/stubs
+    ${sys}/Fault ${sys}/Profile ${usb} ${eric})
 target_include_directories(export_disk SYSTEM PRIVATE ${cherry} ${cherry}/core
     ${cherry}/common ${cherry}/class/cdc ${cherry}/class/msc ${cherry}/port/dwc2)
 target_compile_definitions(export_disk PRIVATE H7_USB_USE_CHERRYUSB=1 H7_HOST_TEST=1)
