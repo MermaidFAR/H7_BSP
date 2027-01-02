@@ -16,7 +16,8 @@ extern "C" void Status_Task(void *argument)
     Class_Sys_Period period;
     period.Init(SYS_HEALTH_PERIOD_MS);
 
-    // [1] 电机驱动在 Init() 中注册探针。遥控器、视觉等额外数据源可在此注册，探针应快速返回。
+    // [1] DJI、DM 的 Init() 和 QD4310_Init() 已负责注册电机探针。
+    //     遥控器、视觉等额外数据源可在此注册，探针应快速返回。
     //     Sys_Health_Register_Device(My_Device_Probe, &my_device);
     //     辅助设备在探针中设 sample->Optional = true，离线只告警不锁死控制许可。
 

@@ -4,9 +4,9 @@
  * @brief   板级支持包：CAN 总线驱动
  * @details
  * 接收方向使用 (FDCAN 句柄, CAN ID) 作为回调注册键。
- * 发送方向保留两条通道：
- * - CAN_Tx_Submit：插入各总线的队列，按总线内的提交顺序发送。
- * - CAN_Tx_Perform：周期缓冲，同一 (FDCAN, CAN ID) 只保留最新数据。
+ * 一次性命令按总线分别排队。普通管理命令用 CAN_Tx_Submit，运动或使能命令用 CAN_Tx_SubmitMotion。
+ * 周期槽按同一 (FDCAN, CAN ID) 保留最新帧。CAN_Tx_Perform 取发布时间，
+ * CAN_Tx_PerformStamped 沿用计算时间，CAN_Tx_PerformSafe 仅接受协议规定的全零停机帧。
  * @author  zzm
  * @date    2026-05-18
  * @version v2.1
@@ -98,8 +98,8 @@ extern "C"
     /**
      * @brief 把一帧消息插入发送队列。
      * @param tx_msg 要插入队列的完整 CAN 消息。
-     * @return true 已成功复制到队列；false 参数无效、队列未创建或队列已满。
-     * @note 每次提交都会按队列顺序处理，适合失能、复位、回零等命令。
+     * @return true 已成功复制到队列，false 表示参数无效、全局中断已关闭或未能入队。
+     * @note 本接口不检查运动许可。可能引起运动的命令（包括主动回零）使用 CAN_Tx_SubmitMotion。
      * @note 等待超过 20 ms 或跨越 Bus-Off 恢复的消息作废。
      * @note 函数会复制消息内容，返回后调用者可以继续修改或释放原变量。
      * @note 可在任务或允许调用 RTOS API 的 ISR 内使用，调用时应保持全局中断开启。
@@ -127,7 +127,7 @@ extern "C"
     /**
      * @brief 发布周期帧，按其计算时间处理总线恢复、全局停机和超时。
      * @param tx_msg 要发布的最新周期消息。
-     * @param timestamp_us 计算指令时由 SYS_Timestamp 取得的微秒时间戳。
+     * @param timestamp_us 计算指令时的 SYS_Timestamp_Get_Microsecond() 读数，控制周期内可传 SYS_Control.Get_Cycle_Start_us()。
      */
     bool CAN_Tx_PerformStamped(const Struct_CAN_Tx_Msg *tx_msg, uint64_t timestamp_us);
 

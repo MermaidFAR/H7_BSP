@@ -14,9 +14,9 @@ extern "C" void Transport_Task(void *argument)
     // 默认在启动 USB 前绑定 CDC1 命令接收，启动后为 EricTool 配置偏航、俯仰和横滚通道。
     SYS_Transport.Init();
 
-    // [1] 可在此替换遥测变量或绑定串口回调。遥测源须长期有效，接收回调只做短时收包。
-    //     EricTool_USB.Set_Data(my_channels, count);
-    //     UART_Init(&huart2, My_Host_Rx_Callback);  // 本板 USART2 配有 RX DMA
+    // [1] 自定义遥测时包含 erictool.h，在此调用 EricTool_USB.Set_Data(my_channels, count)。
+    //     通道指向的变量须长期有效。USART2 接收回调在 sys_init.cpp 的 UART_Init(&huart2, ...)
+    //     处替换 nullptr，避免在任务中重新初始化正在收包的 DMA。回调只做短时收包。
 
     for (;;)
     {

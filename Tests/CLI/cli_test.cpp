@@ -219,7 +219,7 @@ static void Demo_Command(const std::string &line, bool local_echo)
     // 本机终端已回显键入的命令，保留固件返回的正文和下一条提示符。
     if (local_echo && Output.rfind(line, 0) == 0)
     {
-        // embedded-cli 会给只有命令名的单词补一个空格。
+        // 仅去掉整行回显（允许行尾空格），保留自动补全的后缀和正文。
         const size_t end = Output.find_first_not_of(' ', line.size());
         if (end != std::string::npos && Output.compare(end, 2, "\r\n") == 0)
             Output.erase(0, end + 2);

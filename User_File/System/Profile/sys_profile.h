@@ -35,7 +35,7 @@ typedef struct Struct_Sys_Profile_Stat
 {
     uint32_t Last_us;
     uint32_t Avg_us; ///< 指数移动平均，最新样本权重为 1/8。
-    uint32_t Max_us;
+    uint32_t Max_us; ///< 该槽自初始化或上次清零以来的最大实测耗时，包含抢占。
     uint32_t Budget_us;
     uint32_t Overrun_Count;
     uint32_t Sample_Count;

@@ -6,17 +6,27 @@
 
 **源码位置**　[User_File/BSP/CAN/bsp_can.h](../../User_File/BSP/CAN/bsp_can.h) · [User_File/BSP/CAN/bsp_can.c](../../User_File/BSP/CAN/bsp_can.c)
 
-**管理对象与接口**　入口由 `BSP_CAN_ConfigInit` 在内核对象可创建时配置。内部 `CAN_Bus_t` 分别保存三条总线的队列和待重试帧，`Struct_CAN_Tx_Msg` 描述一条帧。`CAN_Tx_Submit` 适用于普通一次性指令。允许驱动运动的一次性指令使用 `CAN_Tx_SubmitMotion`。连续目标用 `CAN_Tx_Perform` 更新同一总线和标准 ID 的最新值。上述接口返回软件队列/槽位接收状态，硬件发送与对端执行以总线反馈为准。
+**管理对象与接口**　`BSP_CAN_ConfigInit` 初始化三条总线。`Struct_CAN_Tx_Msg` 描述一帧。五个发送入口共用两种处理方式。一次性命令按总线内的入队顺序处理，周期槽只保留同一总线、同一标准 ID 最新的待发数据。返回 `true` 表示软件已接收，设备是否执行还要看反馈。
+
+| 要发送的内容 | 接口 | 发送规则 |
+| --- | --- | --- |
+| 不会引起运动的一次性管理命令 | `CAN_Tx_Submit` | 进入对应总线的队列，不检查运动许可 |
+| 一次性运动或使能命令 | `CAN_Tx_SubmitMotion` | 按顺序入队，同时占用对应 ID 的周期槽以跟踪停用状态。运动许可关闭时拒绝 |
+| 本拍刚算出的周期目标 | `CAN_Tx_Perform` | 按发布时间更新周期槽，运动许可关闭时拒绝 |
+| 已有计算时间的周期目标 | `CAN_Tx_PerformStamped` | 用原计算时间判断过期，拒绝早于或等于最近一次全局停机或该总线恢复时刻的旧指令 |
+| 协议规定的全零停机帧 | `CAN_Tx_PerformSafe` | 可在运动许可关闭时更新周期槽，任一有效载荷字节非零就拒绝 |
 
 ```cpp
 void BSP_CAN_ConfigInit(void);
 bool CAN_Tx_Submit(const Struct_CAN_Tx_Msg *tx_msg);
 bool CAN_Tx_SubmitMotion(const Struct_CAN_Tx_Msg *tx_msg);
 bool CAN_Tx_Perform(const Struct_CAN_Tx_Msg *tx_msg);
+bool CAN_Tx_PerformStamped(const Struct_CAN_Tx_Msg *tx_msg, uint64_t timestamp_us);
+bool CAN_Tx_PerformSafe(const Struct_CAN_Tx_Msg *tx_msg);
 void BSP_CAN_SetMotionAllowed(bool allowed);
 ```
 
-**缓冲区与中断**　驱动用外设专用 Message RAM 和硬件 FIFO。提交时复制有效载荷，数据长度限于 1 至 8 字节。回调中拿到的接收数据只在本次分发期间有效。每条总线有深度为 16 的命令队列，周期槽共 32 个，同一键的新版目标替换旧版。
+**缓冲区与时效**　提交时复制 1 至 8 字节的有效载荷。每条总线有深度为 16 的命令队列，三条总线共用 32 个周期槽。发送任务会丢弃龄期超过 `CAN_TX_SLOT_MAX_AGE_US`（20 ms）的待发帧。`CAN_Tx_PerformStamped` 的时间戳使用 `SYS_Timestamp_Get_Microsecond()`，需要本拍统一起点时可传 `SYS_Control.Get_Cycle_Start_us()`。接收回调拿到的数据只在本次分发期间有效。
 
 **回调与恢复**　`BSP_CAN_RegisterCallback` 按总线和接收 ID 注册函数与上下文，匹配的一条帧可分发给多个不同实例。应让实例长期存活，收到数据时核对真实长度。发送任务等待线程标志并以一个节拍超时重试。当出现 Bus-Off 时，恢复流程先取消硬件待发请求，再清旧槽、更新总线代次。任务不会因一条总线忙而阻塞另一条。
 
@@ -26,7 +36,7 @@ void BSP_CAN_SetMotionAllowed(bool allowed);
 
 **源码位置**　[User_File/BSP/UART/bsp_uart.h](../../User_File/BSP/UART/bsp_uart.h) · [User_File/BSP/UART/bsp_uart.cpp](../../User_File/BSP/UART/bsp_uart.cpp)
 
-**管理对象与接口**　`Struct_UART_Manage_Object` 逐口保存句柄、一个接收回调、两块接收缓冲和一块发送缓冲。`UART_Get_Manage_Object` 识别七个实例，启动代码传入空回调。接串口协议时，由应用在所用接口安装一个足够短的接收函数。
+**管理对象与接口**　`Struct_UART_Manage_Object` 逐口保存句柄、一个接收回调、两块接收缓冲和一块发送缓冲。`UART_Get_Manage_Object` 识别七个实例。接入协议时，在 [System_Init](../../User_File/System/Init/sys_init.cpp) 对应的 `UART_Init` 调用中用短接收回调替换 `nullptr`。避免在任务中重复初始化已启动 DMA 接收的端口。
 
 ```cpp
 Struct_UART_Manage_Object *UART_Get_Manage_Object(const UART_HandleTypeDef *huart);

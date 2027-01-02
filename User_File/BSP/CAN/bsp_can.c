@@ -372,7 +372,7 @@ bool CAN_Tx_SubmitMotion(const Struct_CAN_Tx_Msg *tx_msg)
 /**
  * @brief 发布某个 (FDCAN 句柄, CAN ID) 的最新周期发送数据。
  * @param tx_msg 要发布的完整 CAN 消息。
- * @return true 已更新已有槽或分配新槽；false 消息无效或周期槽已满。
+ * @return true 已更新或分配周期槽。消息无效、运动被禁止、时间戳跨停机或恢复、停机帧非零或槽满时返回 false。
  * @details 先查找键完全相同的槽；没有匹配项时自动使用第一个空槽。
  *          对同一键再次调用会覆盖旧数据并递增版本号，因此发送任务取到的
  *          总是该键尚未发送的最新完整消息，不需要设备层管理槽号。
@@ -687,8 +687,8 @@ void BSP_CAN_SendAsync(void)
 
 /**
  * @brief 轮询周期槽，并发送每个槽尚未处理的最新版本。
- * @return true 所有待处理槽均已成功写入硬件 FIFO，或没有待处理数据；
- *         false 至少有一个待处理槽本轮发送失败。
+ * @return true 本轮无待重试的槽，已作废和过期的帧也视为处理完成。
+ *         false 至少有一个待处理槽本轮未能写入硬件 FIFO。
  * @details 每轮轮换起始槽，只扫描已分配的槽。版本、数据龄期和有界的 HAL
  *          FIFO 写入在同一临界区内处理，防止清槽后仍发出旧快照。
  */
