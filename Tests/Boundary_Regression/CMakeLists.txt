@@ -15,3 +15,11 @@ add_subdirectory(estimators)
 add_subdirectory(storage)
 add_subdirectory(devices)
 add_subdirectory(usb)
+
+# Compile the production TIM5 reader with a simulated update flag and a real C caller.
+add_executable(timestamp_boundary timestamp/timestamp_test.cpp timestamp/c_reader.c
+    ${BSP_ROOT}/User_File/System/Timestamp/sys_timestamp.cpp)
+target_include_directories(timestamp_boundary PRIVATE
+    ${BSP_ROOT}/User_File/System/Timestamp timestamp devices/stubs)
+target_compile_options(timestamp_boundary PRIVATE -UNDEBUG)
+add_test(NAME timestamp_rollover_and_c_api COMMAND timestamp_boundary)

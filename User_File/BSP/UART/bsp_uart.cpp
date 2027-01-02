@@ -315,7 +315,7 @@ extern "C" void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t S
         manage->Rx_Buffer_Active = manage->Rx_Buffer_0;
     }
 
-    manage->Rx_Timestamp = SYS_Timestamp.Get_Current_Timestamp();
+    manage->Rx_Timestamp = SYS_Timestamp_Get_Microsecond();
 
     if (UART_Start_Receive_ToIdle(manage) != HAL_OK)
     {

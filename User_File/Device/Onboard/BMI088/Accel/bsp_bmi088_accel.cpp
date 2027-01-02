@@ -58,7 +58,7 @@ Struct_BMI088_Accel_Temperature_State Class_BMI088_Accel::Get_Temperature_State(
 {
     Struct_BMI088_Accel_Temperature_State state = {};
     const uint32_t primask = SYS_Enter_Critical();
-    state.Now_Timestamp_Us = SYS_Timestamp.Get_Current_Timestamp();
+    state.Now_Timestamp_Us = SYS_Timestamp_Get_Microsecond();
     state.Last_Valid_Timestamp_Us = Temperature_Last_Valid_Timestamp;
     state.Temperature = Now_Temperature;
     state.Stale_Counter = Temperature_Stale_Counter;
@@ -226,7 +226,7 @@ void Class_BMI088_Accel::SPI_RxCpltCallback()
         else if (Temperature_Valid_Flag)
         {
             Now_Temperature = temperature;
-            Temperature_Last_Valid_Timestamp = SYS_Timestamp.Get_Current_Timestamp();
+            Temperature_Last_Valid_Timestamp = SYS_Timestamp_Get_Microsecond();
         }
         else
         {
@@ -245,7 +245,7 @@ void Class_BMI088_Accel::SPI_RxCpltCallback()
             if (Temperature_Rebase_Count >= TEMPERATURE_REBASE_SAMPLE_COUNT)
             {
                 Now_Temperature = Temperature_Rebase_Candidate;
-                Temperature_Last_Valid_Timestamp = SYS_Timestamp.Get_Current_Timestamp();
+                Temperature_Last_Valid_Timestamp = SYS_Timestamp_Get_Microsecond();
                 Temperature_Rebase_Count = 0U;
                 __DMB();
                 Temperature_Valid_Flag = true;

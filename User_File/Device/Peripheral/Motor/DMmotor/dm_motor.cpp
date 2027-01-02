@@ -327,7 +327,7 @@ bool Class_DMMotor::SetMode(Enum_DMMotor_Mode new_mode)
         SYS_Exit_Critical(primask);
         return false;
     }
-    const uint64_t now_us = SYS_Timestamp.Get_Now_Microsecond();
+    const uint64_t now_us = SYS_Timestamp_Get_Microsecond();
     if (mode_pending && now_us - mode_request_timestamp_us >= DM_MODE_TIMEOUT_US)
     {
         mode_pending = false;

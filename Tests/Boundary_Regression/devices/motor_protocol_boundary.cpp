@@ -18,7 +18,6 @@ static unsigned int sent;
 static unsigned int discarded;
 static Struct_CAN_Tx_Msg last_frame;
 static int failures;
-Audit_Clock SYS_Timestamp;
 
 struct Binding
 {

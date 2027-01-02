@@ -414,7 +414,7 @@ void Class_DJIMotor::CAN_RxCpltCallback(FDCAN_HandleTypeDef *hfdcan,
         motor->feedback.temperature = data[6];
     }
     uint32_t interrupt_state = SYS_Enter_Critical();
-    motor->last_feedback_timestamp_us = SYS_Timestamp.Get_Now_Microsecond();
+    motor->last_feedback_timestamp_us = SYS_Timestamp_Get_Microsecond();
     motor->online = true;
     SYS_Exit_Critical(interrupt_state);
 }
@@ -443,7 +443,7 @@ bool Class_DJIMotor::Check_Feedback_Timeout()
     }
 
     uint32_t interrupt_state = SYS_Enter_Critical();
-    uint64_t now_us = SYS_Timestamp.Get_Now_Microsecond();
+    uint64_t now_us = SYS_Timestamp_Get_Microsecond();
     if (online && now_us - last_feedback_timestamp_us > feedback_timeout_us)
     {
         online = false;
@@ -533,14 +533,14 @@ void Class_DJIMotor::Control()
     Struct_DJIMotor_Tx_Group *sender = &DJI_Motor_Tx_Groups[group];
     sender->message.data[2 * slot] = (uint8_t) ((raw >> 8) & 0xFF);
     sender->message.data[2 * slot + 1] = (uint8_t) (raw & 0xFF);
-    command_timestamp_us = SYS_Timestamp.Get_Now_Microsecond();
+    command_timestamp_us = SYS_Timestamp_Get_Microsecond();
 }
 
 /** @brief 检查共享帧各电机的反馈和指令龄期后再发布。 */
 bool Class_DJIMotor::Publish_Group()
 {
     Struct_DJIMotor_Tx_Group *sender = &DJI_Motor_Tx_Groups[group];
-    const uint64_t now_us = SYS_Timestamp.Get_Now_Microsecond();
+    const uint64_t now_us = SYS_Timestamp_Get_Microsecond();
     uint64_t oldest_command_us = now_us;
     for (uint8_t i = 0; i < 4; i++)
     {

@@ -190,7 +190,7 @@ extern "C" void HAL_OSPI_StatusMatchCallback(OSPI_HandleTypeDef *hospi)
         return;
     }
 
-    manage->Auto_Polling_Timestamp = SYS_Timestamp.Get_Current_Timestamp();
+    manage->Auto_Polling_Timestamp = SYS_Timestamp_Get_Microsecond();
     if (manage->Status_Match_Callback_Function != nullptr)
     {
         manage->Status_Match_Callback_Function();
@@ -210,7 +210,7 @@ extern "C" void HAL_OSPI_RxCpltCallback(OSPI_HandleTypeDef *hospi)
         return;
     }
 
-    manage->Rx_Timestamp = SYS_Timestamp.Get_Current_Timestamp();
+    manage->Rx_Timestamp = SYS_Timestamp_Get_Microsecond();
     if (manage->Rx_Callback_Function != nullptr)
     {
         manage->Rx_Callback_Function(manage->Rx_Buffer);

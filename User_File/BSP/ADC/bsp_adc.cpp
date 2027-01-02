@@ -84,7 +84,7 @@ extern "C" void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *hadc)
     Struct_ADC_Manage_Object *manage = ADC_Get_Manage_Object(hadc);
     if (manage != nullptr && manage->ADC_Handler == hadc)
     {
-        manage->Sample_Timestamp = SYS_Timestamp.Get_Current_Timestamp();
+        manage->Sample_Timestamp = SYS_Timestamp_Get_Microsecond();
         manage->Sample_Valid = HAL_ADC_GetError(hadc) == HAL_ADC_ERROR_NONE &&
                                __HAL_ADC_GET_FLAG(hadc, ADC_FLAG_OVR) == RESET;
     }

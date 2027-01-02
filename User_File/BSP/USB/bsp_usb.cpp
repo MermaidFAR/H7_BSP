@@ -127,7 +127,7 @@ void USB_ReceiveCallback(uint8_t *Buffer, uint16_t Size)
         USB0_Manage_Object.Rx_Buffer_Active = USB0_Manage_Object.Rx_Buffer_0;
     }
 
-    USB0_Manage_Object.Rx_Timestamp = SYS_Timestamp.Get_Current_Timestamp();
+    USB0_Manage_Object.Rx_Timestamp = SYS_Timestamp_Get_Microsecond();
 
     // 先用另一块缓冲区启动接收，再把完成的数据交给上层回调。
     USBD_CDC_SetRxBuffer(&hUsbDeviceHS, USB0_Manage_Object.Rx_Buffer_Active);

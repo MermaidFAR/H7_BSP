@@ -80,7 +80,7 @@ if (motor.Init(config))
 
 对象首次收到合法反馈前，以及超过 `feedback_timeout_ms` 没有反馈后，`Control()`
 都会保持该槽为零并清除 PID 积分。超时判断复用
-`SYS_Timestamp.Get_Now_Microsecond()`，以 64 位整数微秒计算；使用前应初始化系统时间服务。
+`SYS_Timestamp_Get_Microsecond()`，以 64 位整数微秒计算；使用前应初始化系统时间服务。
 
 ## 反馈量和单位
 

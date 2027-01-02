@@ -140,7 +140,7 @@ void USB_ReceiveCallback(uint8_t *buffer, uint16_t size)
     {
         return;
     }
-    USB0_Manage_Object.Rx_Timestamp = SYS_Timestamp.Get_Current_Timestamp();
+    USB0_Manage_Object.Rx_Timestamp = SYS_Timestamp_Get_Microsecond();
     USB0_Manage_Object.Rx_Buffer_Ready = buffer;
     if (USB0_Manage_Object.Callback_Function != nullptr)
     {

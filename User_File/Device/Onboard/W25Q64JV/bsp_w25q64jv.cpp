@@ -160,7 +160,7 @@ bool Class_W25Q64JV::Start_Transfer(Enum_W25Q64JV_Command instruction, uint64_t 
         Current_Instruction = instruction;
         Current_Auto_Polling_Timeout = timeout_us;
         Last_Fault_Sequence = OSPI_Manage_Object->Fault_Sequence;
-        Busy_Timestamp = SYS_Timestamp.Get_Current_Timestamp();
+        Busy_Timestamp = SYS_Timestamp_Get_Microsecond();
         Busy_Flag = true;
     }
     SYS_Exit_Critical(mask);
@@ -185,7 +185,7 @@ bool Class_W25Q64JV::Check_Transfer_Status(HAL_StatusTypeDef status)
         return true;
 
     const uint32_t mask = SYS_Enter_Critical();
-    Begin_Recovery(SYS_Timestamp.Get_Current_Timestamp());
+    Begin_Recovery(SYS_Timestamp_Get_Microsecond());
     SYS_Exit_Critical(mask);
     return false;
 }
@@ -301,7 +301,7 @@ void Class_W25Q64JV::TIM_1ms_AutoPollingTimeout_PeriodElapsedCallback()
         SYS_Exit_Critical(primask);
         return;
     }
-    const uint64_t now = SYS_Timestamp.Get_Current_Timestamp();
+    const uint64_t now = SYS_Timestamp_Get_Microsecond();
     if (Recovery_State != RECOVERY_DRAINING &&
         (failed || now - Busy_Timestamp > Current_Auto_Polling_Timeout))
     {
@@ -370,7 +370,7 @@ void Class_W25Q64JV::TIM_1ms_AutoPollingTimeout_PeriodElapsedCallback()
  */
 bool Class_W25Q64JV::Auto_Polling_With_Timeout()
 {
-    Busy_Timestamp = SYS_Timestamp.Get_Current_Timestamp();
+    Busy_Timestamp = SYS_Timestamp_Get_Microsecond();
     OSPI_Manage_Object->Auto_Polling_Timestamp = Busy_Timestamp;
 
     Command = COMMAND_DEFAULT_CONFIG;

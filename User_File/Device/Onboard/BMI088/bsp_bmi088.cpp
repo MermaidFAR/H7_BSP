@@ -182,7 +182,7 @@ void Class_BMI088::SPI_RxCpltCallback()
         const uint8_t result = BMI088_Gyro.SPI_RxCallback(Active_Ready_Timestamp);
         if ((result & BMI088_GYRO_SPI_RESULT_FOLLOWUP_REQUIRED) != 0U)
         {
-            Mark_Ready(BMI088_SENSOR_GYRO, SYS_Timestamp.Get_Now_Microsecond(), false);
+            Mark_Ready(BMI088_SENSOR_GYRO, SYS_Timestamp_Get_Microsecond(), false);
             flags |= 0x0002;
         }
         if ((result & BMI088_GYRO_SPI_RESULT_SAMPLES_QUEUED) != 0U)
@@ -195,7 +195,7 @@ void Class_BMI088::SPI_RxCpltCallback()
         BMI088_Accel.SPI_RxCpltCallback();
         if (sensor == BMI088_SENSOR_ACCEL)
         {
-            Accel_Update_Timestamp = SYS_Timestamp.Get_Now_Microsecond();
+            Accel_Update_Timestamp = SYS_Timestamp_Get_Microsecond();
             Accel_Update_Ready_Timestamp = Active_Ready_Timestamp;
         }
     }
@@ -219,7 +219,7 @@ void Class_BMI088::EXTI_Flag_Callback(uint16_t GPIO_Pin)
     if (!Init_Finished_Flag)
         return;
 
-    uint64_t now_timestamp = SYS_Timestamp.Get_Now_Microsecond();
+    uint64_t now_timestamp = SYS_Timestamp_Get_Microsecond();
 
     // 记录当前传感器数据就绪
     if (GPIO_Pin == BMI088_ACCEL__INTERRUPT_Pin)
@@ -244,7 +244,7 @@ void Class_BMI088::TIM_128ms_Calculate_PeriodElapsedCallback()
     {
         return;
     }
-    uint64_t now_timestamp = SYS_Timestamp.Get_Now_Microsecond();
+    uint64_t now_timestamp = SYS_Timestamp_Get_Microsecond();
 
     Mark_Ready(BMI088_SENSOR_TEMPERATURE, now_timestamp);
     BMI088_Service_Transfer(true);
@@ -257,7 +257,7 @@ void Class_BMI088::TIM_1ms_Service_PeriodElapsedCallback()
     {
         return;
     }
-    const uint64_t now_timestamp = SYS_Timestamp.Get_Now_Microsecond();
+    const uint64_t now_timestamp = SYS_Timestamp_Get_Microsecond();
     // 一段时间未收到数据就绪中断时轮询 FIFO。已有读请求时保留其时间戳。
     if ((now_timestamp - BMI088_Gyro.Get_FIFO_Last_Interrupt_Timestamp_Us()) >= 2000U &&
         (now_timestamp - Gyro_FIFO_Last_Fallback_Poll_Timestamp) >= 1000U)
@@ -303,7 +303,7 @@ void Class_BMI088::BMI088_Recover_SPI(uint8_t reason)
     }
     else
     {
-        SPI_State_Since_Low32 = (uint32_t) SYS_Timestamp.Get_Now_Microsecond();
+        SPI_State_Since_Low32 = (uint32_t) SYS_Timestamp_Get_Microsecond();
         SPI_State = BMI088_SPI_STATE_RECOVERY_PENDING;
     }
     SYS_Exit_Critical(primask);
@@ -338,7 +338,7 @@ void Class_BMI088::BMI088_Service_Transfer(bool Allow_Recovery)
         SPI_HandleTypeDef *spi_handler = SPI_Manage_Object->SPI_Handler;
         if (SPI_State == BMI088_SPI_STATE_IN_FLIGHT)
         {
-            const uint32_t now = (uint32_t) SYS_Timestamp.Get_Now_Microsecond();
+            const uint32_t now = (uint32_t) SYS_Timestamp_Get_Microsecond();
             const uint32_t elapsed = now - SPI_State_Since_Low32;
             if (elapsed >= TRANSFERING_TIMEOUT)
             {
@@ -349,7 +349,7 @@ void Class_BMI088::BMI088_Service_Transfer(bool Allow_Recovery)
         const bool retry = SPI_State == BMI088_SPI_STATE_RECOVERY_PENDING;
         if (retry)
         {
-            const uint32_t now = (uint32_t) SYS_Timestamp.Get_Now_Microsecond();
+            const uint32_t now = (uint32_t) SYS_Timestamp_Get_Microsecond();
             if (now - SPI_State_Since_Low32 < RECOVERY_RETRY_INTERVAL_US)
             {
                 SYS_Exit_Critical(primask);
@@ -426,7 +426,7 @@ void Class_BMI088::BMI088_Service_Transfer(bool Allow_Recovery)
             }
             else
             {
-                SPI_State_Since_Low32 = (uint32_t) SYS_Timestamp.Get_Now_Microsecond();
+                SPI_State_Since_Low32 = (uint32_t) SYS_Timestamp_Get_Microsecond();
                 SPI_State = BMI088_SPI_STATE_IN_FLIGHT;
             }
         }
@@ -464,7 +464,7 @@ void Class_BMI088::Calculate()
     {
         return;
     }
-    const uint64_t calculate_start_timestamp = SYS_Timestamp.Get_Now_Microsecond();
+    const uint64_t calculate_start_timestamp = SYS_Timestamp_Get_Microsecond();
     Struct_BMI088_Gyro_Sample gyro_sample = {};
     if (!BMI088_Gyro.Pop_Sample(gyro_sample))
     {
@@ -580,7 +580,7 @@ void Class_BMI088::Calculate()
     const Class_Matrix_f32<3, 1> accel_world = rotation_matrix * accel_body;
     const Class_Matrix_f32<3, 1> gyro_body = Filter_VQF.Get_Last_Corrected_Gyro();
     const Class_Matrix_f32<3, 1> gyro_world = rotation_matrix * gyro_body;
-    const uint64_t calc_time_us = SYS_Timestamp.Get_Now_Microsecond() - calculate_start_timestamp;
+    const uint64_t calc_time_us = SYS_Timestamp_Get_Microsecond() - calculate_start_timestamp;
 
     const uint32_t primask = SYS_Enter_Critical();
     Quarternion = quaternion;
@@ -598,7 +598,7 @@ void Class_BMI088::Calculate()
 // 仅在一批 FIFO 样本处理完毕后发布，USB 和健康监控共用 5 ms 刷新节拍。
 void Class_BMI088::Publish_Health_And_Telemetry()
 {
-    const uint64_t now_us = SYS_Timestamp.Get_Now_Microsecond();
+    const uint64_t now_us = SYS_Timestamp_Get_Microsecond();
     if (now_us - Health_Snapshot.Published_At_Us < PUBLICATION_INTERVAL_US)
     {
         return;

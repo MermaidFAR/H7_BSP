@@ -9,33 +9,12 @@
  *
  */
 
-/**
- * 要求: 使能并绑定一个定时器, 开外部中断, PSC分频到1MHz, ARR为3600000000
- * 保证arr计数器1us增一次, 1h触发一次外部中断
- */
-
-/* Includes ------------------------------------------------------------------*/
-
 #include "sys_timestamp.h"
 #include "sys_critical.h"
 
-/* Private macros ------------------------------------------------------------*/
-
-/* Private types -------------------------------------------------------------*/
-
-/* Private variables ---------------------------------------------------------*/
-
 Class_Timestamp SYS_Timestamp;
 
-/* Private function declarations ---------------------------------------------*/
-
-/* Function prototypes -------------------------------------------------------*/
-
-/**
- * @brief 初始化时间戳
- *
- * @param htim 绑定的定时器, psc后为1MHz, arr要求是3 600 000 000, arr至少32位的寄存器
- */
+/** @brief 绑定 32 位 TIM5。1 MHz 计数，ARR + 1 等于一小时的微秒数。 */
 void Class_Timestamp::Init(TIM_HandleTypeDef *htim)
 {
     TIM_Handler = htim;
@@ -57,7 +36,8 @@ void Class_Timestamp::TIM_3600s_PeriodElapsedCallback()
  */
 uint64_t Class_Timestamp::Calculate_Timestamp() const
 {
-    uint32_t primask = SYS_Enter_Critical();
+    // CNT 与更新标志会随硬件变化，必须在同一临界区内判定回绕并按需重读。
+    const uint32_t primask = SYS_Enter_Critical();
     uint32_t overflow = TIM_Overflow_Count;
     uint32_t counter = TIM_Handler->Instance->CNT;
     if (__HAL_TIM_GET_FLAG(TIM_Handler, TIM_FLAG_UPDATE) != RESET)
@@ -69,56 +49,32 @@ uint64_t Class_Timestamp::Calculate_Timestamp() const
     return (uint64_t) overflow * TIM_PERIOD_US + counter;
 }
 
-/**
- * @brief 延迟指定秒数
- *
- * @param Second 延迟秒数
- */
-void Namespace_SYS_Timestamp::Delay_Second(uint32_t Second)
-{
-    volatile uint64_t start_time = SYS_Timestamp.Get_Current_Timestamp();
-
-    while ((uint64_t) (Second) * 1000000ULL + start_time > SYS_Timestamp.Get_Current_Timestamp())
-    {
-    }
-}
-
-/**
- * @brief 延迟指定毫秒数
- *
- * @param Millisecond 延迟毫秒数
- */
-void Namespace_SYS_Timestamp::Delay_Millisecond(uint32_t Millisecond)
-{
-    volatile uint64_t start_time = SYS_Timestamp.Get_Current_Timestamp();
-
-    while ((uint64_t) (Millisecond) * 1000ULL + start_time > SYS_Timestamp.Get_Current_Timestamp())
-    {
-    }
-}
-
-/**
- * @brief 延迟指定微秒数
- *
- * @param Microsecond 延迟微秒数
- */
-void Namespace_SYS_Timestamp::Delay_Microsecond(uint32_t Microsecond)
-{
-    volatile uint64_t start_time = SYS_Timestamp.Get_Current_Timestamp();
-
-    while ((uint64_t) (Microsecond) + start_time > SYS_Timestamp.Get_Current_Timestamp())
-    {
-    }
-}
-
-/**
- * @brief  C 语言可用的时间戳获取函数 (微秒)
- * @return uint64_t 当前时间戳, 单位微秒
- * @note   纯 C 包装, 内部调用 SYS_Timestamp.Get_Now_Microsecond()
- */
 extern "C" uint64_t SYS_Timestamp_Get_Microsecond(void)
 {
     return SYS_Timestamp.Get_Now_Microsecond();
+}
+
+static void Delay_Us(uint64_t duration_us)
+{
+    const uint64_t start_us = SYS_Timestamp_Get_Microsecond();
+    while (SYS_Timestamp_Get_Microsecond() - start_us < duration_us)
+    {
+    }
+}
+
+void Namespace_SYS_Timestamp::Delay_Second(uint32_t second)
+{
+    Delay_Us((uint64_t) second * 1000000ULL);
+}
+
+void Namespace_SYS_Timestamp::Delay_Millisecond(uint32_t millisecond)
+{
+    Delay_Us((uint64_t) millisecond * 1000ULL);
+}
+
+void Namespace_SYS_Timestamp::Delay_Microsecond(uint32_t microsecond)
+{
+    Delay_Us(microsecond);
 }
 
 /************************ COPYRIGHT(C) USTC-ROBOWALKER **************************/

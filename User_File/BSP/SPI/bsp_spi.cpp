@@ -131,7 +131,7 @@ void SPI_Capture_Timeout_Snapshot(SPI_HandleTypeDef *hspi, uint32_t Elapsed_Us)
     active_bits |= NVIC_GetActive(DMA1_Stream1_IRQn) != 0U ? 0x04U : 0U;
 
     SPI2_Timeout_Snapshot.Timestamp_Low32_Us =
-        (uint32_t) SYS_Timestamp.Get_Now_Microsecond();
+        (uint32_t) SYS_Timestamp_Get_Microsecond();
     SPI2_Timeout_Snapshot.Elapsed_Us = Elapsed_Us;
     SPI2_Timeout_Snapshot.SPI_CR1 = hspi->Instance->CR1;
     SPI2_Timeout_Snapshot.SPI_CR2 = hspi->Instance->CR2;
@@ -347,7 +347,7 @@ uint8_t SPI_Transmit_Receive_Data(SPI_HandleTypeDef *hspi, GPIO_TypeDef *GPIOx, 
         SPI_Deactivate_Chip_Select(manage_object);
         if (status == HAL_OK)
         {
-            manage_object->Rx_Timestamp = SYS_Timestamp.Get_Current_Timestamp();
+            manage_object->Rx_Timestamp = SYS_Timestamp_Get_Microsecond();
             if (manage_object->Callback_Function != nullptr)
             {
                 manage_object->Callback_Function(manage_object->Tx_Buffer, manage_object->Rx_Buffer,
@@ -412,7 +412,7 @@ extern "C" void HAL_SPI_TxRxCpltCallback(SPI_HandleTypeDef *hspi)
     }
 
     SPI_Deactivate_Chip_Select(manage_object);
-    manage_object->Rx_Timestamp = SYS_Timestamp.Get_Current_Timestamp();
+    manage_object->Rx_Timestamp = SYS_Timestamp_Get_Microsecond();
 
     if (manage_object->Callback_Function != nullptr)
     {
