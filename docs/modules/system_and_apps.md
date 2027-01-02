@@ -41,7 +41,7 @@
 
 ### Fault 在系统复位后保留最近一次崩溃
 
-[异常处理](../../User_File/System/Fault/sys_fault.cpp) 使用独立的 4 KiB DTCM 栈，在 RAM_D3 起始处的 4 KiB `.noinit_crash` 保留区写入寄存器、任务名、CmBacktrace 回溯与 CRC32，清理数据缓存后按调试连接状态断点停机或复位。异常帧越界或初始化未完成时跳过回溯。解析地址应使用引发该次异常的 ELF。
+[异常处理](../../User_File/System/Fault/sys_fault.cpp) 在 RAM_D1 中使用[独立的 4 KiB 故障栈](../../User_File/System/Fault/sys_fault_trampoline.S)，在 RAM_D3 起始处的 4 KiB `.noinit_crash` 保留区写入寄存器、任务名、CmBacktrace 回溯与 CRC32，清理数据缓存后按调试连接状态断点停机或复位。异常帧越界或初始化未完成时跳过回溯。解析地址应使用引发该次异常的 ELF。
 
 启动校验通过后，`SYS_Health.Crash_Record_Pending` 指示是否待归档，`Crash_Boot_Count` 显示保留的崩溃序号，最高为 255。归档任务调用 [`Sys_Fault_Read_Pending()`](../../User_File/System/Fault/sys_fault.h) 取得副本，持久化成功后再调用 `Sys_Fault_Clear_Pending()`，保留累计序号。归档前断电可能丢失 RAM 记录。检测到待归档崩溃时，挂载流程会尝试切换到手动记录模式，保留上一轮波形。已提交的 `Start_Run()` 请求仍有效。若需先排查，等存储挂载后用 `crash show` 查看异常，再用 `blackbox start` 开始记录。
 
