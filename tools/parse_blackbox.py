@@ -16,7 +16,7 @@ MOD = 1 << 32
 
 
 def records(data):
-    """Parse legacy BB01 frames (TSDB appends batches backwards within a sector and recycles sectors)."""
+    """Read legacy BB01 frames from the circular TSDB, ordered by sequence."""
     found = {}
     pos = 0
     while (pos := data.find(MARKER, pos)) >= 0:
@@ -209,7 +209,7 @@ def main():
         self_test()
         return
     if not args.input:
-        parser.error("provide a dump file (WAVE_A.BIN, SNAPSHOT.BIN, or LOG_RAW.BIN) or --self-test")
+        parser.error("provide a waveform or snapshot dump, or use --self-test")
     data = args.input.read_bytes()
     if args.list_snapshots:
         writer = csv.writer(sys.stdout, lineterminator="\n")

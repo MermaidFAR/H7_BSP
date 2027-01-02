@@ -89,6 +89,9 @@ assert len(rows) == 101
 for n in range(1,101):
     assert rows[n] == ["1",str(n),str(n*2000),str(n%2),"2047"] + [
         str(n-i/4) for i in range(11)] + [""]*5
+listing = subprocess.check_output([sys.executable, parser, "SNAPSHOT.BIN", "--list-snapshots"], text=True)
+entries = list(csv.DictReader(listing.splitlines()))
+assert len(entries) == 1 and entries[0]["id"] == "1" and entries[0]["reason"] == "test"
 subprocess.run([sys.executable,parser,"SNAPSHOT.BIN","--snapshot","1","-o","snap.csv"],check=True)
 assert Path("log.csv").read_bytes()==Path("snap.csv").read_bytes()
 data = disk["WAVE_A  BIN"].copy()

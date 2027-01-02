@@ -15,11 +15,15 @@
 #include "bsp_w25q64jv.h"
 #include "erictool.h"
 #include "embedded_cli.h"
+extern "C" {
+#include "fal.h"
+}
 #include "user_task.h"
 #include <cassert>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <iostream>
 #include <string>
 
 uint64_t Now = 10000;
@@ -64,9 +68,16 @@ bool Class_NOR::Erase_Sector(uint32_t address)
 
 static unsigned Test_Motors;
 static bool Health_Unavailable;
+static Struct_Sys_Health Demo_Health;
 bool Sys_Health_Is_Safe() { return Safe; }
 bool Sys_Health_GetSnapshot(Struct_Sys_Health *h)
 {
+    if (Demo_Health.Device_Count)
+    {
+        *h = Demo_Health;
+        Sys_Profile_Get_All(h->Profile);
+        return true;
+    }
     *h = {};
     h->ABI_Version = SYS_HEALTH_ABI_VERSION;
     h->Overall_State = h->IMU.State = h->Flash.State = HEALTH_OK;
@@ -182,6 +193,88 @@ static void Flush_Storage()
     Current = &Client;
 }
 
+// 向固件注入模拟健康快照。事件、波形、A/B 轮换和命令解析均走实际代码。
+static void Demo_Tick(bool offline)
+{
+    Control(50);
+    auto &h = Demo_Health;
+    h.Updated_At_us = Now;
+    h.Overall_State = offline ? HEALTH_OFFLINE : HEALTH_OK;
+    h.Device[1].Health = {h.Overall_State, offline ? (uint32_t) HEALTH_REASON_STALE : 0U, offline ? 51U : 2U};
+    h.Offline_Device_Count = offline ? 1 : 0;
+    h.Online_Device_Count = h.Device_Count - h.Offline_Device_Count;
+    Safe = !offline;
+    h.Safe_To_Run = Safe;
+    Sys_Event_Observe_Health(h);
+    Flush_Storage();
+}
+
+static void Demo_Command(const std::string &line, bool local_echo)
+{
+    Output.clear();
+    // 超长行也只交给固件一个无效行，避免长度截断或残余后缀被当作命令。
+    Feed(line.size() > 126 ? std::string(127, ' ') + "\r\n" : line + "\r\n");
+    Flush_Storage();
+    Pump();
+    // 本机终端已回显键入的命令，保留固件返回的正文和下一条提示符。
+    if (local_echo && Output.rfind(line, 0) == 0)
+    {
+        // embedded-cli 会给只有命令名的单词补一个空格。
+        const size_t end = Output.find_first_not_of(' ', line.size());
+        if (end != std::string::npos && Output.compare(end, 2, "\r\n") == 0)
+            Output.erase(0, end + 2);
+    }
+    std::cout << Output << std::flush;
+}
+
+static void Prepare_Demo()
+{
+    auto &h = Demo_Health;
+    h.ABI_Version = SYS_HEALTH_ABI_VERSION;
+    h.ABI_Size = sizeof(h);
+    h.Power_Voltage_V = SYS_Health.Power_Voltage_V;
+    h.Power.State = h.IMU.State = h.Flash.State = HEALTH_OK;
+    h.Device_Count = 2;
+    for (unsigned i = 0; i < h.Device_Count; ++i)
+    {
+        auto &d = h.Device[i];
+        d.Name = "DJI";
+        d.Type = HEALTH_DEVICE_MOTOR;
+        d.Id = 0x201 + i;
+        d.Enabled = true;
+        d.Health = {HEALTH_OK, 0, 2};
+    }
+    // 第一次运行期间 0x202 离线 200 ms，留足触发后采样时间，再重新挂载同一片模拟 NOR。
+    for (unsigned tick = 0; tick < 145; ++tick)
+        Demo_Tick(tick >= 120 && tick < 124);
+    Current = &Worker;
+    assert(Sys_Storage_Init());
+    Current = &Client;
+    for (unsigned tick = 0; tick < 8; ++tick)
+        Demo_Tick(false);
+}
+
+// 单独重放相同场景，导出与板上 SNAPSHOT.BIN 相同的原始分区。保留已有文件。
+static int Demo_Export(const char *path)
+{
+    const auto *part = fal_partition_find("snapshot");
+    assert(part && part->offset >= 0 && (size_t) part->offset < sizeof(NOR));
+    assert(part->len <= sizeof(NOR) - (size_t) part->offset);
+    FILE *file = fopen(path, "wbx");
+    if (!file)
+    {
+        perror(path);
+        return 1;
+    }
+    const size_t written = fwrite(NOR + part->offset, 1, part->len, file);
+    if (fclose(file) || written != part->len)
+    {
+        fprintf(stderr, "Incomplete snapshot archive: %s\n", path);
+        return 1;
+    }
+    return 0;
+}
+
 // 检查 UTF-8 边框在等宽终端中的实际列数。演示数据只用 ASCII、框线和中文。
 static void Check_Box(unsigned expected = 1U, unsigned dividers = 0U)
 {
@@ -220,6 +313,43 @@ static void Check_Box(unsigned expected = 1U, unsigned dividers = 0U)
         if (bottom) width = 0;
     }
     assert(!width && boxes == expected && active.empty() && max_lines == dividers);
+}
+
+static void Demo(bool interactive)
+{
+    std::cout << "CAT_BSP 本机演示  |  模拟电机与 Flash，退出后数据清空\n"
+                 "可输入 motor list、health、help。输入 exit 退出演示。\n\n";
+    Pump();
+    const std::string prompt = Output;
+    std::cout << prompt;
+    Demo_Command("event list previous", false);
+    Expect("DJI 0x202");
+    Expect("OK -> OFFLINE (STALE)");
+    Expect("OFFLINE -> OK (was STALE)");
+    Expect("Time (s) │   V   │ Source");
+    Expect("6.060000 │ 24.50 │ DJI 0x202");
+    Check_Box(1, 4);
+    Demo_Command("event fault previous", false);
+    Expect("LAST FAULT");
+    Expect("Time         00:00:06.060");
+    Expect("DJI Motor");
+    Expect("Snapshot     #1");
+    Check_Box();
+    Demo_Command("snapshot list", false);
+    Expect("ID │   Run │     Time (s) │    Bytes │ Window  │ Trigger");
+    Expect("1 │     1 │     6.060000 │");
+    Expect("│ full    │ HEALTH_STOP");
+    Check_Box(1, 5);
+    std::string line;
+    while (interactive && std::getline(std::cin, line))
+    {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line == "exit") break;
+        if (!line.empty())
+            Demo_Command(line, true);
+        else
+            std::cout << prompt << std::flush;
+    }
 }
 
 static void Events()
@@ -852,7 +982,11 @@ static void Input()
 
 int main(int argc, char **argv)
 {
-    assert(argc == 2);
+    if (argc < 2 || argc != (strcmp(argv[1], "demo_export") == 0 ? 3 : 2))
+    {
+        fprintf(stderr, "Usage: cli_test demo | demo_export SNAPSHOT.BIN | <test>\n");
+        return 1;
+    }
     assert(embeddedCliNewDefault() == nullptr);
     Sys_CLI_Process(); // 初始化前不派发，也不输出提示符。
     assert(Output.empty());
@@ -886,7 +1020,13 @@ int main(int argc, char **argv)
     if (name == "channels") { Channels(); return 0; }
     if (name == "control_services") { Control_Services(); return 0; }
     assert(Sys_CLI_Init(Write, Read));
-    if (name == "motor_list") Motors();
+    if (name == "demo" || name == "demo_check" || name == "demo_export")
+    {
+        Prepare_Demo();
+        if (name == "demo_export") return Demo_Export(argv[2]);
+        Demo(name == "demo");
+    }
+    else if (name == "motor_list") Motors();
     else if (name == "health_profile_imu") Health_Profile_IMU();
     else if (name == "events") Events();
     else if (name == "param") Param();
