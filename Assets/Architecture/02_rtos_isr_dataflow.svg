@@ -95,8 +95,8 @@
 <text x="959" y="550" font-size="15" fill="#475569" font-weight="400" text-anchor="start">每轮延时 1 ms</text>
 <rect x="520" y="591" width="373" height="88" rx="6" fill="#F0FDFA" stroke="none"/>
 <text x="535" y="618" font-size="17" fill="#0F766E" font-weight="700" text-anchor="start">后台服务</text>
-<text x="535" y="643" font-size="15" fill="#0F172A" font-weight="400" text-anchor="start">任务按内核节拍调度固定回调表，也为串口接收</text>
-<text x="535" y="663" font-size="15" fill="#0F172A" font-weight="400" text-anchor="start">错误安排恢复。</text>
+<text x="535" y="643" font-size="15" fill="#0F172A" font-weight="400" text-anchor="start">按任务文件中的周期表分发板载服务和用户回调</text>
+<text x="535" y="663" font-size="15" fill="#0F172A" font-weight="400" text-anchor="start">。</text>
 <line x1="935" y1="635" x2="906" y2="635" stroke="#0F766E" stroke-width="1.5"/>
 <path d="M909 631 L901 635 L909 639 Z" fill="#0F766E"/>
 <rect x="943" y="591" width="613" height="88" rx="6" fill="#FFFFFF" stroke="#CBD5E1"/>
@@ -134,5 +134,5 @@
 <text x="959" y="938" font-size="15" fill="#475569" font-weight="400" text-anchor="start">空闲延时 5 拍，导出延时 1 拍</text>
 <line x1="44" y1="1009" x2="1556" y2="1009" stroke="#CBD5E1" stroke-width="1"/>
 <text x="44" y="1035" font-size="14" fill="#475569" font-weight="400" text-anchor="start">图例　NVIC 数字越小，抢占优先级越高。向右表示任务接收通知，向左表示任务发布数据或调用服务。无箭头的两行是预留入口。</text>
-<text x="1556" y="1035" font-size="14" fill="#475569" font-weight="400" text-anchor="end">CAT_BSP   ·   源码 b8ec5740e776   ·   67 个源码模块</text>
+<text x="1556" y="1035" font-size="14" fill="#475569" font-weight="400" text-anchor="end">CAT_BSP   ·   源码 35e868e327c4   ·   69 个源码模块</text>
 </svg>
