@@ -63,47 +63,29 @@ class Class_Filter_IIR_First_Order
 };
 
 /**
- * @brief Reusable, 二阶IIR陷波滤波器
+ * @brief 二阶滤波器共用的直接 I 型 Biquad。各实例独立保存系数及输入、输出历史。
  *
- * 使用归一化biquad直接I型结构:
- * y[k] = b0*x[k] + b1*x[k-1] + b2*x[k-2]
- *        - a1*y[k-1] - a2*y[k-2]
- *
- * 令 \f$ \omega=2\pi f_0/f_s,\ a=\sin(\omega)/(2Q),\ g=1/(1+a) \f$。配置无效时使用直通系数。
+ * 运行时只计算下式，滤波类型仅在初始化时决定分子系数。
  * \f[
- * \begin{aligned}
- * b_0&=b_2=g,\qquad b_1=a_1=-2g\cos\omega,\qquad a_2=(1-a)g \\
- * y_k&=b_0x_k+b_1x_{k-1}+b_2x_{k-2}-a_1y_{k-1}-a_2y_{k-2}
- * \end{aligned}
+ * y_k=b_0x_k+b_1x_{k-1}+b_2x_{k-2}-a_1y_{k-1}-a_2y_{k-2}
  * \f]
  */
-class Class_Filter_IIR_Second_Order_Notch
+class Class_Filter_IIR_Biquad
 {
-  public:
-    void Init(float center_frequency,
-              float sampling_frequency,
-              float quality_factor);
-
-    inline float Get_Out() const;
-
-    inline bool Get_Initialized_Flag() const;
-
-    inline void Set_Now(float now);
-
-    inline void Reset(float value);
-
-    void TIM_Calculate_PeriodElapsedCallback();
-
   protected:
-    /* 初始化相关常量 --------------------------------------------------------*/
+    enum class Response { Notch, Low_Pass };
 
+    void Configure(Response response, float frequency, float sampling_frequency, float quality_factor);
+    void Calculate();
+    inline void Set_Input(float now);
+    inline void Reset_State(float value);
+
+    // 默认直通。分母首项 a0 已归一化为 1。
     float B_0 = 1.0f;
     float B_1 = 0.0f;
     float B_2 = 0.0f;
     float A_1 = 0.0f;
     float A_2 = 0.0f;
-
-    /* 内部变量 --------------------------------------------------------------*/
 
     float Now = 0.0f;
     float Input_1 = 0.0f;
@@ -114,49 +96,28 @@ class Class_Filter_IIR_Second_Order_Notch
     bool Initialized_Flag = false;
 };
 
-/**
- * @brief Reusable, 二阶IIR低通滤波器
- *
- * 令 \f$ \omega=2\pi f_c/f_s,\ a=\sin(\omega)/(2Q),\ g=1/(1+a) \f$。配置无效时使用直通系数。
- * \f[
- * \begin{aligned}
- * b_0&=b_2=g\sin^2(\omega/2),\qquad b_1=2b_0 \\
- * a_1&=-2g\cos\omega,\qquad a_2=(1-a)g \\
- * y_k&=b_0x_k+b_1x_{k-1}+b_2x_{k-2}-a_1y_{k-1}-a_2y_{k-2}
- * \end{aligned}
- * \f]
- */
-class Class_Filter_IIR_Second_Order_Low_Pass
+/** @brief 二阶陷波。中心频率与采样频率均以 Hz 计，Q 越高阻带越窄。 */
+class Class_Filter_IIR_Second_Order_Notch : protected Class_Filter_IIR_Biquad
 {
   public:
-    void Init(float cutoff_frequency,
-              float sampling_frequency,
-              float quality_factor);
-
-    inline float Get_Out() const;
-
-    inline bool Get_Initialized_Flag() const;
-
-    inline void Set_Now(float now);
-
-    inline void Reset(float value);
-
+    void Init(float center_frequency, float sampling_frequency, float quality_factor);
+    float Get_Out() const { return Out; }
+    bool Get_Initialized_Flag() const { return Initialized_Flag; }
+    void Set_Now(float now) { Set_Input(now); }
+    void Reset(float value) { Reset_State(value); }
     void TIM_Calculate_PeriodElapsedCallback();
+};
 
-  protected:
-    float B_0 = 1.0f;
-    float B_1 = 0.0f;
-    float B_2 = 0.0f;
-    float A_1 = 0.0f;
-    float A_2 = 0.0f;
-
-    float Now = 0.0f;
-    float Input_1 = 0.0f;
-    float Input_2 = 0.0f;
-    float Output_1 = 0.0f;
-    float Output_2 = 0.0f;
-    float Out = 0.0f;
-    bool Initialized_Flag = false;
+/** @brief 二阶低通。截止频率与采样频率均以 Hz 计，Q 决定截止附近的响应。 */
+class Class_Filter_IIR_Second_Order_Low_Pass : protected Class_Filter_IIR_Biquad
+{
+  public:
+    void Init(float cutoff_frequency, float sampling_frequency, float quality_factor);
+    float Get_Out() const { return Out; }
+    bool Get_Initialized_Flag() const { return Initialized_Flag; }
+    void Set_Now(float now) { Set_Input(now); }
+    void Reset(float value) { Reset_State(value); }
+    void TIM_Calculate_PeriodElapsedCallback();
 };
 
 /* Exported variables --------------------------------------------------------*/
@@ -201,66 +162,22 @@ inline void Class_Filter_IIR_First_Order::Reset(float value)
     Initialized_Flag = true;
 }
 
-inline float Class_Filter_IIR_Second_Order_Notch::Get_Out() const
-{
-    return Out;
-}
-
-inline bool Class_Filter_IIR_Second_Order_Notch::Get_Initialized_Flag() const
-{
-    return Initialized_Flag;
-}
-
-inline void Class_Filter_IIR_Second_Order_Notch::Set_Now(float now)
+inline void Class_Filter_IIR_Biquad::Set_Input(float now)
 {
     if (Basic_Math_Is_Invalid_Float(now))
     {
         return;
     }
-
-    Now = now;
+    // 首个有效输入预填全部历史，避免从零启动的阶跃。
     if (!Initialized_Flag)
     {
-        Reset(Now);
-    }
-}
-
-inline void Class_Filter_IIR_Second_Order_Notch::Reset(float value)
-{
-    Now = value;
-    Input_1 = value;
-    Input_2 = value;
-    Output_1 = value;
-    Output_2 = value;
-    Out = value;
-    Initialized_Flag = true;
-}
-
-inline float Class_Filter_IIR_Second_Order_Low_Pass::Get_Out() const
-{
-    return Out;
-}
-
-inline bool Class_Filter_IIR_Second_Order_Low_Pass::Get_Initialized_Flag() const
-{
-    return Initialized_Flag;
-}
-
-inline void Class_Filter_IIR_Second_Order_Low_Pass::Set_Now(float now)
-{
-    if (Basic_Math_Is_Invalid_Float(now))
-    {
+        Reset_State(now);
         return;
     }
-
     Now = now;
-    if (!Initialized_Flag)
-    {
-        Reset(Now);
-    }
 }
 
-inline void Class_Filter_IIR_Second_Order_Low_Pass::Reset(float value)
+inline void Class_Filter_IIR_Biquad::Reset_State(float value)
 {
     Now = value;
     Input_1 = value;

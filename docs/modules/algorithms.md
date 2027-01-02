@@ -275,9 +275,11 @@ bool Step_Example_RLS(float x, float observed, float (&parameters)[2])
 
 ### Filter/IIR
 
-提供一阶低通、二阶陷波和二阶低通，可按采样频率抑制宽带噪声或窄带共振。初始化时设频率，二阶滤波还需品质因数。各类只保留固定阶数的历史量，接入时检查初始化标志，并在物理输入突变或切换数据源时按需复位。
+一阶低通 `Class_Filter_IIR_First_Order` 使用匹配极点法。二阶陷波 `Class_Filter_IIR_Second_Order_Notch` 与二阶低通 `Class_Filter_IIR_Second_Order_Low_Pass` 共用直接 I 型 Biquad 核心。前者抑制中心频率附近的窄带振动，后者衰减高频噪声。二阶滤波器在初始化时选择分子系数，运行时使用相同的递推公式，每个实例独立保留两拍输入和两拍输出。
 
-该模块有独立编译单元。主类为 `Class_Filter_IIR_Second_Order_Notch`。代表接口为 `inline bool Get_Initialized_Flag() const`。
+二阶滤波器调用 `Init(f, fs, Q)`。频率单位为 Hz，`f` 为陷波中心频率或低通截止频率，`fs` 为实际采样频率。要求各参数有限、`0 < f < fs / 2` 且 `Q > 0`，无效配置采用直通系数。每次 `Init` 清空历史，首个有限输入或 `Reset(value)` 对齐全部历史并置位 `Get_Initialized_Flag()`。该标志表示已有初值，不能用于判断系数是否直通。
+
+每拍先调用 `Set_Now(x)`，再调 `TIM_Calculate_PeriodElapsedCallback()`，最后读取 `Get_Out()`。非有限输入会被忽略，继续执行回调时仍以最近的有效输入递推。切换测量源时，可用新传感器的首个有效读数调用 `Reset`。
 
 [User_File/Middleware/Algorithm/Filter/IIR/alg_filter_iir.h](../../User_File/Middleware/Algorithm/Filter/IIR/alg_filter_iir.h) · [alg_filter_iir.cpp](../../User_File/Middleware/Algorithm/Filter/IIR/alg_filter_iir.cpp)
 

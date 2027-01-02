@@ -98,9 +98,43 @@ void iir(bench::Suite &s)
         f.Reset(0);
         const float out = apply(f, 1);
         s.expect(std::isfinite(out) && out == 1, "IIR-NAN-CUTOFF",
-            "User_File/Middleware/Algorithm/Filter/IIR/alg_filter_iir.cpp:35",
+            "User_File/Middleware/Algorithm/Filter/IIR/alg_filter_iir.cpp:36",
             "First_Order.Init(NaN,1000); Reset(0); Set_Now(1); tick",
             "Invalid cutoff selects finite unity bypass as documented in Init.", "unit step output=" + std::to_string(out));
+    });
+    s.run("IIR", "biquad_impulse_and_reset", [&] {
+        Class_Filter_IIR_Second_Order_Notch notch;
+        Class_Filter_IIR_Second_Order_Low_Pass low;
+        // f = fs/4 and Q = 1/2 give a1 = a2 = 0, exposing each numerator directly.
+        notch.Init(250, 1000, 0.5f);
+        low.Init(250, 1000, 0.5f);
+        notch.Reset(0);
+        low.Reset(0);
+        constexpr float n[] = {0.5f, 0, 0.5f, 0};
+        constexpr float l[] = {0.25f, 0.5f, 0.25f, 0};
+        for (unsigned i = 0; i < 4; ++i) {
+            s.check(std::abs(apply(notch, i == 0 ? 1 : 0) - n[i]) < 1e-6f, "notch impulse");
+            s.check(std::abs(apply(low, i == 0 ? 1 : 0) - l[i]) < 1e-6f, "low-pass impulse");
+        }
+        auto lifecycle = [&](auto &f) {
+            f.Init(60, 1000, 2);
+            f.Set_Now(NAN);
+            f.TIM_Calculate_PeriodElapsedCallback();
+            s.check(!f.Get_Initialized_Flag() && f.Get_Out() == 0, "wait for finite input");
+            f.Set_Now(3);
+            s.check(f.Get_Initialized_Flag() && f.Get_Out() == 3, "align first sample");
+            s.check(std::abs(apply(f, INFINITY) - 3) < 1e-5f, "skip invalid input");
+            f.Reset(-2);
+            s.check(std::abs(apply(f, -2) + 2) < 1e-5f, "reset full history");
+            f.Init(500, 1000, 1);
+            s.check(!f.Get_Initialized_Flag() && f.Get_Out() == 0, "reinit clears history");
+            s.check(apply(f, 2) == 2 && apply(f, -1) == -1, "Nyquist bypass");
+            f.Init(60, 1000, NAN);
+            f.Reset(1);
+            s.check(apply(f, 0) == 0, "invalid Q bypass");
+        };
+        lifecycle(notch);
+        lifecycle(low);
     });
     s.run("IIR", "low_cutoff_biquad_resolution", [&] {
         Class_Filter_IIR_Second_Order_Low_Pass f;
@@ -112,7 +146,7 @@ void iir(bench::Suite &s)
         const double gain_error = std::abs(y/expected - 1);
         s.metric("low_cutoff_first_sample_relative_error", gain_error, "ratio");
         s.expect(gain_error < 1e-5, "IIR-ZERO-NUMERATOR",
-            "User_File/Middleware/Algorithm/Filter/IIR/alg_filter_iir.cpp:182",
+            "User_File/Middleware/Algorithm/Filter/IIR/alg_filter_iir.cpp:121",
             "Second_Order_Low_Pass.Init(0.03125,1000,0.70710678); Reset(0); unit step",
             "Positive b0 close to sin(w/2)^2/(1+sin(w)/(2Q)).",
             "First-sample output=" + bench::number(y) + ", expected=" + bench::number(expected));
