@@ -159,38 +159,57 @@ MIT 的 `kp`、`kd` 是发给电机内部控制器的控制参数，不属于反
 - CAN ID：`0x01`
 - Master ID：`0x00`
 - 原生速度模式，发送 ID `0x201`
-- 启动后等待 `2000 ms` 再使能
-- 目标速度 `1.0 rad/s`
-- 每 `1 ms` 刷新速度指令
+- 初始化后等待至少 `2000 ms`，收到应用的使能请求才提交使能命令
+- 每 `1 ms` 刷新一次速度目标 `1.0 rad/s`
 
-```c
-static Class_DMMotor dm_motor;
+```cpp
+#include "dm_motor.h"
+#include "fdcan.h"
+#include "sys_control.h"
+#include "sys_timestamp.h"
+#include "user_task.h"
 
-bool motor_ready = dm_motor.Init(
-    &hfdcan1, 0x01, 0x00, DM_MODE_SPEED);
-if (motor_ready)
+extern "C" void Control_Task(void *argument)
 {
-    osDelay(2000);
-    dm_motor.Enable();
-    dm_motor.SetSpeed(1.0f);
-}
+    (void) argument;
+    static Class_DMMotor motor;
+    const bool ready = motor.Init(&hfdcan1, 0x01, 0x00, DM_MODE_SPEED);
+    const uint64_t earliest_us = SYS_Timestamp_Get_Microsecond() + 2000000;
+    bool enable_queued = false;
+    bool stop_pending = false;
 
-for (;;)
-{
-    osThreadFlagsWait(0x0001, osFlagsWaitAny, osWaitForever);
-    if (motor_ready)
+    for (;;)
     {
-        dm_motor.SetSpeed(1.0f);
+        SYS_Control.Begin();
+        // 接入应用的使能上升沿和停机请求。示例默认保持停机。
+        const bool start_event = false;
+        const bool stop_request = false;
+        if (!SYS_Control.Is_Safe() || stop_request)
+        {
+            stop_pending = stop_pending || enable_queued;
+            enable_queued = false;
+        }
+        if (stop_pending)
+        {
+            stop_pending = !motor.Disable();
+        }
+        else if (ready && SYS_Control.Is_Safe() && !stop_request)
+        {
+            if (start_event && !enable_queued && SYS_Control.Get_Now_us() >= earliest_us)
+            {
+                enable_queued = motor.Enable();
+            }
+            if (enable_queued)
+            {
+                motor.SetSpeed(1.0f);
+            }
+        }
+        SYS_Control.End();
     }
 }
 ```
 
-应用请求停止时，应先停止正常目标更新，再将当前模式的目标输出置零并发送失能命令。例如速度模式：
-
-```c
-motor.SetSpeed(0.0f);
-motor.Disable();
-```
+示例用 `enable_queued` 标记使能命令已入队。实际使能和失能状态要看电机反馈。控制许可撤销后，应用停止提交速度并请求失能，入队失败则在下一拍重试。再次启动需要新的使能事件。
 
 以上为 CAN 软件停机路径，台架调试仍须配备独立硬件急停开关。
 

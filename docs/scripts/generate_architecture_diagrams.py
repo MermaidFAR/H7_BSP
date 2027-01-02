@@ -214,11 +214,11 @@ def rtos_tasks() -> tuple[list[dict], dict]:
         "BMI088_Service_Transfer": ("SPI 线程标志", "续传 FIFO，解算并发布姿态。", False),
         "BSP_CAN_SendAsync": ("提交事件，{ms:g} ms 超时",
                              "恢复总线并发送异步与周期帧。", False),
-        "BSP_CAN_DiscardPendingSlots": (f"TIM4 标志，{control_hz:g} Hz", "门控运动、步进激励并采样。", False),
-        "Sys_Health_Update": (f"{period} ms 绝对周期", "更新健康快照与声光提示。", False),
-        "Pulse_Dispatch": ("{ms:g} ms 绝对周期", "分发多速率外设回调。", False),
-        "Sys_CLI_Process": ("每轮延时 {ms:g} ms", "处理命令并发送姿态遥测。", False),
-        "Sys_Storage_Service": ("空闲延时 5 拍，导出延时 1 拍", "刷写日志并管理导出。", False),
+        "SYS_Control.Begin(": (f"TIM4 标志，{control_hz:g} Hz", "门控运动、步进激励并采样。", False),
+        "SYS_Status.Update(": (f"{period} ms 绝对周期", "更新健康快照与声光提示。", False),
+        "Pulse_Dispatch(": ("{period_ms} ms 绝对周期", "分发板载与用户周期回调。", False),
+        "SYS_Transport.Service(": ("每轮延时 {ms:g} ms", "处理命令并发送姿态遥测。", False),
+        "Sys_Storage_Run_Background(": ("空闲延时 5 拍，导出延时 1 拍", "刷写日志并管理导出。", False),
     }
     tasks = []
     for entry, attr in re.findall(r"osThreadNew\(\s*(\w+)\s*,\s*[^,]+,\s*&(\w+)\s*\)", source):
@@ -229,11 +229,20 @@ def rtos_tasks() -> tuple[list[dict], dict]:
         if not re.fullmatch(r"\d+(?:\s*\*\s*\d+)*", expression):
             raise ValueError(f"未知栈字节表达式：{expression}")
         labels = [value for anchor, value in descriptions.items() if anchor in impl]
+        if entry == "Control_Task":
+            service = without_comments(read("User_File/System/Control/sys_control.cpp"))
+            if "SYS_Control.End(" not in impl or not all(token in service for token in
+                    ("osThreadFlagsWait(", "Sys_Safety_Update_Motion(", "SYS_SysID.Step_1kHz(",
+                     "SYS_Blackbox.Sample_1kHz(", "Sys_Profile_End(")):
+                raise ValueError("请核对控制周期的唤醒、运动许可、辨识、记录与计时")
         if not labels and re.search(r"for\s*\(;;\)\s*\{\s*osThreadFlagsWait\([^;]+;\s*\}", impl):
             labels = [("无限等待应用线程标志", "预留惯导入口。", True)]
         if len(labels) != 1:
             raise ValueError(f"请核对任务 {entry} 的实际职责与触发条件")
         trigger, duty, reserved = labels[0]
+        if "{period_ms}" in trigger:
+            ms = required(r"period\.Init\(\s*(\d+)[Uu]?\s*\)", impl, "板级服务周期")
+            trigger = trigger.format(period_ms=ms)
         if "{ms:g}" in trigger:
             ticks = required(r"(?:osDelay\(\s*|osFlagsWaitAny,\s*|(?:xLastWakeTime\s*\+=|period_ticks\s*=)\s*)(\d+)[Uu]?\s*[);]",
                              impl, f"{entry} 的等待节拍")
@@ -504,6 +513,7 @@ MODULE_ROLES = {
     "Init": "上电初始化", "Timestamp": "微秒时基", "ADC": "采样",
     "CAN": "帧调度", "OSPI": "闪存事务", "SPI": "设备传输", "UART": "串口收发", "USB": "复合设备",
     "CLI": "调试命令", "Profile": "执行时间", "Fault": "异常回溯", "Storage": "参数与日志",
+    "Control": "控制周期与辨识", "Transport": "通信与遥测",
 }
 
 
@@ -592,7 +602,7 @@ def svg_rtos(data: dict) -> str:
         "ControlTask": ("TIM4 控制节拍", f"{control_khz:g} kHz 定时器回调设置线程标志。任务拿到节拍后检查运动许可。"),
         "CanTxTask": ("发送就绪标志", "提交者写入总线队列或周期槽后唤醒任务。等待超时也会重试。"),
         "TransportTask": ("CLI 与遥测", "CDC1 和 RTT 接收命令。EricTool 通过 CDC0 或 WinUSB 发送姿态。"),
-        "TIM_1ms_Task": ("后台服务", "任务按内核节拍调度固定回调表，也为串口接收错误安排恢复。"),
+        "TIM_1ms_Task": ("后台服务", "按任务文件中的周期表分发板载服务和用户回调。"),
         "StatusTask": ("Seqlock 快照", "健康任务写入快照。外部读者复查首尾序号，发现跨次更新就重读。"),
         "InsTask": ("惯导扩展事件", "任务等待应用设置线程标志。框架的姿态解算由 BMI088Task 完成。"),
         "StorageTask": ("存储与只读导出", "处理参数与日志请求。停机导出期间独占读取 W25Q64JV。"),

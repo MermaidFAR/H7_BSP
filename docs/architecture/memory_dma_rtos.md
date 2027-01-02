@@ -43,7 +43,7 @@
 | ControlTask | `Control_Task` | `osPriorityHigh1` | 8192 | TIM4 每毫秒置位控制标志。任务检查整车健康，关闭运动时丢弃待发周期槽，安全时打开门控。具体控制计算和设备失能动作等待应用实现。 |
 | CanTxTask | `Can_Tx_Task` | `osPriorityHigh` | 4096 | 处理总线恢复、异步队列和周期槽，随后等待 `BSP_CAN_TX_READY_FLAG`。若一个内核节拍仍未收到事件，就重新检查，覆盖 FIFO 忙等情况。 |
 | TransportTask | `Transport_Task` | `osPriorityNormal` | 8192 | 初始化 USB，处理 CLI 并绑定三个欧拉角通道。每次尝试发送后延时一个内核节拍，传输耗时与 USB 忙状态会影响实际吞吐量。 |
-| TIM_1ms_Task | `TIM1msTask` | `osPriorityLow` | 4096 | 用绝对节拍每毫秒分发一轮固定回调，具体外设按 1、10、50 或 128 毫秒间隔处理。遇到超期时从当前节拍重排下一次截止点，避免突发连发。 |
+| TIM_1ms_Task | `TIM1msTask` | `osPriorityLow` | 4096 | 用绝对节拍逐毫秒分发可配置的回调表，板载默认周期为 1、10、50 或 128 毫秒。遇到超期时从当前节拍重排下一次截止点，避免突发连发。 |
 | StatusTask | `Status_Task` | `osPriorityLow` | 2048 | 按 50 毫秒绝对周期汇总健康并更新声光反馈。遇到超期会从当前时间重新安排下一次截止点。 |
 | InsTask | `Ins_Task` | `osPriorityLow` | 1024 | 无限等待应用标志，保留惯导扩展入口。当前姿态解算由 BMI088Task 承担。 |
 | StorageTask | `Storage_Task` | `osPriorityLow` | 4096 | 管理 FlashDB、崩溃归档、黑匣子刷写与停机导出。W25Q64JV 的超时检查由毫秒任务维护。 |
@@ -72,10 +72,10 @@
 
 | 区域 | Release 静态占用 | Debug 静态占用 |
 | --- | ---: | ---: |
-| FLASH | 155388 B（14.82%） | 180728 B（17.24%） |
-| DTCMRAM | 107112 B（81.72%） | 107120 B（81.73%） |
+| FLASH | 156196 B（14.90%） | 181440 B（17.30%） |
+| DTCMRAM | 107224 B（81.81%） | 107232 B（81.81%） |
 | RAM_DMA | 28352 B（43.26%） | 28352 B（43.26%） |
-| RAM_D1 | 101592 B（38.75%） | 101592 B（38.75%） |
+| RAM_D1 | 101720 B（38.80%） | 101720 B（38.80%） |
 | RAM_D2 | 0 B（0.00%） | 0 B（0.00%） |
 | RAM_D3 | 4096 B（25.00%） | 4096 B（25.00%） |
 | ITCMRAM | 0 B（0.00%） | 0 B（0.00%） |

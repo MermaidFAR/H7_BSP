@@ -415,7 +415,7 @@ bool Transform_Example(const Class_Matrix_f32<2, 2> &basis,
 
 ### Pulse
 
-按表逐项判断本次毫秒计数是否整除回调周期，命中即在当前任务上下文调用。表长决定每拍遍历次数。注册者必须提供非零周期和有效函数指针，耗时回调会拖迟同一表中后续处理。
+按表逐项判断本次毫秒计数是否整除回调周期，命中即在当前任务上下文调用。表长决定每拍遍历次数。周期为 0 或函数指针为空时跳过该行。第 0 拍执行所有启用项，同拍到期的回调按表中顺序运行。耗时回调会拖迟同一表中后续处理。见[板载与应用周期表](../../User_File/Task/TIM_1ms_Task.cpp)。
 
 该模块有独立编译单元。代表接口为 `void Pulse_Dispatch(const PulseEntry_t *entries, size_t entry_count, uint32_t tick_ms)`。
 

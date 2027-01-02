@@ -14,7 +14,7 @@ CAT_BSP (`H7_BSP` on GitHub) provides reusable board support, device drivers, co
 - **STM32H7 memory and DMA** — A project-owned linker script and MPU configuration reserve `RAM_DMA` as a 64 KiB non-cacheable region. DMA1/DMA2 transmit and receive buffers live in `.dma_buffer`, avoiding D-cache coherency issues and placement in DTCM, which these controllers cannot access.
 - **Low-jitter three-bus CAN** — Each bus has an independent asynchronous command queue to avoid cross-bus head-of-line blocking, periodic slots keep the latest payload, and multiple receive callbacks can share a `(FDCAN, ID)` key (supporting shared `master_id` on Damiao motors). `Can_Tx_Task` wakes on events with a 1 ms fallback timeout.
 - **Tiered NVIC priorities** — The control and timestamp timers, IMU SPI/DMA/EXTI, FDCAN, auxiliary timers, UART DMA, OSPI/MDMA, and USB run at distinct priority levels matching `H7_BSP.ioc`.
-- **System health and live inspection** — `SYS_Health` aggregates initialization errors, IMU and flash health, supply voltage, and devices registered through `Sys_Health_Register_Device()` (built-in DJI, DM, and QD4310 drivers auto-register in `Init()`, while remotes, vision hosts, and custom sensors share the same probe API) at 20 Hz. `Sys_Health_Is_Safe()` gates control output, WS2812 and buzzer provide status cues, and Ozone or GDB can read a consistent snapshot via the sequence counters.
+- **System health and live inspection** — `SYS_Health` aggregates initialization errors, IMU and flash health, supply voltage, and devices registered through `Sys_Health_Register_Device()` (built-in DJI, DM, and QD4310 drivers auto-register in `Init()`, while remotes, vision hosts, and custom sensors share the same probe API) at 20 Hz. `SYS_Control.Is_Safe()` reports the combined health and export interlock for the current tick, WS2812 and buzzer provide status cues, and Ozone or GDB can read a consistent snapshot via the sequence counters.
 - **C with Classes** — C++ builds disable exceptions and RTTI. Timing-critical control and driver paths use fixed-size data structures. FreeRTOS allocates tasks and message queues from `heap_5` during startup.
 
 ## Quick Start
@@ -49,38 +49,47 @@ cmake --build --preset Release --parallel
 
 ### 3. Minimal Control Task Example
 
-`TIM4` wakes [Control_Task.cpp](User_File/Task/Control_Task.cpp) at 1 kHz, running at `osPriorityHigh1` as configured in `H7_BSP.ioc`. The six user-facing tasks keep a concise entry at the top and place framework helper routines below, leaving `Control_Task` focused on control logic:
+`TIM4` wakes [Control_Task.cpp](User_File/Task/Control_Task.cpp) at 1 kHz. The [control service](User_File/System/Control/sys_control.cpp) checks motion permission before the application runs. Call `End()` once per tick, including on the stop path. This example records yaw on both paths.
 
 ```cpp
+#include "bsp_bmi088.h"
+#include "sys_blackbox.h"
+#include "sys_control.h"
+#include "user_task.h"
+
+enum { BB_YAW_RAD = 2 };
+
 extern "C" void Control_Task(void *argument)
 {
     (void) argument;
-
-    // [1] Initialize application modules and motors here.
+    // Initialize motors and controllers.
 
     for (;;)
     {
-        Struct_Control_Step step = Control_Begin_Step_1kHz();
-
-        if (step.Safe)
+        SYS_Control.Begin();
+        const Class_Matrix_f32<3, 1> euler = BSP_BMI088.Get_Euler_Angle();
+        if (SYS_Control.Is_Safe())
         {
-            // [2] Normal 1 kHz control branch (CAN motion gate enabled).
-            const Class_Matrix_f32<3, 1> euler = BSP_BMI088.Get_Euler_Angle();
-            const float yaw_rad = euler[0][0];
-            // Compute control outputs and update motor targets.
-            // CAN_Tx_Perform() wakes Can_Tx_Task to send the latest payloads.
+            // Read feedback and submit control outputs.
         }
         else
         {
-            // [3] Unsafe/stop branch (CAN motion gate closed and pending slots cleared).
-            // Reset integrators and send application-specific disable or zero-torque commands.
+            // Reset integrators and send a protocol-specific stop command.
         }
 
-        // [4] Optional blackbox append: Control_Set_Blackbox_Value(&step, 2, yaw_rad);
-        Control_End_Step_1kHz(&step);
+        SYS_Blackbox.Set_Value(BB_YAW_RAD, euler[0][0]);
+        SYS_Control.End();
     }
 }
 ```
+
+Use channels 2–10 for application data. Call `SYS_Blackbox.Set_Value(channel, value)` to publish a value for the next sample or bind a persistent float once with `SYS_Blackbox.Register(channel, &value)`. Use one method per channel. The [blackbox reference](docs/modules/system_and_apps.md) covers validity bits, stopping and export.
+
+Build with `-DH7_ENABLE_CLI=OFF` to omit the debug console. [SysID](User_File/System/Control/sys_identification.h), telemetry and blackbox capture remain available to application code. Hold the onboard key at boot to export logs without the console.
+
+### 4. Configure periodic callbacks
+
+Edit `TIM_1ms_Callback_Table` in [TIM_1ms_Task.cpp](User_File/Task/TIM_1ms_Task.cpp). The eight board callbacks and your application callbacks share this table. After defining your function, add `{5, User_5ms_Callback},` to run it every 5 ms. A period of zero disables the row. Check the driver's timing assumptions before changing board service intervals.
 
 ## Developer Documentation
 
@@ -92,7 +101,7 @@ The [CAT_BSP documentation hub](docs/index.md) covers build and porting instruct
 graph TD
     App[Application / Task] --> Device[Motors and onboard devices]
     App --> Algo[Middleware / Algorithm]
-    App --> Sys[System: Init / Health / Storage / CLI]
+    App --> Sys[System: Control / Health / Storage / Transport / CLI]
     Device --> BSP[BSP bus drivers]
     Sys --> BSP
     BSP --> HAL[STM32 HAL / CMSIS]
@@ -112,6 +121,7 @@ User_File/
 ├── System/
 │   ├── Callback/           Shared HAL weak callback dispatch for TIM, EXTI, SPI, and OSPI
 │   ├── CLI/                embedded-cli (CDC1 / RTT 0)
+│   ├── Control/            1 kHz control cycle and SysID service
 │   ├── Critical/           Shared critical-section primitives in sys_critical.h
 │   ├── Fault/              CmBacktrace fault capture and retained RAM_D3 records
 │   ├── Health/             20 Hz system health monitoring and safety queries in SYS_Health
@@ -119,6 +129,7 @@ User_File/
 │   ├── Init/               Peripheral and device initialization and error flags
 │   ├── Profile/            DWT execution time and budget overruns
 │   ├── Storage/            FlashDB, parameters, blackbox, and read-only Virtual FAT16
+│   ├── Transport/          USB startup and telemetry
 │   └── Timestamp/          1 MHz hardware timebase for microsecond timestamps
 ├── Task/                   CMSIS-RTOS V2 tasks for 1 kHz control, CAN TX, IMU, storage, etc.
 └── Application/            SpinMode and PowerControl

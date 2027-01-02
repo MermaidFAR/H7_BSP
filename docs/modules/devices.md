@@ -43,7 +43,7 @@
 
 `Class_W25Q64JV` 绑定 OSPI2。`Enum_W25Q64JV_Command` 将读、写、擦除及状态寄存器访问的操作码集中定义。默认初始化为 `W25Q64JV_Mode_Normal`，以阻塞方式最多五次确认三字节 JEDEC ID，再允许读写。源码还提供内存映射模式，当前启动采用普通模式。[器件声明](../../User_File/Device/Onboard/W25Q64JV/bsp_w25q64jv.h) · [初始化](../../User_File/Device/Onboard/W25Q64JV/bsp_w25q64jv.cpp) · [寄存器命令](../../User_File/Device/Onboard/W25Q64JV/bsp_w25q64jv_register.h)
 
-`inline bool Read_Data(void *Dest, uint32_t Address, uint32_t Length);` 按 OSPI 缓冲容量分段读取。`inline bool Write_Data(const void *Src, uint32_t Address, uint32_t Length);` 按 256 字节页边界拆分并逐页写使能。应用负责事先安排扇区擦除。只能在允许阻塞的任务里调用。写到中途返回失败时，先前的页可能已落盘。1 ms 后台服务负责自动轮询超时。整机存储业务由 `Storage_Task` 统一承载，负责挂载 FlashDB、管理参数表、归档崩溃记录、刷写 500 Hz 黑匣子以及响应停机 MSC 导出。[后台分发表](../../User_File/Task/TIM_1ms_Task.cpp) · [存储任务](../../User_File/Task/Storage_Task.cpp) · [存储与导出说明](system_and_apps.md)
+`inline bool Read_Data(void *Dest, uint32_t Address, uint32_t Length);` 按 OSPI 缓冲容量分段读取。`inline bool Write_Data(const void *Src, uint32_t Address, uint32_t Length);` 按 256 字节页边界拆分并逐页写使能。应用负责事先安排扇区擦除。只能在允许阻塞的任务里调用。写到中途返回失败时，先前的页可能已落盘。1 ms 后台服务负责自动轮询超时。整机存储业务由 `Storage_Task` 统一承载，负责挂载 FlashDB、管理参数表、归档崩溃记录、刷写 500 Hz 黑匣子以及响应停机 MSC 导出。[周期回调表](../../User_File/Task/TIM_1ms_Task.cpp) · [存储任务](../../User_File/Task/Storage_Task.cpp) · [存储与导出说明](system_and_apps.md)
 
 `bool Erase_Sector(uint32_t Address);` 在普通模式下阻塞擦除一个 4 KiB 扇区。地址须小于 `W25Q64JV_FLASH_SIZE` 且按 4096 字节对齐。任务独占写使能（最多等待 500 ms）和擦除（最多等待 800 ms）两个阶段。返回 `false` 时擦除可能仍在进行，后台恢复完成前设备保持忙。重建失败后 `Is_Initialized()` 和 `Is_Ready()` 均返回 `false`。
 
@@ -61,7 +61,7 @@
 
 ## Buzzer · 告警响度与健康许可分别控制
 
-`void Set_Sound(float frequency, float loudness);` 通过 TIM12 的 `TIM_CHANNEL_2` 更新 PWM。驱动检查输入并把响度限制在 0 至 1。状态任务进入离线状态时发短音，故障状态则周期提醒。调试时使用 `Sys_Health_Set_Buzzer_Mute` 静音，灯效与健康判定仍照常运行。[蜂鸣器接口](../../User_File/Device/Onboard/Buzzer/bsp_buzzer.h) · [PWM 实现](../../User_File/Device/Onboard/Buzzer/bsp_buzzer.cpp) · [健康提示](../../User_File/Task/Status_Task.cpp)
+`void Set_Sound(float frequency, float loudness);` 通过 TIM12 的 `TIM_CHANNEL_2` 更新 PWM。驱动检查输入并把响度限制在 0 至 1。状态任务进入离线状态时发短音，故障状态则周期提醒。调试时使用 `Sys_Health_Set_Buzzer_Mute` 静音，灯效与健康判定仍照常运行。[蜂鸣器接口](../../User_File/Device/Onboard/Buzzer/bsp_buzzer.h) · [PWM 实现](../../User_File/Device/Onboard/Buzzer/bsp_buzzer.cpp) · [健康提示](../../User_File/System/Health/sys_status.cpp)
 
 ## Key · 将电平采样与按键边沿分开
 
@@ -77,7 +77,7 @@
 
 ## EricTool · 先绑定通道，再选择上行和下行协议
 
-`Class_EricTool_USB` 与 `Class_EricTool_UART` 的 `void Set_Data(const volatile float *const *Channels, uint8_t Count);` 复制通道指针，最多 24 个。通道指向的 float 需在每次发送时仍然有效。JustFloat 上行按通道顺序打包，默认四字节尾标为 `0x7f800000`。当前 `Transport_Task` 在 USB 上绑定 yaw、pitch、roll 三个弧度值，每个 RTOS 节拍尝试发送，样本内容跟随 BMI088 的发布节拍。[EricTool 接口](../../User_File/Device/Peripheral/EricTool/erictool.h) · [传输任务](../../User_File/Task/Transport_Task.cpp)
+`Class_EricTool_USB` 与 `Class_EricTool_UART` 的 `void Set_Data(const volatile float *const *Channels, uint8_t Count);` 复制通道指针，最多 24 个。通道指向的 float 需在每次发送时仍然有效。JustFloat 上行按通道顺序打包，默认四字节尾标为 `0x7f800000`。当前 `Transport_Task` 在 USB 上绑定 yaw、pitch、roll 三个弧度值，每个 RTOS 节拍尝试发送，样本内容跟随 BMI088 的发布节拍。[EricTool 接口](../../User_File/Device/Peripheral/EricTool/erictool.h) · [遥测配置](../../User_File/System/Transport/sys_transport.cpp)
 
 下行解析器接受 `variable:value#`，解析后读取 `Get_Variable_Index` 和 `Get_Variable_Value`。变量名未匹配或格式错误时索引为 -1。CherryUSB 的 CDC0 已绑定分帧回调，应用通过 `EricTool_USB.Init` 提供长期有效的名字典。调用 `EricTool_USB.Set_Transport(ERICTOOL_USB_TRANSPORT_WINUSB)` 可将上行切至 [WinUSB](bsp.md)，下行字典仍走 CDC0。ST 和 UART 后端由应用转交 `USB_RxCallback` 或 `UART_RxCpltCallback`。默认启动使用空字典，传输任务仅绑定上行通道。实现没有把收到的数字自动写进控制参数。[打包和下行解析](../../User_File/Device/Peripheral/EricTool/erictool.cpp)
 

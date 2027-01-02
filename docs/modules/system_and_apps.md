@@ -21,11 +21,19 @@
 
 `StatusTask` 是 `Sys_Health_Init()` 和 `Sys_Health_Update()` 的调用者。它按 `SYS_HEALTH_PERIOD_MS` 的 50 ms 周期采集初始化错误、IMU、供电、Flash 和所有已注册设备，随后发布 `Struct_Sys_Health`。快照保留采样时间、状态和原因。例如，IMU 同时看样本时间与诊断发布时间，取较早者计算龄期；一批新的 SPI 恢复或丢样计数通过相邻两次采集的差异触发告警。供电必须有有效的新采样，低于默认 `SYS_HEALTH_MIN_POWER_V` 的 `18.0f` 会进入故障状态。[健康接口与阈值](../../User_File/System/Health/sys_health.h) · [采集与发布](../../User_File/System/Health/sys_health.cpp)
 
-**任务读取。** 调用 `bool Sys_Health_GetSnapshot(Struct_Sys_Health *snapshot);` 并检查返回值。函数在短临界区内复制，再检查 ABI 版本、结构大小、首尾序号及奇偶性。控制任务只需要运动许可时，直接调用 `bool Sys_Health_Is_Safe(void);`。发布端仅在电源为 `HEALTH_OK` 且总体为 `HEALTH_OK` 或 `HEALTH_WARN` 时置位 `Safe_To_Run`。读取端还会核对时间戳方向与 `SYS_HEALTH_STALE_TIMEOUT_US`，当前为六个健康周期，即 300 ms。调试器停住健康任务后，旧许可也会过期。
+**任务读取。** 调用 `bool Sys_Health_GetSnapshot(Struct_Sys_Health *snapshot);` 并检查返回值。函数在短临界区内复制，再检查 ABI 版本、结构大小、首尾序号及奇偶性。`Sys_Health_Is_Safe()` 只查询健康许可。控制分支用 `SYS_Control.Is_Safe()` 读取包含导出联锁的本拍许可。发布端仅在电源为 `HEALTH_OK` 且总体为 `HEALTH_OK` 或 `HEALTH_WARN` 时置位 `Safe_To_Run`。读取端还会核对时间戳方向与 `SYS_HEALTH_STALE_TIMEOUT_US`，当前为六个健康周期，即 300 ms。调试器停住健康任务后，旧许可也会过期。
 
 **外部调试器读取。** `SYS_HEALTH_ABI_VERSION` 当前为 6。先读 `Sequence`；若为奇数，说明写者正准备或正在复制。首值为偶数时读取结构，核对 `ABI_Version`、`ABI_Size` 和 `Sequence_End`，最后重读 `Sequence`。三个序号必须相等且为偶数，整份快照才属于同一次发布。写者先发布奇数，复制数据后先将尾序号置为偶数，最后提交首序号。在多次探针读取之间跨过更新周期时，应丢弃整个样本重读，否则设备计数和单设备状态可能来自不同批次。
 
 **通用设备探针。** 注册入口统一为 `bool Sys_Health_Register_Device(Sys_Health_Device_Probe_t probe, void *context);`，电机、遥控器、视觉上位机、传感器与电源外设共用同一套接口。默认 `SYS_HEALTH_MAX_DEVICES` 为 48。返回失败的情形包括空回调、同一回调和上下文重复、注册槽已满。DJI、DM、QD4310 的初始化函数已经注册探针（类别 `HEALTH_DEVICE_MOTOR`）；后续 CAN 回调注册失败时会撤回探针。自有驱动与外设可沿用同一契约。实例与 `Name` 字符串必须在采集期间保持有效。探针在健康任务中填充 `Struct_Sys_Health_Device_Sample`，报告名称、类别、可选总线句柄、设备 ID、最新反馈时刻、超时阈值、自报故障以及 `Optional` 标志（默认 `false` 为安全关键设备；显式置 `true` 时，离线或故障仅使整车降级至 `HEALTH_WARN` 而不阻断 `Safe_To_Run`）。返回 false 时该实例本周期跳过；真正登记的设备若一直没有首帧，应保留有效探针并以 `Feedback_Received` 表达等待，才能在启动窗口结束后报告离线。[三类电机的接入说明](devices.md)
+
+### 1 kHz 控制周期与系统辨识
+
+[控制任务](../../User_File/Task/Control_Task.cpp) 只放初始化、控制和停机动作。每轮先执行一次 [`SYS_Control.Begin()`](../../User_File/System/Control/sys_control.cpp)，等待 TIM4，记录微秒时间戳，更新运动许可并推进辨识。可用 `SYS_Control.Get_Now_us()` 读取本拍时间。正常和停机分支都应走到 `SYS_Control.End()`，中间的 `continue` 会跳过本拍采样和耗时统计。
+
+[安全服务](../../User_File/System/Health/sys_safety.cpp) 综合健康许可与导出请求，统一更新 CAN 运动门控。进入导出时立即关门，导出结束后等下一控制拍重新检查健康。关门会作废待发运动帧，设备失能、零力矩指令和控制器复位仍由应用按协议执行。
+
+包含 [`sys_identification.h`](../../User_File/System/Control/sys_identification.h) 后，应用可以独立调用 `SYS_SysID.Start_PRBS(1.0f, 2, 5.0f)` 或 `SYS_SysID.Start_Chirp(1.0f, 2.0f, 80.0f, 5.0f, true)`。只在启动事件发生时调用一次，检查返回值。控制任务在下一拍接受配置，首拍时间为零。通过 `SYS_SysID.Get_Status()` 一次读取模式、已运行秒数、输出和运行标志，或用 `Get_Out()` 读参考值。调用 `SYS_SysID.Stop()` 可结束激励。控制任务独占步进，CLI 与应用共用启停接口，框架只记录激励参考值。
 
 ### Profile 记录任务执行时间
 
@@ -45,13 +53,49 @@
 
 [Blackbox](../../User_File/System/Storage/sys_blackbox.h) 用 512 帧环形缓冲连接控制任务和存储任务。每帧 64 字节，通道 0 为母线电压。SysID 运行时置 `SYS_BLACKBOX_SYSID_ACTIVE`，通道 1 记录激励参考值。默认控制模板不把激励发送给电机。激励按 1 kHz 步进，黑匣子按 500 Hz 采样，首拍对齐激励。仅靠日志分析时应将扫频上限设在 250 Hz 以下并留出裕量，避免混叠。
 
+#### 自定义记录通道
+
+通道 2～10 由应用命名。下面的示例让采样端持续读取偏航角，其他模块按需发布电流。设备驱动也可通过 C 接口 `Sys_Blackbox_Set_Value(BB_CURRENT_A, current_a)` 发布数值。
+
+```cpp
+#include "sys_blackbox.h"
+
+enum { BB_YAW_RAD = 2, BB_CURRENT_A = 3 };
+static volatile float yaw_rad;
+
+bool Init_Log()
+{
+    return SYS_Blackbox.Register(BB_YAW_RAD, &yaw_rad);
+}
+
+bool Publish_Log(float yaw, float current_a)
+{
+    yaw_rad = yaw;
+    return SYS_Blackbox.Set_Value(BB_CURRENT_A, current_a);
+}
+```
+
+| 接口 | 数据保留时间与冲突处理 |
+| --- | --- |
+| `Register(ch, &value)` | 初始化时绑定一次，每次采样读取当前值。源要自然对齐且持续有效，跨任务更新用单次标量写。已有绑定或待采值时返回 false。 |
+| `Unregister(ch)` | 解除绑定后再回收变量。通道未绑定时返回 false。 |
+| `Set_Value(ch, value)` | 临时值保留到下一次采样，多次写入取最新值。下一帧没有续写就清除有效位。越界、已绑定、停录、冻结或导出时返回 false。 |
+
+只有[控制周期末尾的采样端](../../User_File/System/Storage/sys_blackbox_capture.cpp)向环形队列提交整帧。发布成功表示进入通道缓存。多个任务分别更新的变量可能来自不同时间，需同步的量请在同一个控制周期内从同一份反馈快照提取。非有限值在记录时清除对应通道有效位。CSV 中用 `channel_mask` 的第 n 位判断 `chN` 是否有效，`flags` 的第 0 位表示本拍许可，第 1 位表示辨识激励有效。应用可在停机分支之后继续发布诊断值。
+
+#### 保留故障现场
+
+1. 在 CDC1 或 RTT0 输入 `blackbox status`，确认 `enabled=1`、`frozen=0`，观察 `pushed` 持续增加和 `dropped` 是否增长。
+2. 复现后执行 `blackbox off`，等 `flushed` 追上 `pushed` 再导出。`blackbox freeze` 会同时暂停新采样与后台写入，断电会丢失 RAM 中尚未落盘的帧。
+3. 导出 `LOG_RAW.BIN` 后执行 `python3 tools/parse_blackbox.py LOG_RAW.BIN -o flight.csv`。主机弹出卷并执行 `msc off` 后，可用 `blackbox on` 恢复记录。若有崩溃冻结，先备份并排查，再执行 `blackbox unfreeze`。
+
 ### VirtualFAT 停机导出
 
 CherryUSB 默认启用。按住 Key 上电，或在运动许可关闭后执行 `msc on`。导出期间控制任务关断运动许可并暂停采样，StorageTask 持有读锁。[只读 FAT16 卷](../../User_File/System/Storage/sys_virtual_fat.cpp) 提供 `HEALTH.TXT`、`PARAMS.TXT`、`CRASH.TXT` 与 `LOG_RAW.BIN`。复制后在主机弹出卷，再执行 `msc off`。用 [parse_blackbox.py](../../tools/parse_blackbox.py) 解析原始日志。
 
 ### CLI 命令速查
 
-[embedded-cli 接入](../../User_File/System/CLI/sys_cli.cpp) 的缓冲位于 `.ram_d1_data`。CDC1 和 RTT 通道 0 分别组行，回车或换行提交，最多 126 个可打印 ASCII 字符。超长行整行丢弃。`help` 列出命令，`help sysid` 显示参数。ST CDC 兼容模式下通过 RTT 操作，MSC 和 WinUSB 不可用。
+[embedded-cli 接入](../../User_File/System/CLI/sys_cli.cpp) 的缓冲位于 `.ram_d1_data`。CDC1 和 RTT 通道 0 分别组行，回车或换行提交，最多 126 个可打印 ASCII 字符。超长行整行丢弃。`help` 列出命令，`help sysid` 显示参数。ST CDC 兼容模式下通过 RTT 操作，MSC 和 WinUSB 不可用。构建参数 `-DH7_ENABLE_CLI=OFF` 同时移除 CLI 源码与 embedded-cli 库，保留 USB 设备配置、EricTool 遥测和业务层的辨识接口。
 
 | 命令 | 参数或用途 |
 | --- | --- |
@@ -103,17 +147,34 @@ EXTI 和定时器分发先检查 `init_finished`。TIM4 的控制唤醒还检查
 
 ## 八个线程如何交接工作
 
+`Status_Task` 每 50 ms 汇总健康快照并更新声光提示。`Control_Task` 每毫秒检查许可，通常每两拍把黑匣子帧写入 RAM。`Storage_Task` 从 RAM 取帧并批量写入 Flash，还负责参数和故障归档。CLI 由 `Transport_Task` 解析，保存参数等慢操作通过请求交给存储任务。
+
 下表按实际强实现列出等待点。栈字节数与 CMSIS 优先级见[内存与调度](../architecture/memory_dma_rtos.md)，创建顺序见[系统总览](../architecture/overview.md)。
 
 | 线程与实现 | 何时运行 | 当前已完成的工作与接入位置 |
 | --- | --- | --- |
 | [BMI088Task](../../User_File/Task/BMI088_Task.cpp) | 无限等待掩码 `0x0003` 中任一线程标志。 | 续传位触发 SPI 服务，有待处理样本时循环解算直到队列为空，再发布健康诊断和姿态遥测。 |
-| [ControlTask](../../User_File/Task/Control_Task.cpp) | TIM4 按 1 kHz 设置 `0x0001`，任务阻塞等标志。 | 已实现运动许可检查、CAN 门控和旧指令清理。业务控制和针对具体驱动的失能动作留给应用。 |
+| [ControlTask](../../User_File/Task/Control_Task.cpp) | TIM4 按 1 kHz 设置 `0x0001`，任务阻塞等标志。 | [`SYS_Control`](../../User_File/System/Control/sys_control.h) 管理本拍许可、采样和计时。业务控制和针对具体驱动的失能动作留给应用。 |
 | [CanTxTask](../../User_File/Task/Can_Tx_Task.cpp) | 提交事件唤醒；一个内核节拍超时后也会重试。 | 处理总线恢复，分别发送异步与周期帧。设备 API 返回请求入队状态，执行结果以反馈帧为准。 |
-| [TransportTask](../../User_File/Task/Transport_Task.cpp) | 各次发送尝试之间用 `osDelay(1)` 让出一个节拍。 | 启动所选 USB 后端并绑定 BMI088 的 yaw、pitch、roll。处理 CDC1 与 RTT 命令，按分频值发送遥测。 |
-| [TIM_1ms_Task](../../User_File/Task/TIM_1ms_Task.cpp) | 按绝对节拍调用 `osDelayUntil`。 | 按固定表分发 1、10、50、128 ms 回调，分别覆盖 Flash 超时、按键、IMU 及 UART 服务、ADC、灯效和温控。 |
-| [StatusTask](../../User_File/Task/Status_Task.cpp) | 换算 50 ms 截止时间并调用 `osDelayUntil`；晚点会重新安排下一次期限。 | 更新健康快照，依据状态改变灯效和蜂鸣器。静音只作用于声音。 |
+| [TransportTask](../../User_File/Task/Transport_Task.cpp) | 各次发送尝试之间用 `osDelay(1)` 让出一个节拍。 | [`SYS_Transport`](../../User_File/System/Transport/sys_transport.cpp) 启动所选 USB 后端并绑定 BMI088 的 yaw、pitch、roll。处理 CDC1 与 RTT 命令，按分频值发送遥测。 |
+| [TIM_1ms_Task](../../User_File/Task/TIM_1ms_Task.cpp) | 按绝对节拍调用 `osDelayUntil`。 | 板载与应用回调共用任务文件顶部的 `TIM_1ms_Callback_Table`，可直接调整每项周期和顺序。 |
+| [StatusTask](../../User_File/Task/Status_Task.cpp) | 换算 50 ms 截止时间并调用 `osDelayUntil`；晚点会重新安排下一次期限。 | [`SYS_Status`](../../User_File/System/Health/sys_status.cpp) 更新健康快照和声光提示。静音只作用于声音。 |
 | [InsTask](../../User_File/Task/Ins_Task.cpp) | 无限等待应用线程标志 `0x0001`。 | 当前只留有惯导扩展入口，调度器中的姿态解算由 BMI088Task 承担。 |
-| [StorageTask](../../User_File/Task/Storage_Task.cpp) | 正常空闲时休眠 5 个节拍，导出期间每轮休眠 1 个节拍。 | 初始化存储，处理参数请求和黑匣子刷写。复合模式下还负责 MSC 轮询和整个导出会话的读锁。 |
+| [StorageTask](../../User_File/Task/Storage_Task.cpp) | 正常空闲时休眠 5 个节拍，导出期间每轮休眠 1 个节拍。 | [存储服务](../../User_File/System/Storage/sys_storage_service.cpp) 处理挂载、参数请求和黑匣子刷写。复合模式下还负责 MSC 轮询和整个导出会话的读锁。 |
+
+### 自定义毫秒回调
+
+直接编辑 [TIM_1ms_Task.cpp](../../User_File/Task/TIM_1ms_Task.cpp) 中的 `TIM_1ms_Callback_Table`。每一行包含周期（毫秒）和无参数、无返回值的回调。先声明或定义函数，再把 `{5, User_5ms_Callback},` 加入表中。默认从第 0 拍开始执行，同拍按表序调用。周期为 0 或回调为空时跳过对应行，表中其他行照常执行。
+
+| 默认周期 | 板载维护 |
+| --- | --- |
+| 1 ms | W25Q64JV 自动轮询超时、按键边沿处理、BMI088 传输维护、UART 接收恢复 |
+| 10 ms | WS2812 刷新、ADC 采样 |
+| 50 ms | 按键电平采样 |
+| 128 ms | BMI088 温度读取与加热 PID |
+
+整个表在低优先级任务中执行。回调应短且不阻塞。若调整温控周期，同步检查[加热 PID 的 0.128 秒步长](../../User_File/Device/Onboard/BMI088/Accel/bsp_bmi088_accel.cpp)。停用 ADC 会影响电源状态更新。TIM4 唤醒的主控制任务有独立的 1 kHz 节拍。
+
+[绝对周期等待](../../User_File/System/Timestamp/sys_period.h) 由毫秒任务和状态任务复用。需要周期融合时，惯导任务也可用 `Class_Sys_Period` 在初始化时设置间隔，每次循环调用 `Wait()`。
 
 在控制任务里，仅凭存留的 CAN 周期槽或上一次健康快照继续运行，会让设备在状态变化后收到过期目标。应用应先检查本周期许可，再发布新目标；失去许可时关闭运动门控、清理待发指令，并采用驱动可实际提交的安全动作。台架接入示例见[构建与移植指南](../guides/getting_started_and_porting.md)。

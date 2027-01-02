@@ -14,7 +14,7 @@ CAT_BSP（仓库名 `H7_BSP`）围绕板级外设、设备驱动、控制/估计
 - **STM32H7 内存域与 DMA 划分**：通过自有链接脚本与 MPU 配置划出 `RAM_DMA`（64 KiB 不可缓存区），DMA1/DMA2 收发缓冲统一放入 `.dma_buffer`，规避 D-Cache 一致性与 DTCM 不可达问题。
 - **低抖动三路 CAN 通信**：三总线独立异步命令队列（消除跨总线队头阻塞）、周期最新值覆盖槽、同一 `(FDCAN, ID)` 一对多回调分发（兼容多台达妙电机共享 `master_id`），以及事件驱动 + 1 ms 超时兜底的 `Can_Tx_Task`。
 - **NVIC 抢占优先级分层**：基准定时、IMU SPI/DMA/EXTI、FDCAN、辅助定时、UART DMA、OSPI/MDMA 与 USB 分层配置，并与 `H7_BSP.ioc` 同步。
-- **整车健康监控与实时观测**：20 Hz `SYS_Health` 汇总初始化错误、IMU、Flash、电源电压及通过 `Sys_Health_Register_Device()` 注册的通用设备（内置 DJI / DM / QD4310 电机驱动在 `Init()` 时自动接入，遥控器/视觉/传感器等外设共用同一注册口）。控制层通过 `Sys_Health_Is_Safe()` 判定安全状态，WS2812 与蜂鸣器给出声光提示，Ozone / GDB 可通过 Seqlock 读取一致快照。
+- **整车健康监控与实时观测**：20 Hz `SYS_Health` 汇总初始化错误、IMU、Flash、电源电压及通过 `Sys_Health_Register_Device()` 注册的通用设备（内置 DJI / DM / QD4310 电机驱动在 `Init()` 时自动接入，遥控器/视觉/传感器等外设共用同一注册口）。控制层通过 `SYS_Control.Is_Safe()` 读取本拍整车健康与导出联锁的综合许可，WS2812 与蜂鸣器给出声光提示，Ozone / GDB 可通过 Seqlock 读取一致快照。
 - **C with Classes 风格**：C++ 构建关闭异常与 RTTI，控制和驱动热路径使用定长数据结构。启动时 FreeRTOS 从 `heap_5` 分配任务与消息队列。
 
 ## 快速开始
@@ -49,37 +49,47 @@ cmake --build --preset Release --parallel
 
 ### 3. 最小接入示例
 
-[Control\_Task.cpp](User_File/Task/Control_Task.cpp) 由 `TIM4` 以 1 kHz 节拍唤醒，RTOS 按 `H7_BSP.ioc` 配置以 `osPriorityHigh1` 创建 `ControlTask`。面向用户的 6 个任务均采用“上简下详”结构（框架保底逻辑收在文件下半部分辅助函数中），`Control_Task` 顶部直接聚焦业务接入：
+[Control_Task.cpp](User_File/Task/Control_Task.cpp) 由 TIM4 每毫秒唤醒一次。[控制服务](User_File/System/Control/sys_control.cpp) 在 `Begin()` 中更新运动许可，在 `End()` 中采样并统计耗时。两条分支都应走到 `End()`。下面的示例在正常和停机期间都记录偏航角。
 
 ```cpp
+#include "bsp_bmi088.h"
+#include "sys_blackbox.h"
+#include "sys_control.h"
+#include "user_task.h"
+
+enum { BB_YAW_RAD = 2 };
+
 extern "C" void Control_Task(void *argument)
 {
     (void) argument;
-
-    // [1] 在此处完成业务模块与电机 Init()
+    // 初始化电机和控制器。
 
     for (;;)
     {
-        Struct_Control_Step step = Control_Begin_Step_1kHz();
-
-        if (step.Safe)
+        SYS_Control.Begin();
+        const Class_Matrix_f32<3, 1> euler = BSP_BMI088.Get_Euler_Angle();
+        if (SYS_Control.Is_Safe())
         {
-            // [2] 正常 1 kHz 控制分支（CAN 运动门控已开启）
-            const Class_Matrix_f32<3, 1> euler = BSP_BMI088.Get_Euler_Angle();
-            const float yaw_rad = euler[0][0];
-            // 计算控制量并更新电机目标 -> CAN_Tx_Perform() 自动唤醒 Can_Tx_Task 发送
+            // 计算控制量并更新电机目标。
         }
         else
         {
-            // [3] 不安全/停机分支（框架已关断 CAN 运动门控并清空待发槽）
-            // 在此复位积分项，并发送应用专用的失能或零力矩指令
+            // 复位积分，并按电机协议发送失能或零力矩指令。
         }
 
-        // [4] 可选黑匣子追加：Control_Set_Blackbox_Value(&step, 2, yaw_rad);
-        Control_End_Step_1kHz(&step);
+        SYS_Blackbox.Set_Value(BB_YAW_RAD, euler[0][0]);
+        SYS_Control.End();
     }
 }
 ```
+
+自定义通道为 2～10。按需发布用 `SYS_Blackbox.Set_Value(channel, value)`。对长期有效的静态浮点变量，可在初始化时调用一次 `SYS_Blackbox.Register(channel, &value)` 持续采样。同一通道选一种方式即可。有效位、停录和导出步骤见[黑匣子使用说明](docs/modules/system_and_apps.md)。
+
+构建时传入 `-DH7_ENABLE_CLI=OFF` 可移除调试命令行。[系统辨识](User_File/System/Control/sys_identification.h)、遥测和黑匣子仍可由应用使用，按住板载 Key 上电可导出日志。
+
+### 4. 自定义周期回调
+
+打开 [TIM_1ms_Task.cpp](User_File/Task/TIM_1ms_Task.cpp) 中的 `TIM_1ms_Callback_Table`。8 个板载回调和应用回调共用一张表，定义好函数后加入 `{5, User_5ms_Callback},` 即可每 5 ms 执行一次。周期设为 0 可停用一行。调整板载周期前检查相应驱动时序，详见[周期回调说明](docs/modules/system_and_apps.md)。
 
 ## 开发文档
 
@@ -91,7 +101,7 @@ extern "C" void Control_Task(void *argument)
 graph TD
     App[Application / Task] --> Device["Device: 电机与板载器件"]
     App --> Algo[Middleware / Algorithm]
-    App --> Sys["System: Init / Health / Storage / CLI"]
+    App --> Sys["System: Control / Health / Storage / Transport / CLI"]
     Device --> BSP["BSP: CAN / UART / SPI / USB / OSPI / ADC"]
     Sys --> BSP
     BSP --> HAL[STM32 HAL / CMSIS]
@@ -111,6 +121,7 @@ User_File/
 ├── System/
 │   ├── Callback/           HAL 弱回调统一路由（TIM / EXTI / SPI / OSPI）
 │   ├── CLI/                embedded-cli（CDC1 / RTT 0）
+│   ├── Control/            1 kHz 控制周期与系统辨识服务
 │   ├── Critical/           统一临界区原语（sys_critical.h）
 │   ├── Fault/              CmBacktrace 异常回溯与 RAM_D3 崩溃记录
 │   ├── Health/             20 Hz 整车健康监控与安全判定（SYS_Health）
@@ -118,6 +129,7 @@ User_File/
 │   ├── Init/               外设与器件统一初始化及错误掩码
 │   ├── Profile/            DWT 执行时间统计与超时计数
 │   ├── Storage/            FlashDB、参数表、黑匣子与只读 Virtual FAT16
+│   ├── Transport/          USB 启动与遥测分频
 │   └── Timestamp/          1 MHz 硬件微秒时间戳基准
 ├── Task/                   CMSIS-RTOS V2 任务入口（1 kHz 控制、CAN 发送、IMU 解算、存储等）
 └── Application/            应用级控制策略（SpinMode、PowerControl）

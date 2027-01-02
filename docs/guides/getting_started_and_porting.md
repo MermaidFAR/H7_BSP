@@ -39,7 +39,7 @@ cmake --build --preset Release --parallel
 
 先确认台架对应的 FDCAN 句柄和设备 ID，给注册的实例分配覆盖运行期的存储。以 QD4310 为例，`QD4310_Init` 先调用 `Sys_Health_Register_Device` 绑定驱动的健康探针，再用 `BSP_CAN_RegisterCallback` 将反馈 ID 和上下文绑定到接收分发。后一步失败时驱动会撤销前一步。调用者应检查返回值。自有驱动或非电机外设（遥控器、视觉、传感器等）复用同一份通用注册契约，探针在 StatusTask 上下文里复制反馈时间、故障状态等数据；复制应有界，不能在探针里等待总线帧。[QD4310 注册与发送](../../User_File/Device/Peripheral/Motor/QDrive/qd4310.c) · [健康探针接口](../../User_File/System/Health/sys_health.h)
 
-下面是一个可替换现有 `Control_Task` 定义的独立台架示例。句柄选 `hfdcan1`，ID 选 0，接线时须改成台架的实际值。健康分支只提交零安培，用来核对反馈与故障路径；这里没有自动使能动作。应用接入非零控制量时，保持同样的许可判断，并在装机后另行确认使能条件、反馈新鲜度与执行器动作。
+日常业务使用 [1 kHz 控制模板](../../User_File/Task/Control_Task.cpp)。下面的独立台架示例为验证两节拍超时，自行等待标志并处理 CAN 门控，跳过常规模板的辨识、日志采样和计时。句柄选 `hfdcan1`，ID 选 0，接线时须改成台架的实际值。健康分支只提交零安培，用来核对反馈与故障路径；这里没有自动使能动作。应用接入非零控制量时，保持同样的许可判断，并在装机后另行确认使能条件、反馈新鲜度与执行器动作。
 
 ```cpp
 #include "bsp_can.h"
@@ -47,7 +47,7 @@ cmake --build --preset Release --parallel
 #include "fdcan.h"
 #include "qd4310.h"
 #include "sys_critical.h"
-#include "sys_health.h"
+#include "sys_safety.h"
 #include "sys_timestamp.h"
 
 static QD4310_t bench_motor;
@@ -63,7 +63,7 @@ extern "C" void Control_Task(void *argument)
     for (;;)
     {
         const uint32_t flags = osThreadFlagsWait(0x0001, osFlagsWaitAny, 2);
-        if (registered && (flags & osFlagsError) == 0 && Sys_Health_Is_Safe())
+        if (registered && (flags & osFlagsError) == 0 && Sys_Safety_Is_Safe())
         {
             BSP_CAN_SetMotionAllowed(true);
             if (QD4310_SetCurrent(&bench_motor, 0.0f))
