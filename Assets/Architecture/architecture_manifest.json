@@ -1,5 +1,5 @@
 {
-  "commit": "6f63c3ef590b",
+  "commit": "1bf8c81d7dfe",
   "modules": [
     {
       "id": "Application/PowerControl",
@@ -406,14 +406,16 @@
         "User_File/Device/Onboard/BMI088/Gyro/bsp_bmi088_gyro_register.cpp",
         "User_File/Device/Onboard/BMI088/Gyro/bsp_bmi088_gyro_register.h",
         "User_File/Device/Onboard/BMI088/bsp_bmi088.cpp",
-        "User_File/Device/Onboard/BMI088/bsp_bmi088.h"
+        "User_File/Device/Onboard/BMI088/bsp_bmi088.h",
+        "User_File/Device/Onboard/BMI088/bsp_bmi088_snapshot.h"
       ],
       "headers": [
         "User_File/Device/Onboard/BMI088/Accel/bsp_bmi088_accel.h",
         "User_File/Device/Onboard/BMI088/Accel/bsp_bmi088_accel_register.h",
         "User_File/Device/Onboard/BMI088/Gyro/bsp_bmi088_gyro.h",
         "User_File/Device/Onboard/BMI088/Gyro/bsp_bmi088_gyro_register.h",
-        "User_File/Device/Onboard/BMI088/bsp_bmi088.h"
+        "User_File/Device/Onboard/BMI088/bsp_bmi088.h",
+        "User_File/Device/Onboard/BMI088/bsp_bmi088_snapshot.h"
       ],
       "form": "Compiled",
       "category": "",
@@ -553,6 +555,12 @@
             "void TIM_128ms_Calculate_PeriodElapsedCallback();",
             "void TIM_1ms_Service_PeriodElapsedCallback();"
           ]
+        },
+        "User_File/Device/Onboard/BMI088/bsp_bmi088_snapshot.h": {
+          "symbols": [],
+          "signatures": [
+            "template <typename T> inline T BMI088_Copy_Components(const T &source)"
+          ]
         }
       },
       "symbols": [
@@ -640,6 +648,7 @@
         "inline uint8_t Get_SPI_Recovery_Last_Reason() const;",
         "inline void Reset_Transfer_State();",
         "inline void Set_Heater_Enable(bool heater_enable);",
+        "template <typename T> inline T BMI088_Copy_Components(const T &source)",
         "uint32_t Get_Accel_Invalid_Counter() const;",
         "uint32_t Get_Outlier_Counter() const;",
         "uint32_t Get_Temperature_Age_Us() const;",
@@ -1719,11 +1728,14 @@
       "header_api": {
         "User_File/Middleware/Algorithm/Filter/IIR/alg_filter_iir.h": {
           "symbols": [
+            "Class_Filter_IIR_Biquad",
             "Class_Filter_IIR_First_Order",
             "Class_Filter_IIR_Second_Order_Low_Pass",
             "Class_Filter_IIR_Second_Order_Notch"
           ],
           "signatures": [
+            "bool Get_Initialized_Flag() const",
+            "float Get_Out() const",
             "inline bool Get_Initialized_Flag() const;",
             "inline float Get_Alpha() const;",
             "inline float Get_Out() const;",
@@ -1732,16 +1744,21 @@
             "void Init(float center_frequency, float sampling_frequency, float quality_factor);",
             "void Init(float cutoff_frequency, float sampling_frequency);",
             "void Init(float cutoff_frequency, float sampling_frequency, float quality_factor);",
+            "void Reset(float value)",
+            "void Set_Now(float now)",
             "void TIM_Calculate_PeriodElapsedCallback();"
           ]
         }
       },
       "symbols": [
+        "Class_Filter_IIR_Biquad",
         "Class_Filter_IIR_First_Order",
         "Class_Filter_IIR_Second_Order_Low_Pass",
         "Class_Filter_IIR_Second_Order_Notch"
       ],
       "signatures": [
+        "bool Get_Initialized_Flag() const",
+        "float Get_Out() const",
         "inline bool Get_Initialized_Flag() const;",
         "inline float Get_Alpha() const;",
         "inline float Get_Out() const;",
@@ -1750,6 +1767,8 @@
         "void Init(float center_frequency, float sampling_frequency, float quality_factor);",
         "void Init(float cutoff_frequency, float sampling_frequency);",
         "void Init(float cutoff_frequency, float sampling_frequency, float quality_factor);",
+        "void Reset(float value)",
+        "void Set_Now(float now)",
         "void TIM_Calculate_PeriodElapsedCallback();"
       ]
     },
@@ -3047,15 +3066,24 @@
       "layer": "System",
       "name": "Critical",
       "files": [
+        "User_File/System/Critical/sys_atomic_copy.h",
         "User_File/System/Critical/sys_critical.h"
       ],
       "headers": [
+        "User_File/System/Critical/sys_atomic_copy.h",
         "User_File/System/Critical/sys_critical.h"
       ],
-      "form": "Header",
+      "form": "Template",
       "category": "",
       "doc": "docs/modules/system_and_apps.md",
       "header_api": {
+        "User_File/System/Critical/sys_atomic_copy.h": {
+          "symbols": [],
+          "signatures": [
+            "static inline void SYS_Atomic_Copy_Bytes(void *dst, const void *src, size_t bytes)",
+            "template <typename T> inline typename std::remove_cv<T>::type SYS_Atomic_Copy(T &source)"
+          ]
+        },
         "User_File/System/Critical/sys_critical.h": {
           "symbols": [],
           "signatures": [
@@ -3067,7 +3095,9 @@
       "symbols": [],
       "signatures": [
         "static inline uint32_t SYS_Enter_Critical(void)",
-        "static inline void SYS_Exit_Critical(uint32_t primask)"
+        "static inline void SYS_Atomic_Copy_Bytes(void *dst, const void *src, size_t bytes)",
+        "static inline void SYS_Exit_Critical(uint32_t primask)",
+        "template <typename T> inline typename std::remove_cv<T>::type SYS_Atomic_Copy(T &source)"
       ]
     },
     {
@@ -3485,6 +3515,7 @@
             "bool Sys_Event_Record(uint32_t code, uint32_t argument);",
             "bool Warn(const char *s)",
             "bool Warn(const char *s, int32_t arg)",
+            "const char *Sys_Event_Bus_Name(const void *bus);",
             "void Sys_Event_Observe_Health(const volatile struct Struct_Sys_Health &health);"
           ]
         },
@@ -3519,6 +3550,7 @@
             "bool Sys_Blackbox_Set_Window(uint32_t before_ms, uint32_t after_ms);",
             "bool Sys_Blackbox_Start_Run();",
             "bool Sys_Blackbox_Trigger(const char *reason);",
+            "bool Sys_Snapshot_Find_Health(uint32_t run_id, uint64_t trigger_us, Struct_Snapshot_Info *out);",
             "bool Sys_Snapshot_Get(uint32_t index, Struct_Snapshot_Info *out);"
           ]
         },
@@ -3644,6 +3676,7 @@
         "bool Sys_Param_Save_All(void);",
         "bool Sys_Param_Save_Key(const char *key);",
         "bool Sys_Param_Set_By_Name(const char *key, float value);",
+        "bool Sys_Snapshot_Find_Health(uint32_t run_id, uint64_t trigger_us, Struct_Snapshot_Info *out);",
         "bool Sys_Snapshot_Get(uint32_t index, Struct_Snapshot_Info *out);",
         "bool Sys_Storage_Acquire_External_Read(uint32_t timeout_ms);",
         "bool Sys_Storage_Init(void);",
@@ -3668,6 +3701,7 @@
         "bool Warn(const char *s, int32_t arg)",
         "const Struct_Run_Meta &Recording_Meta();",
         "const Struct_Sys_Param_Desc *Sys_Param_Get_Desc(uint16_t index);",
+        "const char *Sys_Event_Bus_Name(const void *bus);",
         "size_t Sys_Param_Format_All(char *buf, size_t buf_size);",
         "template <typename T> bool Register(uint32_t channel, const volatile T *source, uint32_t hz = 0, const char *name = \"\", const char *unit = \"\", float scale = 1.0f)",
         "uint16_t Sys_Param_Get_Count(void);",
@@ -3747,13 +3781,13 @@
             "inline bool operator<(const Class_Time &Time) const",
             "inline bool operator>(const Class_Time &Time) const",
             "inline float Get_Millisecond() const;",
-            "inline float Get_Now_Millisecond() const;",
-            "inline float Get_Now_Second() const;",
+            "inline float Get_Now_Millisecond() const",
+            "inline float Get_Now_Second() const",
             "inline float Get_Second() const;",
             "inline friend Class_Time operator*(float value, const Class_Time &Time)",
             "inline int64_t Get_Microsecond() const;",
-            "inline uint64_t Get_Current_Timestamp() const;",
-            "inline uint64_t Get_Now_Microsecond() const;",
+            "inline uint64_t Get_Current_Timestamp() const",
+            "inline uint64_t Get_Now_Microsecond() const",
             "uint64_t SYS_Timestamp_Get_Microsecond(void);",
             "void Delay_Microsecond(uint32_t Microsecond);",
             "void Delay_Millisecond(uint32_t Millisecond);",
@@ -3782,13 +3816,13 @@
         "inline bool operator<(const Class_Time &Time) const",
         "inline bool operator>(const Class_Time &Time) const",
         "inline float Get_Millisecond() const;",
-        "inline float Get_Now_Millisecond() const;",
-        "inline float Get_Now_Second() const;",
+        "inline float Get_Now_Millisecond() const",
+        "inline float Get_Now_Second() const",
         "inline float Get_Second() const;",
         "inline friend Class_Time operator*(float value, const Class_Time &Time)",
         "inline int64_t Get_Microsecond() const;",
-        "inline uint64_t Get_Current_Timestamp() const;",
-        "inline uint64_t Get_Now_Microsecond() const;",
+        "inline uint64_t Get_Current_Timestamp() const",
+        "inline uint64_t Get_Now_Microsecond() const",
         "uint64_t SYS_Timestamp_Get_Microsecond(void);",
         "void Delay_Microsecond(uint32_t Microsecond);",
         "void Delay_Millisecond(uint32_t Millisecond);",
@@ -4271,18 +4305,8 @@
           "include": "sys_critical.h"
         },
         {
-          "file": "User_File/Device/Onboard/BMI088/Accel/bsp_bmi088_accel.h",
-          "line": 23,
-          "include": "sys_critical.h"
-        },
-        {
-          "file": "User_File/Device/Onboard/BMI088/Gyro/bsp_bmi088_gyro.h",
-          "line": 21,
-          "include": "sys_critical.h"
-        },
-        {
-          "file": "User_File/Device/Onboard/BMI088/bsp_bmi088.h",
-          "line": 16,
+          "file": "User_File/Device/Onboard/BMI088/bsp_bmi088_snapshot.h",
+          "line": 5,
           "include": "sys_critical.h"
         }
       ]
@@ -5698,7 +5722,7 @@
       "evidence": [
         {
           "file": "User_File/System/Timestamp/sys_timestamp.cpp",
-          "line": 20,
+          "line": 13,
           "include": "sys_critical.h"
         }
       ]
@@ -5769,7 +5793,7 @@
       "evidence": [
         {
           "file": "User_File/Task/BMI088_Task.cpp",
-          "line": 14,
+          "line": 8,
           "include": "bsp_bmi088.h"
         }
       ]
@@ -5780,7 +5804,7 @@
       "evidence": [
         {
           "file": "User_File/Task/BMI088_Task.cpp",
-          "line": 16,
+          "line": 10,
           "include": "sys_profile.h"
         }
       ]
@@ -5791,7 +5815,7 @@
       "evidence": [
         {
           "file": "User_File/Task/BMI088_Task.cpp",
-          "line": 15,
+          "line": 9,
           "include": "user_task.h"
         }
       ]
@@ -5802,7 +5826,7 @@
       "evidence": [
         {
           "file": "User_File/Task/Can_Tx_Task.cpp",
-          "line": 13,
+          "line": 12,
           "include": "bsp_can.h"
         }
       ]
@@ -5813,7 +5837,7 @@
       "evidence": [
         {
           "file": "User_File/Task/Can_Tx_Task.cpp",
-          "line": 11,
+          "line": 10,
           "include": "user_task.h"
         }
       ]
@@ -5824,7 +5848,7 @@
       "evidence": [
         {
           "file": "User_File/Task/Control_Task.cpp",
-          "line": 8,
+          "line": 9,
           "include": "sys_control.h"
         }
       ]
@@ -5835,7 +5859,7 @@
       "evidence": [
         {
           "file": "User_File/Task/Control_Task.cpp",
-          "line": 7,
+          "line": 8,
           "include": "sys_blackbox.h"
         }
       ]
@@ -5846,7 +5870,7 @@
       "evidence": [
         {
           "file": "User_File/Task/Control_Task.cpp",
-          "line": 9,
+          "line": 10,
           "include": "user_task.h"
         }
       ]
@@ -5857,7 +5881,7 @@
       "evidence": [
         {
           "file": "User_File/Task/Ins_Task.cpp",
-          "line": 7,
+          "line": 8,
           "include": "sys_period.h"
         }
       ]
@@ -5868,7 +5892,7 @@
       "evidence": [
         {
           "file": "User_File/Task/Ins_Task.cpp",
-          "line": 8,
+          "line": 9,
           "include": "user_task.h"
         }
       ]
@@ -6862,13 +6886,13 @@
           ]
         },
         "RAM_D1": {
-          "used": 186968,
-          "percent": 71.3226,
+          "used": 183416,
+          "percent": 69.9677,
           "sections": [
             {
               "section": ".ram_d1_data",
               "address": "0x24010000",
-              "bytes": 186968
+              "bytes": 183416
             }
           ]
         },
@@ -6894,8 +6918,8 @@
           "sections": []
         },
         "FLASH": {
-          "used": 167760,
-          "percent": 15.9988,
+          "used": 168732,
+          "percent": 16.0915,
           "sections": [
             {
               "section": ".isr_vector",
@@ -6905,31 +6929,31 @@
             {
               "section": ".text",
               "address": "0x080002D0",
-              "bytes": 149592
+              "bytes": 149752
             },
             {
               "section": ".rodata",
-              "address": "0x08024B28",
-              "bytes": 15712
+              "address": "0x08024BC8",
+              "bytes": 16528
             },
             {
               "section": ".ARM",
-              "address": "0x08028888",
+              "address": "0x08028C58",
               "bytes": 8
             },
             {
               "section": ".init_array",
-              "address": "0x08028890",
-              "bytes": 20
+              "address": "0x08028C60",
+              "bytes": 16
             },
             {
               "section": ".fini_array",
-              "address": "0x080288A4",
+              "address": "0x08028C70",
               "bytes": 4
             },
             {
               "section": ".data (LMA)",
-              "address": "0x080288A8",
+              "address": "0x08028C74",
               "bytes": 1704
             }
           ]
@@ -6973,13 +6997,13 @@
           ]
         },
         "RAM_D1": {
-          "used": 186968,
-          "percent": 71.3226,
+          "used": 183416,
+          "percent": 69.9677,
           "sections": [
             {
               "section": ".ram_d1_data",
               "address": "0x24010000",
-              "bytes": 186968
+              "bytes": 183416
             }
           ]
         },
@@ -7005,8 +7029,8 @@
           "sections": []
         },
         "FLASH": {
-          "used": 194524,
-          "percent": 18.5513,
+          "used": 195552,
+          "percent": 18.6493,
           "sections": [
             {
               "section": ".isr_vector",
@@ -7016,31 +7040,31 @@
             {
               "section": ".text",
               "address": "0x080002D0",
-              "bytes": 175800
+              "bytes": 175824
             },
             {
               "section": ".rodata",
-              "address": "0x0802B188",
-              "bytes": 16268
+              "address": "0x0802B1A0",
+              "bytes": 17276
             },
             {
               "section": ".ARM",
-              "address": "0x0802F114",
+              "address": "0x0802F51C",
               "bytes": 8
             },
             {
               "section": ".init_array",
-              "address": "0x0802F11C",
-              "bytes": 20
+              "address": "0x0802F524",
+              "bytes": 16
             },
             {
               "section": ".fini_array",
-              "address": "0x0802F130",
+              "address": "0x0802F534",
               "bytes": 4
             },
             {
               "section": ".data (LMA)",
-              "address": "0x0802F134",
+              "address": "0x0802F538",
               "bytes": 1704
             }
           ]
