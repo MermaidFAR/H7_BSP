@@ -134,5 +134,5 @@
 <text x="959" y="938" font-size="15" fill="#475569" font-weight="400" text-anchor="start">空闲延时 5 拍，导出延时 1 拍</text>
 <line x1="44" y1="1009" x2="1556" y2="1009" stroke="#CBD5E1" stroke-width="1"/>
 <text x="44" y="1035" font-size="14" fill="#475569" font-weight="400" text-anchor="start">图例　NVIC 数字越小，抢占优先级越高。向右表示任务接收通知，向左表示任务发布数据或调用服务。无箭头的两行是预留入口。</text>
-<text x="1556" y="1035" font-size="14" fill="#475569" font-weight="400" text-anchor="end">CAT_BSP   ·   源码 35e868e327c4   ·   69 个源码模块</text>
+<text x="1556" y="1035" font-size="14" fill="#475569" font-weight="400" text-anchor="end">CAT_BSP   ·   源码 6f63c3ef590b   ·   69 个源码模块</text>
 </svg>

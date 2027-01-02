@@ -1,5 +1,5 @@
 {
-  "commit": "35e868e327c4",
+  "commit": "6f63c3ef590b",
   "modules": [
     {
       "id": "Application/PowerControl",
@@ -3004,7 +3004,7 @@
           ],
           "signatures": [
             "bool Is_Safe() const",
-            "uint64_t Get_Now_us() const",
+            "uint64_t Get_Cycle_Start_us() const",
             "void Begin();",
             "void End();"
           ]
@@ -3036,7 +3036,7 @@
         "bool Start_Chirp(float amplitude, float start_hz, float end_hz, float duration_s, bool log_sweep = false);",
         "bool Start_PRBS(float amplitude, uint16_t bit_divider, float duration_s);",
         "float Get_Out() const",
-        "uint64_t Get_Now_us() const",
+        "uint64_t Get_Cycle_Start_us() const",
         "void Begin();",
         "void End();",
         "void Stop();"
@@ -3326,15 +3326,23 @@
       "layer": "System",
       "name": "Storage",
       "files": [
+        "User_File/System/Storage/bb02.h",
         "User_File/System/Storage/fal_cfg.h",
         "User_File/System/Storage/fal_w25q64jv_port.cpp",
         "User_File/System/Storage/fdb_cfg.h",
         "User_File/System/Storage/storage_internal.h",
+        "User_File/System/Storage/sys_bb02.cpp",
         "User_File/System/Storage/sys_blackbox.cpp",
         "User_File/System/Storage/sys_blackbox.h",
         "User_File/System/Storage/sys_blackbox_capture.cpp",
+        "User_File/System/Storage/sys_event.cpp",
+        "User_File/System/Storage/sys_event.h",
+        "User_File/System/Storage/sys_event_health.cpp",
         "User_File/System/Storage/sys_param.cpp",
         "User_File/System/Storage/sys_param.h",
+        "User_File/System/Storage/sys_recording.cpp",
+        "User_File/System/Storage/sys_recording.h",
+        "User_File/System/Storage/sys_snapshot.cpp",
         "User_File/System/Storage/sys_storage.cpp",
         "User_File/System/Storage/sys_storage.h",
         "User_File/System/Storage/sys_storage_service.cpp",
@@ -3343,11 +3351,14 @@
         "User_File/System/Storage/sys_virtual_fat.h"
       ],
       "headers": [
+        "User_File/System/Storage/bb02.h",
         "User_File/System/Storage/fal_cfg.h",
         "User_File/System/Storage/fdb_cfg.h",
         "User_File/System/Storage/storage_internal.h",
         "User_File/System/Storage/sys_blackbox.h",
+        "User_File/System/Storage/sys_event.h",
         "User_File/System/Storage/sys_param.h",
+        "User_File/System/Storage/sys_recording.h",
         "User_File/System/Storage/sys_storage.h",
         "User_File/System/Storage/sys_storage_service.h",
         "User_File/System/Storage/sys_virtual_fat.h"
@@ -3356,6 +3367,36 @@
       "category": "",
       "doc": "docs/modules/system_and_apps.md",
       "header_api": {
+        "User_File/System/Storage/bb02.h": {
+          "symbols": [
+            "Struct_BB02_Block",
+            "Struct_BB02_Channel",
+            "Struct_BB02_Sample",
+            "Struct_Run_Meta"
+          ],
+          "signatures": [
+            "bool BB02_Decode(const uint8_t *src, uint32_t length, Struct_BB02_Block *info);",
+            "bool Blackbox_Pending_Through(uint64_t until);",
+            "bool Blackbox_Push_Sample(const Struct_BB02_Sample &sample);",
+            "bool Blackbox_Start_Locked(const Struct_Run_Meta &meta);",
+            "bool Recording_Mount_Locked();",
+            "bool Recording_Service_Locked();",
+            "bool Snapshot_Force_Flush(uint64_t first, uint64_t now);",
+            "bool Snapshot_Is_Busy();",
+            "bool Snapshot_Mount_Locked();",
+            "bool Snapshot_Service_Locked();",
+            "const Struct_Run_Meta &Recording_Meta();",
+            "uint32_t BB02_Encode(uint8_t *dst, uint32_t run_id, uint64_t types, const Struct_BB02_Sample *samples, uint32_t count, uint32_t *consumed);",
+            "uint32_t BB02_Width(uint32_t type);",
+            "uint32_t Snapshot_Dropped();",
+            "void Blackbox_Begin_Capture(Struct_Run_Meta &meta);",
+            "void Blackbox_End_Capture();",
+            "void Recording_Fail();",
+            "void Recording_Reset_Error();",
+            "void Snapshot_Append_Block(uint32_t addr, uint32_t length, uint64_t first, uint64_t last);",
+            "void Snapshot_Reset_History();"
+          ]
+        },
         "User_File/System/Storage/fal_cfg.h": {
           "symbols": [],
           "signatures": []
@@ -3367,17 +3408,30 @@
         "User_File/System/Storage/storage_internal.h": {
           "symbols": [],
           "signatures": [
-            "bool Blackbox_Anchor_Locked(uint64_t timestamp_us);",
             "bool Blackbox_Clear_Locked(void);",
             "bool Blackbox_Flush_Locked(void);",
             "bool Blackbox_Mount_Locked(void);",
+            "bool Blackbox_Release_Locked(void);",
+            "bool Event_Clear_Locked(void);",
+            "bool Event_Enqueue(const struct Struct_Sys_Event &event);",
+            "bool Event_Flush_Locked(void);",
+            "bool Event_Read_Page_Locked(struct Struct_Sys_Event_Page *page);",
             "bool Param_Mount_Locked(void);",
             "bool Param_Reset_Locked(void);",
             "bool Param_Save_Locked(const char *key);",
             "bool Storage_Flash_Ready(void);",
             "bool Storage_IO_Ok(void);",
+            "bool Storage_Run_Active();",
             "bool Storage_Try_Lock(void);",
+            "uint32_t Storage_Run_Bank();",
+            "uint32_t Storage_Run_Id();",
+            "void Event_Disable_Locked();",
+            "void Event_Mount_Locked(void);",
+            "void Event_Start_Run_Locked();",
+            "void Recording_Observe_Power(uint64_t now_us, bool powered);",
+            "void Snapshot_Trigger_Health(uint64_t now_us);",
             "void Storage_Reset_IO(void);",
+            "void Storage_Skip_Blank_Erase(bool enable);",
             "void Storage_Unlock(void);"
           ]
         },
@@ -3389,17 +3443,49 @@
             "Struct_Sys_Blackbox_Stats"
           ],
           "signatures": [
-            "bool Register(uint32_t channel, const volatile float *source);",
+            "bool Register(uint32_t, decltype(nullptr))",
+            "bool Set_Mode(Enum_Blackbox_Mode mode)",
+            "bool Set_Sample_Rate(uint32_t hz);",
+            "bool Set_Snapshot_Window(uint32_t before_ms, uint32_t after_ms)",
             "bool Set_Value(uint32_t channel, float value)",
+            "bool Start_Run()",
             "bool Sys_Blackbox_Clear(void);",
             "bool Sys_Blackbox_Is_Enabled(void);",
             "bool Sys_Blackbox_Is_Frozen(void);",
+            "bool Sys_Blackbox_Is_Held(void);",
+            "bool Sys_Blackbox_Is_Protected(void);",
             "bool Sys_Blackbox_Push(const Struct_Sys_Blackbox_Frame *frame);",
             "bool Sys_Blackbox_Set_Value(uint32_t channel, float value);",
+            "bool Trigger(const char *reason)",
             "bool Unregister(uint32_t channel);",
+            "template <typename T> bool Register(uint32_t channel, const volatile T *source, uint32_t hz = 0, const char *name = \"\", const char *unit = \"\", float scale = 1.0f)",
             "void Sys_Blackbox_Get_Stats(Struct_Sys_Blackbox_Stats *out);",
             "void Sys_Blackbox_Set_Enabled(bool enabled);",
             "void Sys_Blackbox_Set_Frozen(bool frozen);"
+          ]
+        },
+        "User_File/System/Storage/sys_event.h": {
+          "symbols": [
+            "Class_Sys_Event",
+            "Enum_Event_View",
+            "Enum_Sys_Event_Kind",
+            "Struct_Sys_Event",
+            "Struct_Sys_Event_Page",
+            "Struct_Sys_Event_Stats"
+          ],
+          "signatures": [
+            "Struct_Sys_Event_Stats Sys_Event_Get_Stats(Enum_Event_View view = SYS_EVENT_LATEST);",
+            "bool Error(const char *s)",
+            "bool Error(const char *s, int32_t arg)",
+            "bool Info(const char *s)",
+            "bool Info(const char *s, int32_t arg)",
+            "bool Record(uint32_t code, uint32_t argument = 0U)",
+            "bool Sys_Event_Get_Last(Struct_Sys_Event *out, bool fault_only = false, Enum_Event_View view = SYS_EVENT_LATEST);",
+            "bool Sys_Event_Read_Text(const Struct_Sys_Event &event, char (&text)[33], int32_t *arg);",
+            "bool Sys_Event_Record(uint32_t code, uint32_t argument);",
+            "bool Warn(const char *s)",
+            "bool Warn(const char *s, int32_t arg)",
+            "void Sys_Event_Observe_Health(const volatile struct Struct_Sys_Health &health);"
           ]
         },
         "User_File/System/Storage/sys_param.h": {
@@ -3421,6 +3507,21 @@
             "void Sys_Param_Format_Number(char *text, size_t size, double value);"
           ]
         },
+        "User_File/System/Storage/sys_recording.h": {
+          "symbols": [
+            "Enum_Blackbox_Mode",
+            "Struct_Recording_Status",
+            "Struct_Snapshot_Info"
+          ],
+          "signatures": [
+            "Struct_Recording_Status Sys_Recording_Status();",
+            "bool Sys_Blackbox_Set_Mode(Enum_Blackbox_Mode mode);",
+            "bool Sys_Blackbox_Set_Window(uint32_t before_ms, uint32_t after_ms);",
+            "bool Sys_Blackbox_Start_Run();",
+            "bool Sys_Blackbox_Trigger(const char *reason);",
+            "bool Sys_Snapshot_Get(uint32_t index, Struct_Snapshot_Info *out);"
+          ]
+        },
         "User_File/System/Storage/sys_storage.h": {
           "symbols": [
             "Enum_Sys_Storage_Request"
@@ -3433,7 +3534,7 @@
             "bool Sys_Storage_Read_Latest_Crash(Struct_Sys_Crash_Record *out);",
             "bool Sys_Storage_Read_Partition_Bytes(const char *part_name, uint32_t offset, void *dst, uint32_t length);",
             "bool Sys_Storage_Read_Raw_Partition(const char *part_name, uint32_t offset, void *dst, uint32_t length);",
-            "bool Sys_Storage_Request(Enum_Sys_Storage_Request request);",
+            "bool Sys_Storage_Request(Enum_Sys_Storage_Request request, struct Struct_Sys_Event_Page *page = nullptr);",
             "bool Sys_Storage_Service(void);",
             "uint32_t Sys_Storage_Get_Crash_Archive_Count(void);",
             "void Sys_Storage_Release_External_Read(void);"
@@ -3463,31 +3564,79 @@
       },
       "symbols": [
         "Class_Sys_Blackbox",
+        "Class_Sys_Event",
+        "Enum_Blackbox_Mode",
+        "Enum_Event_View",
         "Enum_Sys_Blackbox_Flag",
+        "Enum_Sys_Event_Kind",
         "Enum_Sys_Param_Type",
         "Enum_Sys_Storage_Request",
+        "Struct_BB02_Block",
+        "Struct_BB02_Channel",
+        "Struct_BB02_Sample",
+        "Struct_Recording_Status",
+        "Struct_Run_Meta",
+        "Struct_Snapshot_Info",
         "Struct_Sys_Blackbox_Frame",
         "Struct_Sys_Blackbox_Stats",
+        "Struct_Sys_Event",
+        "Struct_Sys_Event_Page",
+        "Struct_Sys_Event_Stats",
         "Struct_Sys_Param_Desc"
       ],
       "signatures": [
-        "bool Blackbox_Anchor_Locked(uint64_t timestamp_us);",
+        "Struct_Recording_Status Sys_Recording_Status();",
+        "Struct_Sys_Event_Stats Sys_Event_Get_Stats(Enum_Event_View view = SYS_EVENT_LATEST);",
+        "bool BB02_Decode(const uint8_t *src, uint32_t length, Struct_BB02_Block *info);",
         "bool Blackbox_Clear_Locked(void);",
         "bool Blackbox_Flush_Locked(void);",
         "bool Blackbox_Mount_Locked(void);",
+        "bool Blackbox_Pending_Through(uint64_t until);",
+        "bool Blackbox_Push_Sample(const Struct_BB02_Sample &sample);",
+        "bool Blackbox_Release_Locked(void);",
+        "bool Blackbox_Start_Locked(const Struct_Run_Meta &meta);",
+        "bool Error(const char *s)",
+        "bool Error(const char *s, int32_t arg)",
+        "bool Event_Clear_Locked(void);",
+        "bool Event_Enqueue(const struct Struct_Sys_Event &event);",
+        "bool Event_Flush_Locked(void);",
+        "bool Event_Read_Page_Locked(struct Struct_Sys_Event_Page *page);",
+        "bool Info(const char *s)",
+        "bool Info(const char *s, int32_t arg)",
         "bool Param_Mount_Locked(void);",
         "bool Param_Reset_Locked(void);",
         "bool Param_Save_Locked(const char *key);",
-        "bool Register(uint32_t channel, const volatile float *source);",
+        "bool Record(uint32_t code, uint32_t argument = 0U)",
+        "bool Recording_Mount_Locked();",
+        "bool Recording_Service_Locked();",
+        "bool Register(uint32_t, decltype(nullptr))",
+        "bool Set_Mode(Enum_Blackbox_Mode mode)",
+        "bool Set_Sample_Rate(uint32_t hz);",
+        "bool Set_Snapshot_Window(uint32_t before_ms, uint32_t after_ms)",
         "bool Set_Value(uint32_t channel, float value)",
+        "bool Snapshot_Force_Flush(uint64_t first, uint64_t now);",
+        "bool Snapshot_Is_Busy();",
+        "bool Snapshot_Mount_Locked();",
+        "bool Snapshot_Service_Locked();",
+        "bool Start_Run()",
         "bool Storage_Flash_Ready(void);",
         "bool Storage_IO_Ok(void);",
+        "bool Storage_Run_Active();",
         "bool Storage_Try_Lock(void);",
         "bool Sys_Blackbox_Clear(void);",
         "bool Sys_Blackbox_Is_Enabled(void);",
         "bool Sys_Blackbox_Is_Frozen(void);",
+        "bool Sys_Blackbox_Is_Held(void);",
+        "bool Sys_Blackbox_Is_Protected(void);",
         "bool Sys_Blackbox_Push(const Struct_Sys_Blackbox_Frame *frame);",
+        "bool Sys_Blackbox_Set_Mode(Enum_Blackbox_Mode mode);",
         "bool Sys_Blackbox_Set_Value(uint32_t channel, float value);",
+        "bool Sys_Blackbox_Set_Window(uint32_t before_ms, uint32_t after_ms);",
+        "bool Sys_Blackbox_Start_Run();",
+        "bool Sys_Blackbox_Trigger(const char *reason);",
+        "bool Sys_Event_Get_Last(Struct_Sys_Event *out, bool fault_only = false, Enum_Event_View view = SYS_EVENT_LATEST);",
+        "bool Sys_Event_Read_Text(const Struct_Sys_Event &event, char (&text)[33], int32_t *arg);",
+        "bool Sys_Event_Record(uint32_t code, uint32_t argument);",
         "bool Sys_Param_Get_By_Name(const char *key, float *out);",
         "bool Sys_Param_Load_All(void);",
         "bool Sys_Param_Register(const Struct_Sys_Param_Desc *descs, uint16_t count);",
@@ -3495,6 +3644,7 @@
         "bool Sys_Param_Save_All(void);",
         "bool Sys_Param_Save_Key(const char *key);",
         "bool Sys_Param_Set_By_Name(const char *key, float value);",
+        "bool Sys_Snapshot_Get(uint32_t index, Struct_Snapshot_Info *out);",
         "bool Sys_Storage_Acquire_External_Read(uint32_t timeout_ms);",
         "bool Sys_Storage_Init(void);",
         "bool Sys_Storage_Is_Ready(void);",
@@ -3504,7 +3654,7 @@
         "bool Sys_Storage_Read_Latest_Crash(Struct_Sys_Crash_Record *out);",
         "bool Sys_Storage_Read_Partition_Bytes(const char *part_name, uint32_t offset, void *dst, uint32_t length);",
         "bool Sys_Storage_Read_Raw_Partition(const char *part_name, uint32_t offset, void *dst, uint32_t length);",
-        "bool Sys_Storage_Request(Enum_Sys_Storage_Request request);",
+        "bool Sys_Storage_Request(Enum_Sys_Storage_Request request, struct Struct_Sys_Event_Page *page = nullptr);",
         "bool Sys_Storage_Run_Background(void);",
         "bool Sys_Storage_Service(void);",
         "bool Sys_Virtual_FAT_Is_Ready(void);",
@@ -3512,16 +3662,39 @@
         "bool Sys_Virtual_FAT_Set_Export_Mode(bool enable);",
         "bool Sys_Virtual_FAT_Stop_Required(void);",
         "bool Sys_Virtual_FAT_Write_Sector(uint32_t lba, const uint8_t *buf, uint32_t sector_count);",
+        "bool Trigger(const char *reason)",
         "bool Unregister(uint32_t channel);",
+        "bool Warn(const char *s)",
+        "bool Warn(const char *s, int32_t arg)",
+        "const Struct_Run_Meta &Recording_Meta();",
         "const Struct_Sys_Param_Desc *Sys_Param_Get_Desc(uint16_t index);",
         "size_t Sys_Param_Format_All(char *buf, size_t buf_size);",
+        "template <typename T> bool Register(uint32_t channel, const volatile T *source, uint32_t hz = 0, const char *name = \"\", const char *unit = \"\", float scale = 1.0f)",
         "uint16_t Sys_Param_Get_Count(void);",
+        "uint32_t BB02_Encode(uint8_t *dst, uint32_t run_id, uint64_t types, const Struct_BB02_Sample *samples, uint32_t count, uint32_t *consumed);",
+        "uint32_t BB02_Width(uint32_t type);",
+        "uint32_t Snapshot_Dropped();",
+        "uint32_t Storage_Run_Bank();",
+        "uint32_t Storage_Run_Id();",
         "uint32_t Sys_Storage_Get_Crash_Archive_Count(void);",
+        "void Blackbox_Begin_Capture(Struct_Run_Meta &meta);",
+        "void Blackbox_End_Capture();",
+        "void Event_Disable_Locked();",
+        "void Event_Mount_Locked(void);",
+        "void Event_Start_Run_Locked();",
+        "void Recording_Fail();",
+        "void Recording_Observe_Power(uint64_t now_us, bool powered);",
+        "void Recording_Reset_Error();",
+        "void Snapshot_Append_Block(uint32_t addr, uint32_t length, uint64_t first, uint64_t last);",
+        "void Snapshot_Reset_History();",
+        "void Snapshot_Trigger_Health(uint64_t now_us);",
         "void Storage_Reset_IO(void);",
+        "void Storage_Skip_Blank_Erase(bool enable);",
         "void Storage_Unlock(void);",
         "void Sys_Blackbox_Get_Stats(Struct_Sys_Blackbox_Stats *out);",
         "void Sys_Blackbox_Set_Enabled(bool enabled);",
         "void Sys_Blackbox_Set_Frozen(bool frozen);",
+        "void Sys_Event_Observe_Health(const volatile struct Struct_Sys_Health &health);",
         "void Sys_Param_Format_Number(char *text, size_t size, double value);",
         "void Sys_Storage_Release_External_Read(void);",
         "void Sys_Virtual_FAT_Boot_Export(void);",
@@ -4774,7 +4947,7 @@
       "evidence": [
         {
           "file": "User_File/System/CLI/sys_cli.cpp",
-          "line": 14,
+          "line": 15,
           "include": "sys_identification.h"
         }
       ]
@@ -4796,12 +4969,12 @@
       "evidence": [
         {
           "file": "User_File/System/CLI/sys_cli.cpp",
-          "line": 13,
+          "line": 14,
           "include": "sys_health.h"
         },
         {
           "file": "User_File/System/CLI/sys_cli.cpp",
-          "line": 16,
+          "line": 17,
           "include": "sys_safety.h"
         }
       ]
@@ -4817,12 +4990,17 @@
         },
         {
           "file": "User_File/System/CLI/sys_cli.cpp",
-          "line": 15,
+          "line": 13,
+          "include": "sys_event.h"
+        },
+        {
+          "file": "User_File/System/CLI/sys_cli.cpp",
+          "line": 16,
           "include": "sys_param.h"
         },
         {
           "file": "User_File/System/CLI/sys_cli.cpp",
-          "line": 17,
+          "line": 18,
           "include": "sys_storage.h"
         }
       ]
@@ -5054,6 +5232,17 @@
           "file": "User_File/System/Health/sys_health.h",
           "line": 10,
           "include": "sys_profile.h"
+        }
+      ]
+    },
+    {
+      "source": "System/Health",
+      "target": "System/Storage",
+      "evidence": [
+        {
+          "file": "User_File/System/Health/sys_status.cpp",
+          "line": 10,
+          "include": "sys_event.h"
         }
       ]
     },
@@ -5343,12 +5532,27 @@
       "evidence": [
         {
           "file": "User_File/System/Storage/sys_blackbox_capture.cpp",
-          "line": 8,
+          "line": 10,
+          "include": "sys_critical.h"
+        },
+        {
+          "file": "User_File/System/Storage/sys_event.cpp",
+          "line": 9,
           "include": "sys_critical.h"
         },
         {
           "file": "User_File/System/Storage/sys_param.cpp",
           "line": 9,
+          "include": "sys_critical.h"
+        },
+        {
+          "file": "User_File/System/Storage/sys_recording.cpp",
+          "line": 9,
+          "include": "sys_critical.h"
+        },
+        {
+          "file": "User_File/System/Storage/sys_snapshot.cpp",
+          "line": 10,
           "include": "sys_critical.h"
         }
       ]
@@ -5357,6 +5561,26 @@
       "source": "System/Storage",
       "target": "System/Fault",
       "evidence": [
+        {
+          "file": "User_File/System/Storage/sys_bb02.cpp",
+          "line": 8,
+          "include": "sys_fault.h"
+        },
+        {
+          "file": "User_File/System/Storage/sys_event.cpp",
+          "line": 10,
+          "include": "sys_fault.h"
+        },
+        {
+          "file": "User_File/System/Storage/sys_recording.cpp",
+          "line": 11,
+          "include": "sys_fault.h"
+        },
+        {
+          "file": "User_File/System/Storage/sys_snapshot.cpp",
+          "line": 11,
+          "include": "sys_fault.h"
+        },
         {
           "file": "User_File/System/Storage/sys_storage.h",
           "line": 10,
@@ -5369,18 +5593,53 @@
       "target": "System/Health",
       "evidence": [
         {
-          "file": "User_File/System/Storage/sys_blackbox_capture.cpp",
-          "line": 9,
+          "file": "User_File/System/Storage/sys_blackbox.cpp",
+          "line": 12,
           "include": "sys_safety.h"
         },
         {
-          "file": "User_File/System/Storage/sys_virtual_fat.cpp",
+          "file": "User_File/System/Storage/sys_blackbox_capture.cpp",
+          "line": 11,
+          "include": "sys_safety.h"
+        },
+        {
+          "file": "User_File/System/Storage/sys_event.cpp",
+          "line": 11,
+          "include": "sys_health.h"
+        },
+        {
+          "file": "User_File/System/Storage/sys_event_health.cpp",
           "line": 9,
           "include": "sys_health.h"
         },
         {
+          "file": "User_File/System/Storage/sys_recording.cpp",
+          "line": 13,
+          "include": "sys_health.h"
+        },
+        {
+          "file": "User_File/System/Storage/sys_recording.cpp",
+          "line": 14,
+          "include": "sys_safety.h"
+        },
+        {
+          "file": "User_File/System/Storage/sys_snapshot.cpp",
+          "line": 12,
+          "include": "sys_safety.h"
+        },
+        {
+          "file": "User_File/System/Storage/sys_storage.cpp",
+          "line": 12,
+          "include": "sys_safety.h"
+        },
+        {
           "file": "User_File/System/Storage/sys_virtual_fat.cpp",
-          "line": 15,
+          "line": 10,
+          "include": "sys_health.h"
+        },
+        {
+          "file": "User_File/System/Storage/sys_virtual_fat.cpp",
+          "line": 17,
           "include": "sys_safety.h"
         }
       ]
@@ -5402,7 +5661,7 @@
       "evidence": [
         {
           "file": "User_File/System/Storage/sys_blackbox.cpp",
-          "line": 9,
+          "line": 10,
           "include": "sys_profile.h"
         }
       ]
@@ -5413,7 +5672,22 @@
       "evidence": [
         {
           "file": "User_File/System/Storage/sys_blackbox.cpp",
-          "line": 10,
+          "line": 11,
+          "include": "sys_timestamp.h"
+        },
+        {
+          "file": "User_File/System/Storage/sys_event.cpp",
+          "line": 12,
+          "include": "sys_timestamp.h"
+        },
+        {
+          "file": "User_File/System/Storage/sys_recording.cpp",
+          "line": 12,
+          "include": "sys_timestamp.h"
+        },
+        {
+          "file": "User_File/System/Storage/sys_snapshot.cpp",
+          "line": 13,
           "include": "sys_timestamp.h"
         }
       ]
@@ -6556,23 +6830,23 @@
       "map_available": true,
       "regions": {
         "DTCMRAM": {
-          "used": 107224,
-          "percent": 81.8054,
+          "used": 108328,
+          "percent": 82.6477,
           "sections": [
             {
               "section": ".data",
               "address": "0x20000000",
-              "bytes": 1708
+              "bytes": 1704
             },
             {
               "section": ".bss",
-              "address": "0x200006B0",
-              "bytes": 97320
+              "address": "0x200006A8",
+              "bytes": 98428
             },
             {
               "section": "._user_heap_stack",
-              "address": "0x200182D8",
-              "bytes": 8192
+              "address": "0x20018724",
+              "bytes": 8196
             }
           ]
         },
@@ -6588,13 +6862,13 @@
           ]
         },
         "RAM_D1": {
-          "used": 101720,
-          "percent": 38.8031,
+          "used": 186968,
+          "percent": 71.3226,
           "sections": [
             {
               "section": ".ram_d1_data",
               "address": "0x24010000",
-              "bytes": 101720
+              "bytes": 186968
             }
           ]
         },
@@ -6620,8 +6894,8 @@
           "sections": []
         },
         "FLASH": {
-          "used": 156196,
-          "percent": 14.896,
+          "used": 167760,
+          "percent": 15.9988,
           "sections": [
             {
               "section": ".isr_vector",
@@ -6631,32 +6905,32 @@
             {
               "section": ".text",
               "address": "0x080002D0",
-              "bytes": 139984
+              "bytes": 149592
             },
             {
               "section": ".rodata",
-              "address": "0x080225A0",
-              "bytes": 13752
+              "address": "0x08024B28",
+              "bytes": 15712
             },
             {
               "section": ".ARM",
-              "address": "0x08025B58",
+              "address": "0x08028888",
               "bytes": 8
             },
             {
               "section": ".init_array",
-              "address": "0x08025B60",
+              "address": "0x08028890",
               "bytes": 20
             },
             {
               "section": ".fini_array",
-              "address": "0x08025B74",
+              "address": "0x080288A4",
               "bytes": 4
             },
             {
               "section": ".data (LMA)",
-              "address": "0x08025B78",
-              "bytes": 1708
+              "address": "0x080288A8",
+              "bytes": 1704
             }
           ]
         }
@@ -6667,23 +6941,23 @@
       "map_available": true,
       "regions": {
         "DTCMRAM": {
-          "used": 107232,
-          "percent": 81.8115,
+          "used": 108344,
+          "percent": 82.6599,
           "sections": [
             {
               "section": ".data",
               "address": "0x20000000",
-              "bytes": 1708
+              "bytes": 1704
             },
             {
               "section": ".bss",
-              "address": "0x200006B0",
-              "bytes": 97328
+              "address": "0x200006A8",
+              "bytes": 98444
             },
             {
               "section": "._user_heap_stack",
-              "address": "0x200182E0",
-              "bytes": 8192
+              "address": "0x20018734",
+              "bytes": 8196
             }
           ]
         },
@@ -6699,13 +6973,13 @@
           ]
         },
         "RAM_D1": {
-          "used": 101720,
-          "percent": 38.8031,
+          "used": 186968,
+          "percent": 71.3226,
           "sections": [
             {
               "section": ".ram_d1_data",
               "address": "0x24010000",
-              "bytes": 101720
+              "bytes": 186968
             }
           ]
         },
@@ -6731,8 +7005,8 @@
           "sections": []
         },
         "FLASH": {
-          "used": 181440,
-          "percent": 17.3035,
+          "used": 194524,
+          "percent": 18.5513,
           "sections": [
             {
               "section": ".isr_vector",
@@ -6742,32 +7016,32 @@
             {
               "section": ".text",
               "address": "0x080002D0",
-              "bytes": 164784
+              "bytes": 175800
             },
             {
               "section": ".rodata",
-              "address": "0x08028680",
-              "bytes": 14196
+              "address": "0x0802B188",
+              "bytes": 16268
             },
             {
               "section": ".ARM",
-              "address": "0x0802BDF4",
+              "address": "0x0802F114",
               "bytes": 8
             },
             {
               "section": ".init_array",
-              "address": "0x0802BDFC",
+              "address": "0x0802F11C",
               "bytes": 20
             },
             {
               "section": ".fini_array",
-              "address": "0x0802BE10",
+              "address": "0x0802F130",
               "bytes": 4
             },
             {
               "section": ".data (LMA)",
-              "address": "0x0802BE14",
-              "bytes": 1708
+              "address": "0x0802F134",
+              "bytes": 1704
             }
           ]
         }
