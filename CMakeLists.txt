@@ -176,7 +176,9 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
         User_File/System/Control/sys_control.cpp
         User_File/System/Control/sys_identification.cpp
         User_File/System/Health/sys_safety.cpp
+        User_File/System/Health/sys_status.cpp
         User_File/System/Profile/sys_profile.cpp
+        User_File/System/Storage/sys_storage_service.cpp
         User_File/System/Storage/fal_w25q64jv_port.cpp
         User_File/System/Storage/sys_param.cpp
         User_File/System/Storage/sys_blackbox.cpp

@@ -2,6 +2,8 @@
 #include "sys_cli.h"
 #include "sys_control.h"
 #include "sys_identification.h"
+#include "sys_period.h"
+#include "sys_storage_service.h"
 #include "sys_health.h"
 #include "sys_blackbox.h"
 #include "sys_param.h"
@@ -20,6 +22,9 @@
 
 uint64_t Now = 10000;
 uint32_t Test_IPSR;
+volatile bool init_finished = true;
+static unsigned MSC_Polls;
+extern "C" void USB_MSC_Poll() { ++MSC_Polls; }
 extern "C" { osThreadId_t StorageTaskHandle = &Worker; }
 volatile Struct_Sys_Health SYS_Health;
 Class_NOR BSP_W25Q64JV;
@@ -262,6 +267,42 @@ static void Control_Services()
     assert(!SYS_SysID.Is_Running() && SYS_SysID.Get_Out() == 0.0f);
 }
 
+static void Task_Services()
+{
+    Class_Sys_Period period;
+    Now = (uint64_t) (UINT32_MAX - 4U) * 1000U;
+    period.Init(50);
+    period.Wait();
+    assert(osKernelGetTickCount() == 45);
+    Now += 10000;
+    period.Wait();
+    assert(osKernelGetTickCount() == 95);
+    Now += 51000;
+    period.Wait();
+    assert(osKernelGetTickCount() == 196);
+    period.Init(1);
+    period.Wait();
+    assert(osKernelGetTickCount() == 197);
+
+    BSP_W25Q64JV.Online = false;
+    assert(!Sys_Storage_Prepare_Board());
+    BSP_W25Q64JV.Online = true;
+    assert(Sys_Storage_Prepare_Board());
+    assert(Sys_Storage_Mount());
+    float divider = 0;
+    assert(Sys_Param_Get_Count() == 3);
+    assert(Sys_Param_Get_By_Name("eric.div_ticks", &divider) && divider == 1.0f);
+    assert(!Sys_Storage_Run_Background() && MSC_Polls == 1);
+    Control(1);
+    assert(Sys_Storage_Run_Background() && MSC_Polls == 2);
+    Sys_Virtual_FAT_Boot_Export();
+    const uint64_t start = Now;
+    assert(Sys_Storage_Run_Background() && MSC_Polls == 3);
+    assert(Now == start + 1000 && Sys_Virtual_FAT_Is_Ready() && !Motion);
+    assert(Sys_Virtual_FAT_Set_Export_Mode(false));
+    assert(!Sys_Storage_Run_Background() && MSC_Polls == 4);
+}
+
 static void Health_Profile_IMU()
 {
     for (unsigned i = 0; i < 8; ++i)
@@ -490,11 +531,12 @@ int main(int argc, char **argv)
     Sys_Profile_Init();
     Sys_Fault_Init();
     EricTool_USB.Init();
+    const std::string name = argv[1];
+    if (name == "task_services") { Task_Services(); return 0; }
     const Struct_Sys_Param_Desc params[] = {
         {"gain", SYS_PARAM_TYPE_FLOAT, &Gain, 4, -10, 10, nullptr},
         {"eric.div_ticks", SYS_PARAM_TYPE_UINT32, &Rate, 4, 1, 1000, nullptr}};
     assert(Sys_Param_Register(params, 2));
-    const std::string name = argv[1];
     if (name == "input")
     {
         static uint32_t channels[SYS_PARAM_MAX_COUNT - 2];

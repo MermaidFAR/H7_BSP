@@ -8,6 +8,8 @@
 #define SYS_INIT_H
 
 #ifdef __cplusplus
+extern volatile bool init_finished;
+
 extern "C"
 {
 #endif

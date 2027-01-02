@@ -5,6 +5,12 @@
 enum { osFlagsWaitAny, osWaitForever };
 struct End_Ticks {};
 inline unsigned Ticks;
+inline int osDelayUntil(uint32_t deadline)
+{
+    const uint32_t delta = deadline - osKernelGetTickCount();
+    Now += (uint64_t) delta * 1000U;
+    return osOK;
+}
 inline void osThreadFlagsWait(unsigned, unsigned, unsigned)
 {
     if (!Ticks) throw End_Ticks{};
