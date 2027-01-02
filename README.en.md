@@ -44,8 +44,12 @@ cmake --build --preset Release --parallel
 - **Source debugging** — Open [H7_BSP.jdebug](H7_BSP.jdebug) in SEGGER Ozone (or load the Debug ELF in GDB). Expand `SYS_Health` for system health and DWT timing slots, and `BSP_BMI088` for attitude and sensor state.
 - **Scheduling analysis** — Open [H7_BSP.SVPrj](H7_BSP.SVPrj) in SEGGER SystemView to inspect task preemption, interrupt timing, and stack high-water marks.
 - **Telemetry** — `EricTool_USB` and `EricTool_UART` support JustFloat plotting and `variable:value#` parameter commands. See [Transport_Task.cpp](User_File/Task/Transport_Task.cpp) for an example.
-- **Composite USB and CLI** — CherryUSB provides CDC0 (EricTool), CDC1 (CLI), WinUSB, and read-only MSC by default. Enter `help` on CDC1 or RTT channel 0 for all eleven command families, `health` for ABI v6 and eight DWT slots, and `eric winusb` / `eric cdc` to switch telemetry. Configure with `-DH7_USB_USE_CHERRYUSB=OFF` to fall back to ST single CDC with the CLI on RTT.
+- **Composite USB and CLI** — CherryUSB provides CDC0 (EricTool), CDC1 (CLI), WinUSB, and read-only MSC by default. Enter `help` on CDC1 or RTT channel 0 for all twelve command families, `motor list` for registered motors, `health` for ABI v6 and eight DWT slots, and `eric winusb` / `eric cdc` to switch telemetry. Configure with `-DH7_USB_USE_CHERRYUSB=OFF` to fall back to ST single CDC with the CLI on RTT.
 - **Stop-mode log export** — Hold the board key on boot or run `msc on` with motion disabled. Copy the files from the read-only FAT16 volume. Eject it on the host and run `msc off` to release the storage lock.
+
+**Terminal** — Open CDC1 with UTF-8, a monospace font, at least 80 columns and CR or LF line endings. At the `CAT_BSP>` prompt, enter `motor list` to inspect motors, `event list previous` for the previous run or `event fault previous` for a single fault and its matching snapshot ID.
+
+**Host demo** — Build [Tests/CLI](Tests/CLI) with CMake and run `./build/CLI/cli_test demo` on Linux. The firmware CLI reads simulated motor feedback and an in-memory flash device. Try `event list previous` and `snapshot list` to trace a 200 ms outage. See the [snapshot walkthrough](docs/modules/system_and_apps.md#跟着一次掉线读快照) and [eight task entry points](docs/modules/system_and_apps.md#八个线程如何交接工作).
 
 **After a restart** — Recording starts after 250 ms of stable main power by default. A/B banks retain the latest two runs. Use `blackbox status`, `event fault previous`, `event list startup`, `snapshot list` and `crash show` to investigate. Each bank reclaims its old waveform space on first use. Export any logs you need before upgrading. See the [storage guide](docs/modules/system_and_apps.md).
 
@@ -143,7 +147,7 @@ USB_DEVICE/                 ST USB CDC interface (compatibility fallback)
 User_Config/                Project linker script, FreeRTOS heap_5 patches, and probe settings
 SystemView/                 SEGGER SystemView and RTT
 Tests/                      Host-side algorithm, driver boundary, and system HIL regression suites
-tools/                      Policy weight exporter, waveform, and event parser scripts
+tools/                      Policy weight exporter and waveform and event parsers
 docs/                       CAT_BSP developer manual and architecture diagram generator/verifier
 Assets/                     Offline architecture SVGs, interactive HTML viewer, and manifest JSON
 cmake/                      GNU Arm and Clang toolchains and CubeMX build integration
@@ -163,12 +167,16 @@ cmake/                      GNU Arm and Clang toolchains and CubeMX build integr
 | **Policy and system identification** | Zero-heap fixed-buffer Policy (MLP / PyTorch GRUCell inference) and SysID (16-bit PRBS and linear/log chirps); the 1 kHz control template logs excitation at 500 Hz without driving motors | [Policy](User_File/Middleware/Algorithm/Policy) · [SysID](User_File/Middleware/Algorithm/SysID) · [Weight exporter](tools/export_policy_weights.py) |
 | **Math and utilities** | Basic math, complex numbers, fixed-size matrices, quaternions, slew limiting, finite-state machines, queues, and pulse frequency division | [Algorithm](User_File/Middleware/Algorithm) |
 | **Application control** | SpinMode (gimbal/chassis coordinate transforms and spin-speed feedforward) and PowerControl (chassis power limiting and RLS identification) | [SpinMode](User_File/Application/SpinMode) · [PowerControl](User_File/Application/PowerControl) · [System & apps](docs/modules/system_and_apps.md) |
-| **Storage and export** | FlashDB parameters, crash archive, A/B BB02 waveforms, EV02 events, independent fault snapshots on W25Q64JV, and stop-mode read-only Virtual FAT16 export | [Storage](User_File/System/Storage) · [BB02 format](docs/architecture/blackbox_bb02.md) · [Waveforms](tools/parse_blackbox.py) · [Events](tools/parse_events.py) |
+| **Storage and export** | Parameters, crashes, A/B recordings, events, and snapshots on W25Q64JV, and stop-mode read-only Virtual FAT16 export | [Storage](User_File/System/Storage) · [Waveforms](tools/parse_blackbox.py) · [Events](tools/parse_events.py) |
 | **System and debugging** | Initialization, critical sections, callback dispatch, microsecond timestamps, health snapshots, DWT WCET, CmBacktrace, embedded-cli, and EricTool over USB or UART | [System](User_File/System) · [EricTool](User_File/Device/Peripheral/EricTool) |
 
 ## Hardware and Real-Time Design
 
+**Timing and snapshots** — Use `SYS_Timestamp_Get_Microsecond()` in C and C++ for current time, or `SYS_Control.Get_Cycle_Start_us()` for the fixed start of this control cycle. Use `SYS_Atomic_Copy` for small trivially copyable values and `SYS_Atomic_Copy_Bytes` for bounded copies into an existing buffer.
+
 ### 1. STM32H7 Memory and DMA Layout
+
+The default CherryUSB build uses 28,352 B of the dedicated 64 KiB DMA region. See the [allocation breakdown](docs/architecture/memory_dma_rtos.md#ram_dma-还剩多少哪些缓冲可以精简) for per-module usage and potential savings.
 
 [h7_memory.ld](User_Config/Linker/h7_memory.ld) and the MPU configuration define the memory layout. The FreeRTOS `heap_5` defaults to 64 KiB, with 48 KiB in DTCMRAM and 16 KiB in RAM_D1. Set `H7_FREERTOS_DTCM_HEAP_SIZE` to adjust the DTCMRAM share.
 
@@ -219,9 +227,9 @@ FreeRTOS creates the application tasks with the priorities and stack sizes set i
 | [`CanTxTask`](User_File/Task/Can_Tx_Task.cpp) | `osPriorityHigh` (40) | 4 KiB | Handles asynchronous queues, periodic frames, and recovery on all three CAN buses, with event-driven wakeups and a 1 ms retry timeout |
 | [`TransportTask`](User_File/Task/Transport_Task.cpp) | `osPriorityNormal` (24) | 8 KiB | Starts the USB stack, services CDC1 and RTT commands, and streams telemetry through EricTool |
 | [`TIM_1ms_Task`](User_File/Task/TIM_1ms_Task.cpp) | `osPriorityLow` (8) | 4 KiB | Dispatches background callbacks for flash timeouts, keys, UART recovery, SPI service, ADC, LEDs, and 128 ms BMI088 heater control |
-| [`StatusTask`](User_File/Task/Status_Task.cpp) | `osPriorityLow` (8) | 2 KiB | Aggregates system health at 20 Hz, observes health/event edges, and drives the status LED and buzzer |
+| [`StatusTask`](User_File/Task/Status_Task.cpp) | `osPriorityLow` (8) | 2 KiB | Publishes health at 20 Hz, monitors fault transitions and drives the LED and buzzer |
 | [`InsTask`](User_File/Task/Ins_Task.cpp) | `osPriorityLow` (8) | 1 KiB | Reserved inertial navigation extension that currently blocks while waiting for application events |
-| [`StorageTask`](User_File/Task/Storage_Task.cpp) | `osPriorityLow` (8) | 4 KiB | Handles FlashDB parameters, crash archiving, A/B run switching, BB02 waveforms, EV02 events, fault snapshots, and stop-mode MSC export |
+| [`StorageTask`](User_File/Task/Storage_Task.cpp) | `osPriorityLow` (8) | 4 KiB | Handles parameters, crash archives, A/B recordings, events, snapshots and stop-mode MSC export |
 
 ## Development Conventions
 
@@ -233,7 +241,7 @@ FreeRTOS creates the application tasks with the priorities and stack sizes set i
 
 ## Documentation and References
 
-- Developer manual — [CAT_BSP documentation hub](docs/index.md) · [Memory, DMA & RTOS](docs/architecture/memory_dma_rtos.md) · [BB02 blackbox & snapshot format](docs/architecture/blackbox_bb02.md) · [Getting started & porting](docs/guides/getting_started_and_porting.md)
+- Developer manual — [CAT_BSP documentation hub](docs/index.md) · [Memory, DMA & RTOS](docs/architecture/memory_dma_rtos.md) · [Getting started & porting](docs/guides/getting_started_and_porting.md)
 - Motor drivers — [DJI motor driver](User_File/Device/Peripheral/Motor/DJImotor/dji_motor.md) · [Damiao motor driver](User_File/Device/Peripheral/Motor/DMmotor/dm_motor.md)
 - Release history — [CHANGELOG.md](CHANGELOG.md)
 - ST application notes — AN4891 (STM32H7 system architecture and performance) and AN4839 (STM32F7/H7 level 1 cache)

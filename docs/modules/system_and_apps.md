@@ -110,7 +110,7 @@ void Motor_Stalled(int32_t motor_id)
 #### 故障快照
 
 - 运动健康许可由允许转为禁止时自动请求 `HEALTH_STOP` 快照。启动等待、辅助告警和单独的文字消息不会触发。也可用 `SYS_Blackbox.Trigger("reason")` 或 `snapshot trigger test`。上一次尚未结束或间隔不足一秒时拒绝重复请求。
-- 默认故障前 5 秒、后 1 秒。窗口接口以毫秒计，前后各不超过 10000 ms，总和 1～12000 ms。后台按完整波形块复制，连续录波继续。快照按实际字节数占用整扇区，空间不足时回收最早快照。`snapshot list` 查看编号、运行、原因和长度。`partial=1` 提示窗口不足、缺帧或写入中断。无已提交数据的条目只保留触发信息。
+- 默认故障前 5 秒、后 1 秒。窗口接口以毫秒计，前后各不超过 10000 ms，总和 1～12000 ms。后台按完整波形块复制，连续录波继续。快照按实际字节数占用整扇区，空间不足时回收最早快照。`snapshot list` 查看编号、运行、原因和长度。`Window` 列为 `full` 表示窗口完整，`partial` 提示窗口不足、缺帧或写入中断。无已提交数据的条目只保留触发信息。
 - 512 帧队列按约 40 ms 或块满提交，突发断电仍可能丢掉 RAM 和未提交块。存储繁忙会延长窗口。通过 `blackbox status` 查看 `dropped` 和 `high`。备份前等待 `snapshot_busy=0`，停机后可用 `blackbox off` 等到 `pushed=flushed` 且 `event status` 的 `pending=0`。
 
 ### VirtualFAT 停机导出
@@ -128,13 +128,136 @@ python3 tools/parse_blackbox.py SNAPSHOT.BIN --snapshot 1 -o snapshot.csv
 
 将示例中的 1 换成实际运行或快照编号。旧版 `LOG_RAW.BIN` 可用 `python3 tools/parse_blackbox.py LOG_RAW.BIN -o old.csv` 解析。[波形工具](../../tools/parse_blackbox.py) 识别 BB01、BB02 和 SNP2，[事件工具](../../tools/parse_events.py) 识别 EV01 和 EV02。
 
+### 在本机演示 CLI
+
+没有开发板也可以在 Linux 终端体验命令行。用本机的 C/C++ 编译器、CMake 和 Ninja，在仓库根目录运行下面三行。编译完成后，再次打开只需最后一行。
+
+```bash
+cmake -S Tests/CLI -B build/CLI -G Ninja
+cmake --build build/CLI
+./build/CLI/cli_test demo
+```
+
+[本机演示](../../Tests/CLI/cli_test.cpp) 注入两台模拟电机的健康状态，用内存模拟片外 Flash。第一轮运行时，`0x202` 离线 200 ms 后恢复。程序重新挂载这片 Flash，开启第二轮运行，自动执行前三条查询。看到 `CAT_BSP>` 后，可以继续输入命令。
+
+| 输入 | 在本例中看什么 |
+| --- | --- |
+| `event list previous` | 按时间从新到旧看四条记录。顺着编号从 1 读到 4，可见掉线、撤销许可、恢复、重新放行。 |
+| `event fault previous` | 查看 `LAST FAULT`。上次运行第 6.060 秒，`0x202` 的反馈超时，状态从 `OK` 变为 `OFFLINE`。 |
+| `snapshot list` | 同一时刻触发了 `HEALTH_STOP` 快照，`Window` 为 `full` 表示采样窗口完整。 |
+| `motor list` | 当前两台电机都是 `OK`。模拟设备没有物理总线，`Bus` 显示 `-`。 |
+| `blackbox status` | `run=2 bank=B older=1`，当前正在写 B 区，上一轮记录仍在 A 区。 |
+
+输入 `help` 查看命令，输入 `exit` 或按 Ctrl+C 退出演示。演示运行固件的命令解析、事件记录、波形采样和存储代码。等待输入时模拟时钟暂停，退出后数据清空。硬件时序、总线收发与断电恢复需在实板验证。
+
+#### 跟着一次掉线读快照
+
+**第一步，在 `CAT_BSP>` 输入 `event list previous`。** `[queued]` 表示请求已排队，`[OK]` 表示读取成功。看 `EVENT LOG` 中 `Run #1` 的事件。`V` 列是事件发生时的母线电压，`-` 表示该条记录未携带电压。第 1 条 `OK -> OFFLINE (STALE)` 表示反馈超时。第 3 条 `OFFLINE -> OK (was STALE)` 表示已恢复，括号里保留上次故障的原因。两条记录相隔 200 ms。许可恢复后，实际运动仍取决于控制程序和驱动反馈。
+
+```text
+  ┌─────────────────────────────── EVENT LOG ────────────────────────────────┐
+  │  Run #1   /   Page 1   /   Count 4   /   Newest first                    │
+  ├──────┬──────────────┬───────┬────────────────┬───────────────────────────┤
+  │    # │     Time (s) │   V   │ Source         │ Event                     │
+  ├──────┼──────────────┼───────┼────────────────┼───────────────────────────┤
+  │    4 │     6.260000 │ 24.50 │ SYSTEM         │ HEALTH_ALLOWED            │
+  │    3 │     6.260000 │ 24.50 │ DJI 0x202      │ OFFLINE -> OK (was STALE) │
+  │    2 │     6.060000 │ 24.50 │ SYSTEM         │ HEALTH_STOP               │
+  │    1 │     6.060000 │ 24.50 │ DJI 0x202      │ OK -> OFFLINE (STALE)     │
+  └──────┴──────────────┴───────┴────────────────┴───────────────────────────┘
+```
+
+**第二步，输入 `event fault previous` 查看最近一次故障。** 详情使用本次上电以来的时分秒，时间带 3 位或 6 位小数。事件编号和快照编号各自计数。
+
+```text
+CAT_BSP> event fault previous
+
+  ┌──────────── LAST FAULT ────────────┐
+  │                                    │
+  │  Run          #1                   │
+  │  Event        #1                   │
+  │  Time         00:00:06.060         │
+  │  Device       DJI Motor            │
+  │  Bus          -                    │
+  │  ID           0x202                │
+  │  State        OK -> OFFLINE        │
+  │  Reason       Feedback Timeout     │
+  │  Mask         0x00000002           │
+  │  Voltage      24.50 V              │
+  │  Snapshot     #1                   │
+  │                                    │
+  └────────────────────────────────────┘
+```
+
+`Snapshot` 显示同一轮、同一微秒触发的 `HEALTH_STOP` 快照编号。若标记为 `(partial)`，可用 `snapshot list` 查看已提交字节数。显示 `-` 表示当前目录中没有匹配记录。快照仍在写入时，等 `blackbox status` 的 `snapshot_busy=0` 后再查。CLI 显示目录，原始波形保存在 `SNAPSHOT.BIN` 中。
+
+```text
+CAT_BSP> snapshot list
+
+  ┌───────┬───────┬─ SNAPSHOTS ──┬──────────┬─────────┬──────────────────────┐
+  │    ID │   Run │     Time (s) │    Bytes │ Window  │ Trigger              │
+  ├───────┼───────┼──────────────┼──────────┼─────────┼──────────────────────┤
+  │     1 │     1 │     6.060000 │    30092 │ full    │ HEALTH_STOP          │
+  └───────┴───────┴──────────────┴──────────┴─────────┴──────────────────────┘
+```
+
+**第三步，回到 Linux 终端。** 在仓库根目录运行以下命令。第一行重新运行固定演示并把模拟快照分区保存到新文件，已有同名文件会保留。查看实板数据时跳过第一行，改用[停机导出](#virtualfat-停机导出)获得的文件。
+
+```bash
+./build/CLI/cli_test demo_export build/CLI/SNAPSHOT.BIN
+python3 tools/parse_blackbox.py build/CLI/SNAPSHOT.BIN --list-snapshots
+python3 tools/parse_blackbox.py build/CLI/SNAPSHOT.BIN --snapshot 1 -o build/CLI/snapshot.csv
+less -S build/CLI/snapshot.csv
+```
+
+**第四步，核对采样值。** 在 `less` 中输入 `/6061000` 并按回车。该行时间为 6.061 秒，紧接着 6.060 秒的故障事件。再搜 `/6261000` 查看恢复。按 `q` 退出。下表节选实际采样行。
+
+| `timestamp_us` | `flags` 的最低位 | CH0 电压 | 读法 |
+| --- | --- | --- | --- |
+| 6059000 | 1 | 空 | 故障前最后一帧，允许运动 |
+| 6061000 | 0 | 24.5 V | 故障后的第一帧，运动许可已撤销 |
+| 6259000 | 0 | 空 | 恢复前最后一帧，仍禁止运动 |
+| 6261000 | 1 | 24.5 V | 恢复后的第一帧，重新放行 |
+
+本例按 500 Hz 录波，电压按 20 Hz 采样。空格表示该拍没有相应的通道值。快照保存已录制的波形，设备健康注册只提供状态和故障原因。若还要看转速或电流，先把它们绑定到 CH2～15 再运行。历史快照无法补录这些数据。
+
+### 用 USB 终端查电机与故障
+
+1. 接入支持数据传输的 USB 线。默认 CherryUSB 提供 CDC0（EricTool）与 CDC1（CLI）。选择名为 `CLI` 的接口，串口号由主机分配。若只显示两个普通串口，分别发送 `help` 确认。
+2. 用终端打开 CDC1，选择 UTF-8 文本、等宽字体和至少 80 列，关闭本地回显。回车用 CR、LF 或 CRLF。可选 115200、8N1、无流控，虚拟串口不会按此波特率限速。已安装 pyserial 时，Linux 用 `python3 -m serial.tools.list_ports -v` 列出设备，再用 `python3 -m serial.tools.miniterm /dev/ttyACM1 115200` 连接。Windows 可用 `python -m serial.tools.miniterm COM8 115200`。端口名按实际设备替换。按 Ctrl+] 退出 miniterm。
+3. 直接键入命令并回车。下面是一次典型排查的示例。`CAT_BSP> ` 是提示符，输入命令时省略它。
+
+```text
+CAT_BSP> motor list
+
+  ┌────┬──────────┬───────┬────────┬─ MOTORS ─┬─────┬────────┬───────────────┐
+  │  # │ Driver   │ Bus   │ ID     │ State    │ En  │ Age ms │ Reason        │
+  ├────┼──────────┼───────┼────────┼──────────┼─────┼────────┼───────────────┤
+  │  1 │ DJI      │ CAN1  │ 0x201  │ OK       │ on  │      2 │ -             │
+  │  2 │ DJI      │ CAN1  │ 0x202  │ OFFLINE  │ on  │     51 │ STALE (0x2)   │
+  ├────┴──────────┴───────┴────────┴──────────┴─────┴────────┴───────────────┤
+  │  Motors 2  /  Page 1/1                                                   │
+  └──────────────────────────────────────────────────────────────────────────┘
+
+CAT_BSP> health
+CAT_BSP> event fault previous
+CAT_BSP> snapshot list
+```
+
+`motor list` 每页显示最多 8 台电机，`motor list 2` 翻页。每次命令读取一份健康快照并筛选电机。`En` 是设备驱动上报的使能位，`health` 的 `Motion` 是综合运动许可。`Age ms` 为该次健康巡检时的反馈龄期，`-` 表示尚无有效时间。空列表时先确认电机已经初始化并完成健康巡检。查询不发送 CAN 控制指令。
+
+查看参数用 `param list` 和 `param get eric.div_ticks`。例如 `param set eric.div_ticks 5` 将遥测间隔改成 5 个传输任务循环，立即生效。想保留到下次上电时再执行 `param save` 并等待 `[OK]`。导出前先停机，确认运动许可关闭，输入 `msc on`，复制文件并弹出卷，最后执行 `msc off`。详细文件和命令见上方导出章节。
+
 ### CLI 命令速查
 
-[embedded-cli 接入](../../User_File/System/CLI/sys_cli.cpp) 的缓冲位于 `.ram_d1_data`。CDC1 和 RTT 通道 0 分别组行，回车或换行提交，最多 126 个可打印 ASCII 字符。超长行整行丢弃。`help` 列出命令，`help sysid` 显示参数。ST CDC 兼容模式下通过 RTT 操作，MSC 和 WinUSB 不可用。构建参数 `-DH7_ENABLE_CLI=OFF` 同时移除 CLI 源码与 embedded-cli 库，保留 USB 设备配置、EricTool 遥测和业务层的辨识接口。
+`help`、电机、健康、性能、IMU、黑匣子状态、事件和快照使用无颜色的 UTF-8 边框，表格最宽 78 列。快照、电机、事件、性能和 IMU 表格每个字段单独一列。长字段在原栏内续行，电压在事件列表和详情中均保留两位小数。使用中文字体时将框线设为单格宽。参数表保留 `key=value`，崩溃文本原样输出。脚本如按旧字段抓取 CLI 文本，需要同步调整。二进制日志和 CSV 的格式保持不变。
+
+[CLI 实现](../../User_File/System/CLI/sys_cli.cpp) 在 CDC1 和 RTT 各自的行缓冲中调用 embedded-cli 原位分词，帮助和执行共用一张只读命令表。带参数时须写全命令名。无参数的单个单词可按唯一前缀补全，存在多个候选时只显示候选。缓冲位于 `.ram_d1_data`。回车或换行提交，最多 126 个可打印 ASCII 字符。超长行整行丢弃。`help` 列出命令，`help sysid` 显示参数。ST CDC 兼容模式下通过 RTT 操作，MSC 和 WinUSB 不可用。构建参数 `-DH7_ENABLE_CLI=OFF` 同时移除 CLI 源码与 embedded-cli 库，保留 USB 设备配置、EricTool 遥测和业务层的辨识接口。
 
 | 命令 | 参数或用途 |
 | --- | --- |
 | `health` | ABI v6 健康快照与全部 8 个计时槽 |
+| `motor` | `list [页码]` 查电机名称、总线、ID、健康状态、使能、反馈龄期和原因位 |
 | `profile` | `show` 读取当前统计，`reset` 清零 |
 | `param` | `list`、`get <key>`、`set <key> <val>`、`save`、`reset` |
 | `imu` | `status` 查看姿态，`calib` 查看标定和安装矩阵 |
@@ -158,13 +281,42 @@ python3 tools/parse_blackbox.py SNAPSHOT.BIN --snapshot 1 -o snapshot.csv
 
 EXTI 和定时器分发先检查 `init_finished`。TIM4 的控制唤醒还检查 `ControlTaskHandle`，避免线程尚未创建就设置标志。TIM5 更新累计溢出次数。SPI2 完成回调依据当前片选端口和引脚判定是不是 BMI088 事务，再由器件状态机处理提前完成、在途和恢复；OSPI2 则有独立的轮询、收、发三个回调入口。接入新器件时应复用对应注册点，把长耗时计算移回任务上下文。[路由声明](../../User_File/System/Callback/callback.h) · [分发实现](../../User_File/System/Callback/callback.cpp)
 
-### Timestamp 把硬件计数延伸为 64 位微秒时间
+### Timestamp 统一使用 64 位整数微秒
 
-`SYS_Timestamp` 绑定 TIM5。计数器每微秒加一，`htim5.Init.Period` 为 `3600000000-1`；更新回调每小时累计一次溢出。读取时在短临界区取得溢出次数和计数，如果更新标志已经置位而中断尚未处理，就重读计数并补算一次溢出。这样在回绕点附近也能计算跨周期的龄期。C 模块可调用 `uint64_t SYS_Timestamp_Get_Microsecond(void);`，C++ 代码也可读 `SYS_Timestamp.Get_Now_Microsecond()`。移植时应同步核对时钟、预分频、自动重装值和时间戳乘数。[定时器配置](../../Core/Src/tim.c) · [时间接口](../../User_File/System/Timestamp/sys_timestamp.h) · [溢出处理](../../User_File/System/Timestamp/sys_timestamp.cpp)
+| 使用场景 | 推荐入口 | 时间含义 |
+| --- | --- | --- |
+| C 或 C++ 中获取此刻、标记反馈、计算超时 | `SYS_Timestamp_Get_Microsecond()` | 调用时读取 TIM5，返回 `uint64_t` 微秒 |
+| 控制目标、采样或本拍内多处需要同一时间 | `SYS_Control.Get_Cycle_Start_us()` | `Begin()` 唤醒后锁定的本拍起点，直到下一拍保持不变 |
+| 分析某段代码耗时 | `Sys_Profile_Begin()` 和 `Sys_Profile_End()` | 由现有 Profile 槽汇总，包含抢占时间 |
 
-### Critical 保留调用前的中断屏蔽状态
+`sys_timestamp.h` 可直接由 C 或 C++ 包含。判断超时先计算整数差值，需要秒数时再换算。不要先把长时间运行的两个绝对时间截成 `float` 再做相减。来自外部设备的时间戳还需要确认同一时基，未来时间戳应单独处理。
 
-`static inline uint32_t SYS_Enter_Critical(void)` 保存 PRIMASK 并屏蔽可屏蔽中断。每条退出路径都应把同一次调用得到的值交回 `static inline void SYS_Exit_Critical(uint32_t primask)`。两侧的内存屏障保护共享数据交接顺序。嵌套调用时，内层无条件打开中断会暴露外层尚未提交的数据。将临界区限制在状态更新或有界复制，退出之后再通知 RTOS、等待总线或调用应用回调。[临界区实现](../../User_File/System/Critical/sys_critical.h)
+```cpp
+#include "sys_timestamp.h"
+
+bool Feedback_Expired(uint64_t last_us, uint64_t timeout_us)
+{
+    const uint64_t now_us = SYS_Timestamp_Get_Microsecond();
+    return now_us < last_us || now_us - last_us > timeout_us;
+}
+```
+
+`SYS_Timestamp.Get_Current_Timestamp()` 和 `SYS_Timestamp.Get_Now_Microsecond()` 仍兼容旧 C++ 工程，前者转发到后者。两者使用同一个计数逻辑。浮点秒、毫秒换算供显示，`Class_Time` 表示可带符号的时长。新业务统一使用上表入口。
+
+`System_Init` 绑定并启动 TIM5。计数器每微秒加一，`ARR = 3600000000 - 1`，每小时触发更新。读取期间若硬件已置位更新标志而中断尚未处理，代码重读计数并补计一次回绕。读溢出次数、读 CNT、检查更新标志及必要的重读必须留在同一临界区。[定时器配置](../../Core/Src/tim.c) · [接口](../../User_File/System/Timestamp/sys_timestamp.h) · [回绕实现](../../User_File/System/Timestamp/sys_timestamp.cpp) · [跨 C/C++ 回归](../../Tests/Boundary_Regression/timestamp/timestamp_test.cpp)
+
+### Critical 统一复制共享快照
+
+包含 [sys_critical.h](../../User_File/System/Critical/sys_critical.h) 即可使用[快照复制接口](../../User_File/System/Critical/sys_atomic_copy.h)。适用范围为单核任务与可屏蔽中断之间的普通 RAM。写入方也要完整发布数据。
+
+| 需要的操作 | 入口 | 用法和边界 |
+| --- | --- | --- |
+| 取一个标量或小型平凡结构体 | `SYS_Atomic_Copy(source)` | C++ 左值，按值返回。适用于 ISR 更新的 64 位时间戳、性能槽或 SysID 状态 |
+| 把有界数据块复制到已有缓冲 | `SYS_Atomic_Copy_Bytes(dst, src, size)` | C 与 C++ 可用。两端有效且不重叠。BMI088 在临界区外构造矩阵或四元数，区内只复制分量 |
+| 读取完整健康信息 | `Sys_Health_GetSnapshot(&snapshot)` | 调用方检查返回值，保留 ABI、首尾序号与偶数校验 |
+| 多字段一致性、条件更新或读改写 | `SYS_Enter_Critical()` 和 `SYS_Exit_Critical(saved)` | 一次保存和恢复原 PRIMASK，覆盖完整事务。先后取两份独立副本可能跨过一次更新 |
+
+复制长度决定屏蔽中断的时间。不要在临界区内调用 RTOS、等待总线或格式化输出。PRIMASK 无法阻止 DMA、NMI 或调试器访问。DMA 缓冲仍需遵守所有权和缓存约定，调试器仍需按发布序号检查一致性。这里的 RAM 快照与黑匣子的故障波形快照用途不同。
 
 ## 两个由应用主动调用的策略
 
@@ -184,20 +336,20 @@ EXTI 和定时器分发先检查 `init_finished`。TIM4 的控制唤醒还检查
 
 ## 八个线程如何交接工作
 
-`Status_Task` 每 50 ms 汇总健康快照、观测事件与运行许可边沿并更新声光提示。`Control_Task` 每毫秒检查许可，默认每两拍把黑匣子样本写入 RAM。`Storage_Task` 管理 A/B 运行目录切换，从 RAM 取样编码 BB02 块、落盘 EV02 事件与独立故障快照，并负责参数和崩溃归档。CLI 由 `Transport_Task` 解析，保存参数、分页读事件等慢操作通过异步请求交给存储任务。
+例如，电机反馈超时后，`Status_Task` 在巡检中记录掉线。若健康许可从允许变为禁止，它还会触发故障快照。`Control_Task` 在下一拍检查许可并执行应用的停机分支，继续采样。`Storage_Task` 把事件和快照写入 Flash。之后从终端输入 `event list previous` 时，`Transport_Task` 提交读取请求，等存储任务返回后再打印这一页。
 
-下表按实际强实现列出等待点。栈字节数与 CMSIS 优先级见[内存与调度](../architecture/memory_dma_rtos.md)，创建顺序见[系统总览](../architecture/overview.md)。
+改业务时打开下表中的源码。函数名对应 [user_task.h](../../User_File/Task/user_task.h) 的声明，[freertos.c](../../Core/Src/freertos.c) 负责创建线程。栈大小和优先级见[内存与调度](../architecture/memory_dma_rtos.md)。
 
-| 线程与实现 | 何时运行 | 当前已完成的工作与接入位置 |
+| 任务入口 | 何时运行 | 职责与应用接入位置 |
 | --- | --- | --- |
-| [BMI088Task](../../User_File/Task/BMI088_Task.cpp) | 无限等待掩码 `0x0003` 中任一线程标志。 | 续传位触发 SPI 服务，有待处理样本时循环解算直到队列为空，再发布健康诊断和姿态遥测。 |
-| [ControlTask](../../User_File/Task/Control_Task.cpp) | TIM4 按 1 kHz 设置 `0x0001`，任务阻塞等标志。 | [`SYS_Control`](../../User_File/System/Control/sys_control.h) 管理本拍许可、采样和计时。业务控制和针对具体驱动的失能动作留给应用。 |
-| [CanTxTask](../../User_File/Task/Can_Tx_Task.cpp) | 提交事件唤醒；一个内核节拍超时后也会重试。 | 处理总线恢复，分别发送异步与周期帧。设备 API 返回请求入队状态，执行结果以反馈帧为准。 |
-| [TransportTask](../../User_File/Task/Transport_Task.cpp) | 各次发送尝试之间用 `osDelay(1)` 让出一个节拍。 | [`SYS_Transport`](../../User_File/System/Transport/sys_transport.cpp) 启动所选 USB 后端并绑定 BMI088 的 yaw、pitch、roll。处理 CDC1 与 RTT 命令，按分频值发送遥测。 |
-| [TIM_1ms_Task](../../User_File/Task/TIM_1ms_Task.cpp) | 按绝对节拍调用 `osDelayUntil`。 | 板载与应用回调共用任务文件顶部的 `TIM_1ms_Callback_Table`，可直接调整每项周期和顺序。 |
-| [StatusTask](../../User_File/Task/Status_Task.cpp) | 换算 50 ms 截止时间并调用 `osDelayUntil`；晚点会重新安排下一次期限。 | [`SYS_Status`](../../User_File/System/Health/sys_status.cpp) 更新健康快照、观测故障事件与快照触发边沿，并驱动声光提示。静音只作用于声音。 |
-| [InsTask](../../User_File/Task/Ins_Task.cpp) | 无限等待应用线程标志 `0x0001`。 | 当前只留有惯导扩展入口，调度器中的姿态解算由 BMI088Task 承担。 |
-| [StorageTask](../../User_File/Task/Storage_Task.cpp) | 正常空闲时休眠 5 个节拍，导出期间每轮休眠 1 个节拍。 | [存储服务](../../User_File/System/Storage/sys_storage_service.cpp) 处理挂载、参数、运行目录、EV02 事件、BB02 波形与独立快照刷写。复合模式下还负责 MSC 轮询和整个导出会话的读锁。 |
+| [`Control_Task`](../../User_File/Task/Control_Task.cpp) | TIM4 每 1 ms 设置标志 `0x0001`。 | 循环前初始化电机和绑定录波变量。在 [`SYS_Control.Begin()`](../../User_File/System/Control/sys_control.cpp) 后检查许可，分别写控制和停机动作。两条分支都调用 `End()` 完成采样与计时。 |
+| [`Can_Tx_Task`](../../User_File/Task/Can_Tx_Task.cpp) | 收到提交通知或等待满 1 个内核节拍。 | 处理总线恢复、一次性队列和周期槽。应用通过驱动提交目标，同一总线和 ID 的周期槽只保留最新待发值。执行结果看设备反馈。 |
+| [`BMI088_Task`](../../User_File/Task/BMI088_Task.cpp) | 样本入队置位 `0x0001`，FIFO 需续传置位 `0x0002`。 | 先处理续传，再按队列逐帧执行 VQF。批次结束时尝试发布健康计数和欧拉角，最短发布间隔 5 ms。上层融合可接入下一行的任务。 |
+| [`Ins_Task`](../../User_File/Task/Ins_Task.cpp) | 默认阻塞等待 `0x0001`，尚未接入唤醒源。 | 为轮速、视觉或导航融合预留。可从数据源通知 `InsTaskHandle` 或改用周期等待。默认栈 1 KiB，接入矩阵运算前先核对栈需求。 |
+| [`TIM1msTask`](../../User_File/Task/TIM_1ms_Task.cpp) | 按 1 ms 绝对节拍调度，逾期后重排。 | 把短小的周期工作加到 `TIM_1ms_Callback_Table`。同一拍的回调依次执行，避免阻塞。主控制环由 TIM4 独立唤醒。 |
+| [`Status_Task`](../../User_File/Task/Status_Task.cpp) | 每 50 ms 巡检。 | 额外探针在循环前注册。[`SYS_Status.Update()`](../../User_File/System/Health/sys_status.cpp) 更新健康、观察状态变化并控制声光提示。短于巡检周期的异常可由检测方主动调用 `SYS_Event.Warn()` 等接口。 |
+| [`Storage_Task`](../../User_File/Task/Storage_Task.cpp) | 有积压时连续处理，空闲延时 5 个节拍，导出期间每轮延时 1 个节拍。 | 挂载前注册应用参数。[存储服务](../../User_File/System/Storage/sys_storage_service.cpp) 管理参数、崩溃归档、A/B 波形、事件和快照。导出期间持有读锁并轮询 MSC。 |
+| [`Transport_Task`](../../User_File/Task/Transport_Task.cpp) | 每轮处理结束后延时 1 个节拍。 | [`SYS_Transport`](../../User_File/System/Transport/sys_transport.cpp) 先处理 CLI，再按 `eric.div_ticks` 分频发送遥测。初始化后可替换通道或绑定串口回调。循环里宜分批解包，避免拖慢终端和遥测。 |
 
 ### 自定义毫秒回调
 

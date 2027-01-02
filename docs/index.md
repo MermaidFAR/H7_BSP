@@ -6,6 +6,9 @@ CAT_BSP 是面向 RoboMaster、轮腿机器人和工业高动态运动控制的 
 
 | 你准备做什么 | 建议的阅读顺序 |
 | --- | --- |
+| 在电脑上练习排查电机掉线 | [运行本机 CLI](modules/system_and_apps.md#在本机演示-cli)，从事件时间[定位故障快照](modules/system_and_apps.md#跟着一次掉线读快照)。 |
+| 给任务加功能 | 从[八个任务入口](modules/system_and_apps.md#八个线程如何交接工作)选择接入位置，再核对[任务优先级和栈](architecture/memory_dma_rtos.md)。 |
+| USB 查询与故障回放 | 打开 CDC1，输入 `motor list`、`health`、`event fault previous`。[终端操作与示例](modules/system_and_apps.md#用-usb-终端查电机与故障) |
 | 首次编译工程 | 先按[构建与移植指南](guides/getting_started_and_porting.md)得到 ELF，再读[系统总览](architecture/overview.md)，跟着启动函数找到第一个任务。 |
 | 接入电机、传感器与整车控制 | 从[系统总览](architecture/overview.md)了解线程分工，再查[内存与调度](architecture/memory_dma_rtos.md)放置缓冲区，按[器件参考](modules/devices.md)绑定设备，最后在[任务接入契约](modules/system_and_apps.md)中确认运动许可。 |
 | 选择控制器或滤波器 | 在[算法目录](modules/algorithms.md)查输入、输出与失败约定，然后用[系统服务与应用](modules/system_and_apps.md)确定在哪个任务中运行。 |
@@ -17,7 +20,7 @@ CAT_BSP 是面向 RoboMaster、轮腿机器人和工业高动态运动控制的 
 | --- | --- |
 | [系统分层与启动](architecture/overview.md) | 上电后何时开放中断回调，何时创建任务，哪些模块直接包含了其他层的头文件。 |
 | [内存、DMA 与实时调度](architecture/memory_dma_rtos.md) | 链接器分区、缓存属性、堆的来源、静态占用、任务栈和中断优先级。 |
-| [BB02 波形、快照与事件协议](architecture/blackbox_bb02.md) | 片内/片外存储边界、A/B 运行目录、BB02 变长帧、独立故障快照与 EV02 二进制布局。 |
+| [BB02 波形、快照与事件协议](architecture/blackbox_bb02.md) | 分区与运行编号、变长帧、独立快照、EV02 记录及测试向量。 |
 | [板级总线](modules/bsp.md) | 六种总线或外设接口的收发入口、缓冲区与回调所有权，以及故障恢复条件。 |
 | [板载与外接器件](modules/devices.md) | BMI088 标定和安装方向、Flash、电源、声光、按键、电机反馈和上位机通信。 |
 | [算法参考](modules/algorithms.md) | 30 个实际模块的头文件、公开接口、数值条件和八个调用示例。 |

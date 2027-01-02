@@ -27,6 +27,24 @@
 3. **把完成回调视作交还缓冲的时刻。** 同一块在途发送缓冲应保留到完成或确认撤销。接收端按驱动的有效长度读取，并在复用前复制需要长期保留的数据。UART 的接收事件会切换缓冲后重新接收，回调期间能读到的数据不能当成长期不变的数组。[UART 接收事件与错误处理](../../User_File/BSP/UART/bsp_uart.cpp)
 4. **移植时逐个检查 DMA 控制器。** RAM_D1 的普通缓存区适合 CPU 数据。若自行改成缓存式 DMA 缓冲，先验证该控制器能到达该内存域，设计覆盖完整缓存行的维护与所有权交接，再分别验证收发方向。RAM_D2、RAM_D3 和 ITCMRAM 在这份映射中没有分配 DMA 缓冲的实例。MPU 的不可缓存设置无法修复总线本身的不可达问题。[工程内存约定](../../README.md) · [链接脚本](../../User_Config/Linker/h7_memory.ld)
 
+## RAM_DMA 还剩多少，哪些缓冲可以精简
+
+以 DM-MC02 默认 CherryUSB 构建为例，链接器为 `RAM_DMA` 保留 65,536 B。`.dma_buffer` 使用 **28,352 B**，其中符号自身 28,200 B，32 B 对齐共补齐 152 B。剩余 **37,184 B** 位于不可缓存专用区内。核对占用时先看 [链接脚本](../../User_Config/Linker/h7_memory.ld) 的 `RAM_DMA` 与 `RAM_D1` 边界，再对照 `build/Release/H7_BSP.map` 中的 `.dma_buffer`。以下按对象起始地址到下一对象起始地址计入对齐，USB 一行合并相关符号。
+
+| 模块 | 含对齐占用 | 可以从哪里节省 |
+| --- | ---: | --- |
+| UART | 11,200 B | 7 个管理对象各占 1,600 B。USART1、USART6 没有 RX/TX DMA，UART5 仅有 RX DMA。可以按方向检查固定数组，仍需保留轮询发送和回调管理。 |
+| USB 与 EricTool | 7,584 B | CherryUSB 使用自己的端点缓冲，公共 `USB0_Manage_Object` 仍内嵌 ST 后端的双接收、单发送数组，各 512 B。 |
+| SPI | 6,528 B | 6 个管理对象各占 1,088 B。本板初始化 SPI2 和 SPI6，后者用于 WS2812。 |
+| OSPI | 2,176 B | 2 个管理对象各占 1,088 B。本板外部 Flash 使用 OSPI2。 |
+| ADC | 864 B | 3 个管理对象各占 288 B。本板只初始化 ADC1。 |
+
+**怎样理解 7,552 B 的优化空间。** 在临时 Release 构建中按 USB 后端裁掉三块 ST 数组后，占用降至 26,816 B。再按本板配置裁掉 ADC2/3、SPI1/3/4/5 和 OSPI1 对象后，降至 20,800 B。两项合计 7,552 B。切回 ST 单 CDC 时原有占用 22,336 B，仍需要 ST 的缓冲。UART 的潜在优化没有计入以上数字。各端点的异步传输必须持有有效缓冲直到完成，即使 USB 控制器的内部 DMA 已关闭。
+
+**如何把容量交给通用 RAM。** 当前固件保留 64 KiB MPU 窗口和完整实例集。单独减少数组只增加专用区余量，`RAM_D1` 仍从 `0x24010000` 开始。若后续确有普通 RAM 压力，先完成板型裁剪及并发收发回归，再评估把窗口缩至 32 KiB，`RAM_D1` 起点移至 `0x24008000`，长度增至 288 KiB。未经裁剪的默认构建只有 4,416 B 余量，按上述两项裁剪后才有 11,968 B。必须同步核对 [CubeMX 配置](../../H7_BSP.ioc)、[MPU 区域](../../Core/Src/main.c)、链接脚本和越界断言，并复核两种 USB 后端、启动清零范围和实际缓存一致性。
+
+核对入口包括[板载初始化](../../User_File/System/Init/sys_init.cpp)、[串口 DMA 配置](../../Core/Src/usart.c)、[USB 缓冲结构](../../User_File/BSP/USB/bsp_usb.h)和 [CherryUSB 端点](../../User_File/BSP/USB/bsp_usb_cherry.cpp)。
+
 ## 两块静态数组如何组成一个 RTOS 堆
 
 `configTOTAL_HEAP_SIZE` 为 65536 字节。CMake 默认把 `H7_FREERTOS_DTCM_HEAP_SIZE` 设为 49152 字节，补丁将余下的 16384 字节放进 `.ram_d1_data.freertos_heap`。两块数组通过 `SYS_FreeRTOS_Heap_Regions` 按地址从低到高交给 `heap_5`，末项用空地址和零长度终止。这样可以让一部分内核对象使用 DTCM，同时为普通数据和主栈留出空间。区域间有地址间隔，单次申请仍须在一块足够大的连续空闲区内完成。[堆区域定义](../../User_Config/FreeRTOS_Patch/heap_regions_patched.c) · [构建参数](../../CMakeLists.txt)
@@ -44,9 +62,9 @@
 | CanTxTask | `Can_Tx_Task` | `osPriorityHigh` | 4096 | 处理总线恢复、异步队列和周期槽，随后等待 `BSP_CAN_TX_READY_FLAG`。若一个内核节拍仍未收到事件，就重新检查，覆盖 FIFO 忙等情况。 |
 | TransportTask | `Transport_Task` | `osPriorityNormal` | 8192 | 初始化 USB，处理 CLI 并绑定三个欧拉角通道。每次尝试发送后延时一个内核节拍，传输耗时与 USB 忙状态会影响实际吞吐量。 |
 | TIM_1ms_Task | `TIM1msTask` | `osPriorityLow` | 4096 | 用绝对节拍逐毫秒分发可配置的回调表，板载默认周期为 1、10、50 或 128 毫秒。遇到超期时从当前节拍重排下一次截止点，避免突发连发。 |
-| StatusTask | `Status_Task` | `osPriorityLow` | 2048 | 按 50 毫秒绝对周期汇总健康、观测事件边沿与电源稳态并更新声光反馈。遇到超期会从当前时间重新安排下一次截止点。 |
+| StatusTask | `Status_Task` | `osPriorityLow` | 2048 | 按 50 毫秒绝对周期汇总健康、检查事件边沿和主电源稳定时间并更新声光反馈。遇到超期会从当前时间重新安排下一次截止点。 |
 | InsTask | `Ins_Task` | `osPriorityLow` | 1024 | 无限等待应用标志，保留惯导扩展入口。当前姿态解算由 BMI088Task 承担。 |
-| StorageTask | `Storage_Task` | `osPriorityLow` | 4096 | 管理 FlashDB、崩溃归档、A/B 运行目录、BB02 波形、EV02 事件、故障快照与停机导出。W25Q64JV 的超时检查由毫秒任务维护。 |
+| StorageTask | `Storage_Task` | `osPriorityLow` | 4096 | 管理参数、崩溃归档、运行目录、波形、事件、故障快照与停机导出。W25Q64JV 的超时检查由毫秒任务维护。 |
 
 ## NVIC 决定谁能打断谁
 
@@ -66,16 +84,18 @@
 
 `SYS_Enter_Critical()` 保存 PRIMASK，屏蔽可配置优先级的中断并执行内存屏障。退出时把保存值传回 `SYS_Exit_Critical(primask)`，让嵌套调用回到进入前的屏蔽状态。只在区内处理有界的状态更新，队列通知、阻塞等待和协议处理放到区外。屏蔽太久会推迟这里所有常用外设的响应，单靠提高线程优先级无法补回。移植补丁还在 SysTick 的入口、普通返回和转入调度处插入跟踪钩子，便于用 SystemView 区分中断开销与被唤醒线程的运行时间。[临界区源码](../../User_File/System/Critical/sys_critical.h) · [SysTick 补丁](../../User_Config/FreeRTOS_Patch/port_patched.c)
 
+小型普通数据快照可用 `SYS_Atomic_Copy`，已有目标缓冲区可用 `SYS_Atomic_Copy_Bytes`。读改写与带硬件判定的复合操作仍用显式临界区。[选择接口与边界](../modules/system_and_apps.md#critical-统一复制共享快照)
+
 ## 如何解读当前两份链接结果
 
 下表来自默认 CherryUSB 配置的 Release 和 Debug 映射。每个区从起点统计到最高已分配端点，包含段间对齐空间。初始化数据的加载镜像占用 Flash，运行副本占用 RAM；`NOLOAD` 段只计运行空间。调试符号没有被当作 ITCM 内容。链接结果记录当时的构建，源码再次变化后需用对应 preset 重建再更新图表。[机器可读统计](../../Assets/Architecture/architecture_manifest.json)
 
 | 区域 | Release 静态占用 | Debug 静态占用 |
 | --- | ---: | ---: |
-| FLASH | 167760 B（16.00%） | 194524 B（18.55%） |
+| FLASH | 168732 B（16.09%） | 195552 B（18.65%） |
 | DTCMRAM | 108328 B（82.65%） | 108344 B（82.66%） |
 | RAM_DMA | 28352 B（43.26%） | 28352 B（43.26%） |
-| RAM_D1 | 186968 B（71.32%） | 186968 B（71.32%） |
+| RAM_D1 | 183416 B（69.97%） | 183416 B（69.97%） |
 | RAM_D2 | 0 B（0.00%） | 0 B（0.00%） |
 | RAM_D3 | 4096 B（25.00%） | 4096 B（25.00%） |
 | ITCMRAM | 0 B（0.00%） | 0 B（0.00%） |

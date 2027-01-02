@@ -4,10 +4,20 @@
 
 ## 2027-01-02
 
+### 系统公共接口与终端诊断
+
+- C 与 C++ 的当前时间读法统一为 `SYS_Timestamp_Get_Microsecond()`，保留兼容的 C++ 包装。区分控制周期起点与调用时刻。
+- 共享标量和有界缓冲区统一使用快照复制接口。矩阵和四元数仅在临界区内复制分量。健康快照保留 ABI 和发布序号校验。
+- 二阶陷波与低通共用直接 I 型 Biquad 递推，独立保存系数和历史状态。原有初始化与周期接口保持可用。
+- CLI 增加只读 `motor list [页码]`，使用 `CAT_BSP> ` 提示符。补充 [DMA 按模块用量](docs/architecture/memory_dma_rtos.md)及[终端使用步骤](docs/modules/system_and_apps.md)。
+- 补齐八个任务入口的触发、分工和扩展说明。[本机 CLI 演示](docs/modules/system_and_apps.md#在本机演示-cli)可在 Linux 上重放电机超时、查询上次事件并导出模拟快照。
+- CLI 以无颜色的 UTF-8 边框显示列表和详情。`event fault previous` 按运行编号和触发时刻关联 `HEALTH_STOP` 快照。串口显示格式有变，日志存储格式不变。
+- 快照等多字段列表逐列分隔。CLI 只保存列宽，按需生成框线，参数直接写入发送区。命令表和帮助共用只读数据，CDC1、RTT 分别原位分词。
+
 ### BB02 双区录波、独立快照和 EV02 事件
 
 - 主电源稳定后自动开始，支持手动开始。每次有效运行切换波形和事件区，启动事件独立记录，健康许可撤销或手动触发时按窗口保存快照。
-- 16 通道支持按变量类型变长记录和通道分频。增加 `SYS_Event.Info/Warn/Error` 短文本接口，保留数值接口。CLI 支持查看上一轮和快照，USB 导出运行目录、波形与事件，详见[使用说明](docs/modules/system_and_apps.md)与[协议说明](docs/architecture/blackbox_bb02.md)。
+- 16 通道支持按变量类型变长记录和通道分频。增加 `SYS_Event.Info/Warn/Error` 短文本接口，保留数值接口。CLI 支持查看上一轮和快照，USB 导出运行目录、波形与事件，详见[使用说明](docs/modules/system_and_apps.md)。
 - 片外参数和崩溃区域保持原址。固件直接使用 A/B 布局，首次运行按区回收旧波形，无需手动格式化。工具继续读取 BB01 和 EV01。
 
 ### 控制周期与用户任务

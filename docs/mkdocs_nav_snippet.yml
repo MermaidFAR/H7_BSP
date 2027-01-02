@@ -3,7 +3,7 @@ nav:
   - 系统架构:
       - 系统分层与启动: architecture/overview.md
       - 内存、DMA 与调度: architecture/memory_dma_rtos.md
-      - 黑匣子、快照与事件协议: architecture/blackbox_bb02.md
+      - 黑匣子波形与快照协议: architecture/blackbox_bb02.md
   - 模块参考:
       - 板级总线: modules/bsp.md
       - 板载与外接器件: modules/devices.md

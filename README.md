@@ -44,8 +44,12 @@ cmake --build --preset Release --parallel
 - **源码调试**：使用 SEGGER Ozone 打开 [H7\_BSP.jdebug](H7_BSP.jdebug)（或用 GDB 加载 Debug ELF），展开 `SYS_Health` 查看整车健康与 DWT 计时统计，展开 `BSP_BMI088` 查看姿态与传感器状态。
 - **调度分析**：使用 SEGGER SystemView 打开 [H7\_BSP.SVPrj](H7_BSP.SVPrj) 查看任务抢占、中断耗时与栈水位。
 - **曲线遥测**：`EricTool_USB` / `EricTool_UART` 支持 JustFloat 绘图与 `variable:value#` 调参指令，示例见 [Transport\_Task.cpp](User_File/Task/Transport_Task.cpp)。
-- **复合 USB 与命令行**：默认 CherryUSB 提供 CDC0（EricTool）、CDC1（CLI）、WinUSB 和只读 MSC。在 CDC1 或 RTT 通道 0 输入 `help` 查看十一组命令，`health` 查看 ABI v6 与 8 个 DWT 计时槽，`eric winusb` / `eric cdc` 切换遥测通道。构建时传入 `-DH7_USB_USE_CHERRYUSB=OFF` 可切回 ST 单 CDC，此时 CLI 仍走 RTT。
-- **停机日志导出**：按住板载 Key 上电，或在运动许可关闭后输入 `msc on`。复制只读 FAT16 卷中的运行目录、波形、快照和事件文件。主机弹出后执行 `msc off`。导出期间禁止运动与 SysID 激励。
+- **复合 USB 与命令行**：默认 CherryUSB 提供 CDC0（EricTool）、CDC1（CLI）、WinUSB 和只读 MSC。在 CDC1 或 RTT 通道 0 输入 `help` 查看十二组业务命令，`motor list` 查询电机，`health` 查看 ABI v6 与 8 个 DWT 计时槽，`eric winusb` / `eric cdc` 切换遥测通道。构建时传入 `-DH7_USB_USE_CHERRYUSB=OFF` 可切回 ST 单 CDC，此时 CLI 仍走 RTT。
+- **停机日志导出**　按住板载 Key 上电，或在运动许可关闭后输入 `msc on`。复制只读 FAT16 卷中的运行目录、波形、快照和事件文件。主机弹出后执行 `msc off`。导出期间禁止运动与 SysID 激励。
+
+**终端入门**　用 UTF-8、等宽字体和至少 80 列打开 CDC1（CLI），行尾选 CR 或 LF。看到 `CAT_BSP>` 后输入 `motor list` 查看电机，`event list previous` 查上轮事件，`event fault previous` 看带边框的故障详情和关联快照编号。[查询电机、参数与故障](docs/modules/system_and_apps.md#用-usb-终端查电机与故障)
+
+**无板演示**　按[本机 CLI 教程](docs/modules/system_and_apps.md#在本机演示-cli)编译后，运行 `./build/CLI/cli_test demo`。用模拟电机重放一次掉线，按事件时间[找到快照中的采样行](docs/modules/system_and_apps.md#跟着一次掉线读快照)。业务接入位置见[八个任务的分工](docs/modules/system_and_apps.md#八个线程如何交接工作)。
 
 **重启后排查**　默认在主电源稳定 250 ms 后自动开始，A/B 两区保留最近两次有效运行。输入 `blackbox status` 查看当前区域，`event fault previous` 查询上次故障，`event list startup` 查启动异常，`snapshot list` 查快照，`crash show` 查处理器异常。升级后可直接记录。首次使用 A、B 区时会分别复用原有波形空间，需留存的旧数据请在升级前导出。详见[系统服务指南](docs/modules/system_and_apps.md)。
 
@@ -143,7 +147,7 @@ USB_DEVICE/                 ST USB CDC 接口实现（兼容回退路径）
 User_Config/                自有链接脚本、FreeRTOS heap_5 补丁与探针烧录配置
 SystemView/                 SEGGER SystemView 与 RTT
 Tests/                      主机端算法、驱动边界与系统 HIL 回归测试套件
-tools/                      策略权重导出与黑匣子波形/事件解析脚本
+tools/                      策略权重导出、波形和事件解析脚本
 docs/                       CAT_BSP 中文开发者手册与架构图生成/校验脚本
 Assets/                     离线架构 SVG 图集、交互式 HTML 与清单 JSON
 cmake/                      GNU Arm / Clang 工具链与 CubeMX 构建接入
@@ -163,12 +167,16 @@ cmake/                      GNU Arm / Clang 工具链与 CubeMX 构建接入
 | **策略与系统辨识** | 零堆定长 Policy（MLP / PyTorch GRUCell 推理）、SysID（16 位 PRBS 与线性/对数扫频）；默认 1 kHz 控制模板将激励写入 500 Hz 黑匣子而不直接驱动电机 | [Policy](User_File/Middleware/Algorithm/Policy) · [SysID](User_File/Middleware/Algorithm/SysID) · [权重导出](tools/export_policy_weights.py) |
 | **数学与容器** | Basic、Complex、定长 Matrix、Quaternion、Slope、FSM、Queue、Pulse 周期分频 | [Algorithm](User_File/Middleware/Algorithm) |
 | **应用策略** | SpinMode（云台/底盘坐标变换与小陀螺速度前馈）、PowerControl（底盘功率限制与 RLS 辨识） | [SpinMode](User_File/Application/SpinMode) · [PowerControl](User_File/Application/PowerControl) · [系统与应用](docs/modules/system_and_apps.md) |
-| **存储与导出** | W25Q64JV 上的 FlashDB 参数表、崩溃归档、A/B 双区 BB02 波形、EV02 事件、独立故障快照及停机只读 Virtual FAT16 | [Storage](User_File/System/Storage) · [协议说明](docs/architecture/blackbox_bb02.md) · [波形解析](tools/parse_blackbox.py) · [事件解析](tools/parse_events.py) |
+| **存储与导出** | W25Q64JV 上的参数、崩溃归档、A/B 波形、事件与独立快照，停机时只读导出 | [Storage](User_File/System/Storage) · [协议说明](docs/architecture/blackbox_bb02.md) · [波形解析](tools/parse_blackbox.py) · [事件解析](tools/parse_events.py) |
 | **系统与调试** | 统一初始化、临界区、回调分发、微秒时间戳、整车健康快照、DWT WCET、CmBacktrace、embedded-cli、EricTool（USB/UART） | [System](User_File/System) · [EricTool](User_File/Device/Peripheral/EricTool) |
 
 ## 硬件与实时性设计
 
+**统一时间与快照接口**　C 和 C++ 使用 `SYS_Timestamp_Get_Microsecond()` 取当前微秒时间，控制周期内需要统一起点时使用 `SYS_Control.Get_Cycle_Start_us()`。小型共享值用 `SYS_Atomic_Copy`，已有目标缓冲区用 `SYS_Atomic_Copy_Bytes`。[使用边界与旧接口](docs/modules/system_and_apps.md#timestamp-统一使用-64-位整数微秒)
+
 ### 1. STM32H7 内存与 DMA 布局
+
+默认 CherryUSB 构建在 64 KiB 的 DMA 专用区占用 28,352 B。余量与普通 D1 RAM 分区独立。见 [DMA 占用明细与裁剪测算](docs/architecture/memory_dma_rtos.md#ram_dma-还剩多少哪些缓冲可以精简)。
 
 工程通过 [h7\_memory.ld](User_Config/Linker/h7_memory.ld) 与 MPU 配置管理内存，FreeRTOS 采用 `heap_5`（默认总量 64 KiB = 48 KiB DTCMRAM + 16 KiB RAM_D1，DTCMRAM 份额可通过 `H7_FREERTOS_DTCM_HEAP_SIZE` 调整）：
 
@@ -219,9 +227,9 @@ cmake/                      GNU Arm / Clang 工具链与 CubeMX 构建接入
 | [`CanTxTask`](User_File/Task/Can_Tx_Task.cpp) | `osPriorityHigh`（40） | 4 KiB | 处理三路 CAN 的异步队列、周期帧与总线恢复，事件唤醒并以 1 ms 超时重试 |
 | [`TransportTask`](User_File/Task/Transport_Task.cpp) | `osPriorityNormal`（24） | 8 KiB | 启动 USB 栈、服务 CDC1 / RTT 命令，并通过 EricTool 发送遥测 |
 | [`TIM_1ms_Task`](User_File/Task/TIM_1ms_Task.cpp) | `osPriorityLow`（8） | 4 KiB | 分发后台周期回调，包括 Flash 超时、按键、UART 恢复、SPI 服务、ADC、灯效及每 128 ms 的 BMI088 温控 |
-| [`StatusTask`](User_File/Task/Status_Task.cpp) | `osPriorityLow`（8） | 2 KiB | 以 20 Hz 汇总整车健康、观测事件与快照触发边沿并驱动状态灯与蜂鸣器 |
+| [`StatusTask`](User_File/Task/Status_Task.cpp) | `osPriorityLow`（8） | 2 KiB | 以 20 Hz 汇总健康，观察事件和快照触发边沿，驱动状态灯与蜂鸣器 |
 | [`InsTask`](User_File/Task/Ins_Task.cpp) | `osPriorityLow`（8） | 1 KiB | 预留惯性导航扩展口，当前阻塞等待应用事件 |
-| [`StorageTask`](User_File/Task/Storage_Task.cpp) | `osPriorityLow`（8） | 4 KiB | 处理 FlashDB 参数、崩溃归档、A/B 运行目录、BB02 波形、EV02 事件、故障快照与停机 MSC 导出 |
+| [`StorageTask`](User_File/Task/Storage_Task.cpp) | `osPriorityLow`（8） | 4 KiB | 处理参数、崩溃归档、A/B 波形、事件、快照及停机 MSC 导出 |
 
 ## 开发约定
 
@@ -233,7 +241,7 @@ cmake/                      GNU Arm / Clang 工具链与 CubeMX 构建接入
 
 ## 文档与参考
 
-- 开发者手册：[CAT\_BSP 文档中心](docs/index.md) · [内存与实时调度](docs/architecture/memory_dma_rtos.md) · [BB02 黑匣子与快照协议](docs/architecture/blackbox_bb02.md) · [上手与移植指南](docs/guides/getting_started_and_porting.md)
+- 开发者手册：[CAT\_BSP 文档中心](docs/index.md) · [内存与实时调度](docs/architecture/memory_dma_rtos.md) · [上手与移植指南](docs/guides/getting_started_and_porting.md)
 - 电机驱动说明：[DJI 电机驱动](User_File/Device/Peripheral/Motor/DJImotor/dji_motor.md) · [达妙电机驱动](User_File/Device/Peripheral/Motor/DMmotor/dm_motor.md)
 - 版本变更记录：[CHANGELOG.md](CHANGELOG.md)
 - 官方硬件参考：ST AN4891（STM32H7 系统架构与性能）、ST AN4839（STM32F7/H7 一级缓存）
