@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""只读校验文档、离线图集及重复生成的一致性。只使用标准库。"""
+"""只读校验固件语法约定、文档、离线图集及重复生成的一致性。只使用标准库。"""
 from __future__ import annotations
 
 import json
@@ -9,7 +9,7 @@ import shlex
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -30,6 +30,7 @@ HTML = ASSETS / "CAT_BSP_Architecture.html"
 MANIFEST = ASSETS / "architecture_manifest.json"
 FENCES = re.compile(r"^ {0,3}(`{3,}|~{3,})([^\n]*)\n(.*?)^ {0,3}\1[ \t]*$", re.M | re.S)
 MD = sorted(DOCS.rglob("*.md"))
+PUBLISHED_MD = (*MD, ROOT / "README.md", ROOT / "README.en.md")
 
 
 def require(condition: bool, message: str) -> None:
@@ -41,11 +42,12 @@ def read(path: Path) -> str:
     return path.read_text(encoding="utf-8")
 
 
-def blocks(languages: set[str]) -> Iterator[tuple[Path, str]]:
-    for path in MD:
-        for match in FENCES.finditer(read(path)):
+def blocks(languages: set[str], paths: Iterable[Path] = MD) -> Iterator[tuple[Path, str, int]]:
+    for path in paths:
+        source = read(path)
+        for match in FENCES.finditer(source):
             if match[2].strip().lower() in languages:
-                yield path, match[3]
+                yield path, match[3], source.count("\n", 0, match.start(3)) + 1
 
 
 def manifest() -> dict:
@@ -65,7 +67,7 @@ def check_links() -> None:
         require((DOCS / file).is_file(), f"缺少 docs/{file}")
     syntax = re.compile(r"\]\(\s*(?:<([^>\n]+)>|((?:\\.|[^\s()]|\([^()\n]*\))+))"
                         r"(?:\s+[\"'][^\n]*?[\"'])?\s*\)")
-    for path in (*MD, ROOT / "README.md", ROOT / "README.en.md"):
+    for path in PUBLISHED_MD:
         content = read(path)
         fragment = FENCES.sub("", content)
         for m in syntax.finditer(fragment):
@@ -88,8 +90,8 @@ def check_links() -> None:
 
 def check_mermaid() -> None:
     diagrams = list(blocks({"mermaid"}))
-    require(any(path.name == "overview.md" for path, _ in diagrams), "总览缺少启动流程图")
-    for path, body in diagrams:
+    require(any(path.name == "overview.md" for path, _, _ in diagrams), "总览缺少启动流程图")
+    for path, body, _ in diagrams:
         lines = [line.strip() for line in body.splitlines() if line.strip()]
         require(bool(lines) and lines[0] == "graph TD", f"{path}: Mermaid 首行须为 graph TD")
         require(not re.search(r"^\s*(?:flowchart|sequenceDiagram|stateDiagram\w*|classDiagram|erDiagram)\b",
@@ -157,21 +159,43 @@ def check_architecture_tables(data: dict) -> None:
                     f"{preset} 的 {name} 静态占用与清单不符")
 
 
-def check_examples() -> None:
-    forbidden = {
-        "禁用的 C++ 或 RTOS 写法": r"\b(?:auto|new|delete|static_cast|reinterpret_cast|xTaskCreate\w*|vTaskDelay\w*)\b|\benum\s+class\b|\bstd\s*::\s*vector\b",
-        "范围 for": r"\bfor\s*\([^;()]*?(?<!:):(?!:)",
-        "lambda": r"\[[\w\s,=&*]*\]\s*(?:\([^;{}]*\)\s*)?(?:mutable\s*)?(?:->[^{};]*)?\{",
+FIRMWARE_RULES = {
+    "禁用的 C++ 写法": r"\b(?:auto|static_cast|reinterpret_cast)\b|\benum\s+(?:class|struct)\b|\bstd\s*::\s*initializer_list\b",
+    "范围 for": r"\bfor\s*\([^;()?{}]*?(?<!:):(?!:)",
+    "lambda": r"(?<!\w)\[[\w\s,=&*]*\]\s*(?:\([^;{}]*\)\s*)?(?:mutable\s*)?(?:->[^{};]*)?\{",
+}
+# 保留引号形式的头文件路径供示例检查，忽略注释和字面量（例如 CLI 的 "auto"）。
+CPP_TOKENS = re.compile(r'(#\s*include\s*"[^"\n]+")|'
+                        r"""//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'""", re.S)
+
+
+def check_cpp(path: Path, body: str, rules: dict[str, str], first_line: int = 1) -> None:
+    code = CPP_TOKENS.sub(lambda m: m[1] or " " + "\n" * m[0].count("\n"), body)
+    if path.suffix in {".h", ".hpp"}:
+        guard = path.name.upper().replace(".", "_")
+        require(re.match(rf"\s*#ifndef\s+{guard}\s+#define\s+{guard}\b", code),
+                f"{path}: 头文件保护宏应为 {guard}")
+    for label, pattern in rules.items():
+        hit = re.search(pattern, code)
+        if hit:
+            line = first_line + code.count("\n", 0, hit.start())
+            raise ValueError(f"{path}:{line}: {label}（{hit[0]}）")
+
+
+def check_firmware_and_examples() -> None:
+    for path in sorted((ROOT / "User_File").rglob("*")):
+        if path.suffix in {".h", ".hpp", ".c", ".cpp"}:
+            check_cpp(path, read(path), FIRMWARE_RULES)
+    example_rules = {
+        **FIRMWARE_RULES,
+        "禁用的 C++ 或 RTOS 写法": r"\b(?:new|delete|xTaskCreate\w*|vTaskDelay\w*)\b|\bstd\s*::\s*vector\b",
         "缺少 f 后缀的浮点字面量": r"(?<![\w.])(?:\d+\.\d*|\.\d+)(?:[eE][+-]?\d+)?(?![\w.])|(?<![\w.])\d+[eE][+-]?\d+(?![\w.])",
         "无符号整数字面量后缀": r"\b(?:0[xX][0-9A-Fa-f]+|\d+)(?:[uU][lL]*|[lL]+[uU])\b",
         "双精度数学函数": r"\b(?:fabs|sqrt|sin|cos|exp|fmod)\s*\(",
         "直接包含 FreeRTOS 头文件": r'#\s*include\s*[<"](?:FreeRTOS|task|queue|semphr|event_groups|timers)\.h[>"]',
     }
-    for path, body in blocks({"c", "cpp", "c++", "cc", "cxx"}):
-        code = re.sub(r"/\*.*?\*/|//[^\n]*", "", body, flags=re.S)
-        for label, pattern in forbidden.items():
-            hit = re.search(pattern, code)
-            require(not hit, f"{path}: {label}（{hit[0] if hit else ''}）")
+    for path, body, first_line in blocks({"c", "cpp", "c++", "cc", "cxx"}, PUBLISHED_MD):
+        check_cpp(path, body, example_rules, first_line)
 
 
 def check_svg() -> None:
@@ -276,7 +300,7 @@ def check_repeat() -> None:
 def main() -> int:
     checks: tuple[tuple[str, Callable[[], None]], ...] = (
         ("Markdown 相对链接与 MkDocs 导航", check_links), ("Mermaid 图种与条件边", check_mermaid),
-        ("源码路径、算法与关键接口", check_sources), ("C with Classes 示例", check_examples),
+        ("源码路径、算法与关键接口", check_sources), ("自有固件与示例的 C with Classes 语法", check_firmware_and_examples),
         ("SVG 结构与模块覆盖", check_svg), ("离线 HTML 及嵌入清单", check_offline),
         ("图集与两次独立生成结果一致", check_repeat))
     failed = 0
