@@ -633,6 +633,10 @@ void test_seqlock(VirtualRobotRig &rig, Report &r)
             "异步读取期间插入一次真实发布，末尾复读首序号能识别其间发生的版本变化。");
 }
 
+// 前 1 s 留给初始辨识，后 2 s 覆盖 80 W 到 45 W 的预算阶跃。
+constexpr int identification_warmup_ms = 1000;
+constexpr double coefficient_tolerance_percent = 1.0;
+
 struct CoefficientTrace
 {
     CoefficientTrace(double initial, double truth)
@@ -644,6 +648,10 @@ struct CoefficientTrace
     {
         const double previous_error = std::abs(estimate - reference);
         const double new_error = std::abs(updated - reference);
+        // 两个系数共同拟合带纹波的功率，单次误差回升只作诊断。
+        // 预热后逐拍检查，包括拒绝本次测量、沿用上次估计的周期。
+        if (elapsed_ms > identification_warmup_ms)
+            steady_max_error = std::max(steady_max_error, new_error);
         if (accepted && new_error > previous_error)
         {
             ++reversals;
@@ -662,12 +670,14 @@ struct CoefficientTrace
     void report(Report &r, const std::string &key, const std::string &label) const
     {
         const double error = std::abs(estimate - reference);
+        const double tolerance = reference * (coefficient_tolerance_percent / 100.0);
         r.metric(key + "_baseline", baseline);
         r.metric(key + "_true", reference);
         r.metric(key + "_final", estimate);
         r.metric(key + "_minimum", minimum);
         r.metric(key + "_absolute_error", error);
         r.metric(key + "_relative_error_percent", 100.0 * error / reference);
+        r.metric(key + "_steady_max_relative_error_percent", 100.0 * steady_max_error / reference);
         r.metric(key + "_error_increase_count", reversals);
         r.metric(key + "_max_error_increase", largest_increase);
         if (reversals != 0)
@@ -677,11 +687,12 @@ struct CoefficientTrace
             r.metric(key + "_first_increase_after", first_after);
         }
         r.check(minimum >= baseline, label + "在整个辨识过程中均达到初始化下限。");
-        r.check(error <= 0.01 * reference, label + "在三秒末的相对误差不超过百分之一。");
-        r.check(reversals == 0, label + "在每次接纳样本后与真值的绝对误差均未增大。");
+        r.check(error <= tolerance, label + "在三秒末的相对误差不超过百分之一。");
+        r.check(steady_max_error <= tolerance, label + "在预热后的每个控制周期内相对误差均不超过百分之一。");
     }
 
     double baseline, reference, estimate, minimum;
+    double steady_max_error = 0.0;
     int reversals = 0;
     int first_reversal_ms = 0;
     double first_before = 0.0, first_after = 0.0, largest_increase = 0.0;
@@ -700,6 +711,7 @@ void test_power(VirtualRobotRig &rig, Report &r)
     CoefficientTrace friction(rig.baseline_friction, rig.true_friction);
     CoefficientTrace copper(rig.baseline_copper, rig.true_copper);
     int accepted = 0;
+    int steady_accepted[2] = {};
     int safe_steps = 0;
     int limited_steps[2] = {};
     float scale_at_step[2] = {};
@@ -728,8 +740,11 @@ void test_power(VirtualRobotRig &rig, Report &r)
         rig.step();
         safe_steps += Sys_Health_Is_Safe() ? 1 : 0;
         accepted += rig.identification_accepted ? 1 : 0;
-        friction.observe(rig.friction_estimate, index + 1, rig.identification_accepted);
-        copper.observe(rig.copper_estimate, index + 1, rig.identification_accepted);
+        const int elapsed_ms = index + 1;
+        if (elapsed_ms > identification_warmup_ms && rig.identification_accepted)
+            ++steady_accepted[phase];
+        friction.observe(rig.friction_estimate, elapsed_ms, rig.identification_accepted);
+        copper.observe(rig.copper_estimate, elapsed_ms, rig.identification_accepted);
 
         // 用四轮实际输出力矩重算功率，以独立验证限幅器同时报告的预测功率。
         const auto &input = rig.power_input;
@@ -789,11 +804,15 @@ void test_power(VirtualRobotRig &rig, Report &r)
     r.metric("max_uniform_scale_difference_nm", max_torque_difference);
     r.metric("fresh_wheel_commands", fresh_wheel_commands);
     r.metric("max_wire_torque_difference_nm", max_wire_difference);
-    r.metric("terminal_error_tolerance_percent", 1.0);
+    r.metric("terminal_error_tolerance_percent", coefficient_tolerance_percent);
+    r.metric("identification_warmup_ms", identification_warmup_ms);
+    r.metric("steady_accepted_samples_80w", steady_accepted[0]);
+    r.metric("steady_accepted_samples_45w", steady_accepted[1]);
     r.check(elapsed_us == 3000000 && safe_steps == 3000, "整车在线运行了三千个一毫秒的功率控制周期。");
     r.check(valid, "各周期使用指定预算，各轮力矩和预测值有限，缩放比例介于零和一之间。");
     r.check(accepted > 0 && max_noise > 0.003 && max_noise < 0.0041,
             "接纳样本中的实测功率含有四毫瓦峰值的测量纹波。");
+    r.check(steady_accepted[0] > 0 && steady_accepted[1] > 0, "预热后两档预算下均有新的辨识样本被接纳。");
     r.check(limited_steps[0] > 0 && limited_steps[1] > 0, "两档预算均产生了有效的非零力矩限幅。");
     r.check(scale_at_step[1] > 0.0f && scale_at_step[1] < scale_at_step[0],
             "预算从八十瓦降至四十五瓦的首个周期就采用了更小的缩放比例。");
